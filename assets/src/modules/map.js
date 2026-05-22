@@ -257,7 +257,7 @@ export default class map extends olMap {
                         source: new WMTS(wmts_options)
                     });
                 } else {
-                    if(mapState.singleWMSLayer){
+                    if(mapState.singleWMSLayer && !node.layerConfig.excludeFromSingleWMS){
                         this._statesSingleWMSLayers.set(node.name,node);
                         node.singleWMSLayer = true;
                         return

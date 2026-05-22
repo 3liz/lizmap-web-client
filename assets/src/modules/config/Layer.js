@@ -49,6 +49,7 @@ const optionalProperties = {
     'externalAccess': {type: 'object'},
     'wmsLayer': {type: 'boolean', default: false},
     'dxfExportEnabled': {type: 'boolean', default: true},
+    'excludeFromSingleWMS': {type: 'boolean', default: false},
 };
 
 /**
@@ -94,6 +95,7 @@ export class LayerConfig extends BaseObjectConfig {
      * @param {boolean}  [cfg.externalWmsToggle]   - the layer provides parameters for external access
      * @param {object}   [cfg.externalAccess]      - the layer external access
      * @param {boolean}  [cfg.dxfExportEnabled]    - the layer can be exported to DXF
+     * @param {boolean}  [cfg.excludeFromSingleWMS] - exclude this layer from the project-level single WMS request bundle (no effect when single WMS is not enabled at project level)
      */
     constructor(cfg) {
         super(cfg, requiredProperties, optionalProperties)
@@ -380,6 +382,15 @@ export class LayerConfig extends BaseObjectConfig {
      */
     get wmsLayer() {
         return this._wmsLayer;
+    }
+
+    /**
+     * Exclude the layer from the project-level single WMS request bundle.
+     * No effect when the project-level "single WMS layer" option is disabled.
+     * @type {boolean}
+     */
+    get excludeFromSingleWMS() {
+        return this._excludeFromSingleWMS;
     }
 }
 
