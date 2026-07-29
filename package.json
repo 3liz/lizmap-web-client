@@ -66,5 +66,8 @@
     "undici": "^8.14.1",
     "webpack-merge": "^6.0.x",
     "xmldoc": "^3.0.0"
+  },
+  "dependencies": {
+    "node-html-parser": "^9.0.1"
   }
 }
