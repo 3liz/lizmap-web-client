@@ -181,7 +181,7 @@ export class Digitizing {
                             scale: featureTextScale,
                             overflow: true,
                             fill: new Fill({
-                                color: feature.get('mode') === 'textonly' ? (feature.get('color') || this._drawColor) : '#000',
+                                color: feature.get('color') || this._drawColor,
                             }),
                             stroke: new Stroke({
                                 color: '#fff',
@@ -280,7 +280,7 @@ export class Digitizing {
                     scale: featureTextScale,
                     overflow: true,
                     fill: new Fill({
-                        color: feature.get('mode') === 'textonly' ? (feature.get('color') || this._drawColor) : '#000',
+                        color: feature.get('color') || this._drawColor,
                     }),
                     stroke: new Stroke({
                         color: '#fff',
@@ -1931,13 +1931,21 @@ export class Digitizing {
                             type: geomType,
                             color: feature.get('color'),
                             center: feature.getGeometry().getCenter(),
-                            radius: feature.getGeometry().getRadius()
+                            radius: feature.getGeometry().getRadius(),
+                            text: feature.get('text'),
+                            mode: feature.get('mode'),
+                            rotation: feature.get('rotation'),
+                            scale: feature.get('scale')
                         });
                     } else {
                         savedFeatures.push({
                             type: geomType,
                             color: feature.get('color'),
-                            coords: feature.getGeometry().getCoordinates()
+                            coords: feature.getGeometry().getCoordinates(),
+                            text: feature.get('text'),
+                            mode: feature.get('mode'),
+                            rotation: feature.get('rotation'),
+                            scale: feature.get('scale')
                         });
                     }
                 }
@@ -1997,6 +2005,20 @@ export class Digitizing {
                         // init measure tooltip
                         this._initMeasureTooltipOnLoadedFeatures(loadedFeature.getGeometry());
                         loadedFeature.set('color', feature.color);
+                        // Restore text and style attributes (only set if defined, to keep
+                        // backward compatibility with data saved by older versions)
+                        if (feature.text !== undefined) {
+                            loadedFeature.set('text', feature.text);
+                        }
+                        if (feature.mode !== undefined) {
+                            loadedFeature.set('mode', feature.mode);
+                        }
+                        if (feature.rotation !== undefined) {
+                            loadedFeature.set('rotation', feature.rotation);
+                        }
+                        if (feature.scale !== undefined) {
+                            loadedFeature.set('scale', feature.scale);
+                        }
                         loadedFeatures.push(loadedFeature);
                     }
                 }
