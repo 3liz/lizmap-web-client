@@ -2042,18 +2042,52 @@ export class Digitizing {
                 featureProjection: this._lizmap3.map.getProjection(),
                 dataProjection: 'EPSG:4326'
             };
+
+            // Convert CircleGeom to Polygon because OpenLayers cannot
+            // natively export Circle geometries to standard formats (GeoJSON, KML, etc.)
+            const featuresToExport = this.featureDrawn.map(feature => {
+                if (feature.getGeometry().getType() === 'Circle') {
+                    const circle = feature.getGeometry();
+                    const center = circle.getCenter();
+                    const radius = circle.getRadius();
+                    const sides = 128; // Circle approximation with 128 sides
+                    const coords = [];
+
+                    for (let i = 0; i < sides; i++) {
+                        const angle = (i * 2 * Math.PI) / sides;
+                        coords.push([
+                            center[0] + radius * Math.cos(angle),
+                            center[1] + radius * Math.sin(angle)
+                        ]);
+                    }
+                    coords.push(coords[0]); // Close the polygon
+
+                    const polygon = new Polygon([coords]);
+                    const newFeature = new Feature(polygon);
+
+                    // Copy properties (color, text, etc.) but remove the old geometry
+                    // to avoid overwriting the new polygon
+                    const props = feature.getProperties();
+                    delete props.geometry;
+                    newFeature.setProperties(props);
+
+                    return newFeature;
+                }
+                return feature;
+            });
+
             if (format === 'geojson') {
-                const geoJSON = (new GeoJSON()).writeFeatures(this.featureDrawn, options);
+                const geoJSON = (new GeoJSON()).writeFeatures(featuresToExport, options);
                 Utils.downloadFileFromString(geoJSON, 'application/geo+json', 'export.geojson');
             } else if (format === 'gpx') {
-                const gpx = (new GPX()).writeFeatures(this.featureDrawn, options);
+                const gpx = (new GPX()).writeFeatures(featuresToExport, options);
                 Utils.downloadFileFromString(gpx, 'application/gpx+xml', 'export.gpx');
             } else if (format === 'kml') {
-                const kml = (new KML()).writeFeatures(this.featureDrawn, options);
+                const kml = (new KML()).writeFeatures(featuresToExport, options);
                 Utils.downloadFileFromString(kml, 'application/vnd.google-earth.kml+xml', 'export.kml');
             } else if (format === 'fgb') {
                 // We create a temp GeoJSON in order to fill the metadata with the projection code
-                const tempGeoJSON = (new GeoJSON()).writeFeaturesObject(this.featureDrawn);
+                const tempGeoJSON = (new GeoJSON()).writeFeaturesObject(featuresToExport);
 
                 let projCode = options.featureProjection.split(":")[1];
                 projCode = parseInt(projCode);
