@@ -1828,24 +1828,27 @@ var lizAttributeTable = function() {
 
                     if (actionBar) {
                         // get conditions for searchBuilder functionality
-                        const conditions = getSearchBuilderCustomConditions(oTable, allColumnsKeyValues);
-                        // Add searchBuilder button
-                        // Disable live search to avoid searching on each keystroke
-                        // Only display columns that are sortable for search
-                        const searchBuilderButton = new DataTable.Buttons(oTable, {
-                            buttons: [
-                                {
-                                    extend: 'searchBuilder',
-                                    config: {
-                                        liveSearch: false,
-                                        columns: '.dt-orderable-asc',
-                                        depthLimit: 1,
-                                        conditions: conditions,
+                        /// wait for the tabel to be fully loaed to avoid translation flickering
+                        oTable.ready(()=>{
+                            const conditions = getSearchBuilderCustomConditions(oTable, allColumnsKeyValues);
+                            // Add searchBuilder button
+                            // Disable live search to avoid searching on each keystroke
+                            // Only display columns that are sortable for search
+                            const searchBuilderButton = new DataTable.Buttons(oTable, {
+                                buttons: [
+                                    {
+                                        extend: 'searchBuilder',
+                                        config: {
+                                            liveSearch: false,
+                                            columns: '.dt-orderable-asc',
+                                            depthLimit: 1,
+                                            conditions: conditions,
+                                        }
                                     }
-                                }
-                            ]
-                        });
-                        actionBar.insertAdjacentElement('afterbegin', searchBuilderButton.container()[0]);
+                                ]
+                            });
+                            actionBar.insertAdjacentElement('afterbegin', searchBuilderButton.container()[0]);
+                        })
                     }
 
                     // Unbind previous events on page
