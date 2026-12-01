@@ -61,25 +61,31 @@ class LizmapSearch
         // Check if lizmap_search table / view / materialized view exists
         // in the search_path
         $sql = "
-            SELECT EXISTS (
-            SELECT FROM
-                pg_catalog.pg_class c
-            JOIN
-                pg_catalog.pg_namespace n ON
-                n.oid = c.relnamespace
-            WHERE
-                n.nspname = ANY(current_schemas(FALSE)) AND
-                -- current_schemas(FALSE) returns the list of schemas in the search_path
-                c.relname = 'lizmap_search' AND
-                c.relkind = ANY(ARRAY['r', 'v', 'm', 'f', 'p'])
-                -- r = ordinary table, v = view, m = materialized view, f = foreign table, p = partitioned
-            ) AS lizmap_search_exists;
+            SELECT CASE
+            WHEN
+                EXISTS (
+                SELECT FROM
+                    pg_catalog.pg_class c
+                JOIN
+                    pg_catalog.pg_namespace n ON
+                    n.oid = c.relnamespace
+                WHERE
+                    n.nspname = ANY(current_schemas(FALSE)) AND
+                    -- current_schemas(FALSE) returns the list of schemas in the search_path
+                    c.relname = 'lizmap_search' AND
+                    c.relkind = ANY(ARRAY['r', 'v', 'm', 'f', 'p'])
+                    -- r = ordinary table, v = view, m = materialized view, f = foreign table, p = partitioned
+                )
+            THEN 'found'
+            ELSE 'absent'
+            END
+            AS lizmap_search_exists;
         ";
 
         try {
             $res = $cnx->query($sql);
             $stmt = $res->fetch();
-            $isRelationExisting = $stmt->lizmap_search_exists == 't';
+            $isRelationExisting = $stmt->lizmap_search_exists == 'found';
 
             if ($logMissingRelation && !$isRelationExisting) {
                 $this->appContext->logMessage('lizmap_search does\'nt exists or user can\'t request it', 'lizmapadmin');
