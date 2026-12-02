@@ -458,3 +458,73 @@ test.describe('Theme and automatic permalink @readonly', () => {
         expect(url.hash).toContain('|Les%20quartiers|style2|1')
     });
 });
+
+test.describe('Theme and automatic permalink on page reload @readonly', () => {
+
+    test.beforeEach(async ({ page }) => {
+        // Count `mapthemechanged` events, including the ones fired during page load.
+        // The hook is reinstalled on every navigation, so the counter is reset on reload.
+        await page.addInitScript(() => {
+            window['_mapThemeChangedCount'] = 0;
+            const timer = setInterval(() => {
+                const events = window['lizMap'] && window['lizMap'].events;
+                if (events && events.triggerEvent && !events['_mapThemeChangedHooked']) {
+                    events['_mapThemeChangedHooked'] = true;
+                    const original = events.triggerEvent.bind(events);
+                    events.triggerEvent = (type, evt) => {
+                        if (type === 'mapthemechanged') {
+                            window['_mapThemeChangedCount']++;
+                        }
+                        return original(type, evt);
+                    };
+                    clearInterval(timer);
+                }
+            }, 0);
+        });
+
+        // Force automatic permalink, and keep it forced across the reload.
+        await page.route('**/service/getProjectConfig*', async route => {
+            const response = await route.fetch();
+            const json = await response.json();
+            json.options['automatic_permalink'] = true;
+            await route.fulfill({ response, json });
+        });
+    });
+
+    test('first map theme is reapplied on reload but keeps the restored layers', async ({ page }) => {
+        const project = new ProjectPage(page, 'theme');
+        const themeSelector = page.locator('#theme-selector');
+        const treeview = page.locator('lizmap-treeview');
+
+        // First load: the first map theme is applied, the automatic permalink writes
+        // the layers state into the URL hash and mapthemechanged is fired.
+        let getMapRequestPromise = project.waitForGetMapRequest();
+        await project.open();
+        await (await getMapRequestPromise).response();
+
+        await expect(themeSelector.getByText('theme1')).toContainClass('active');
+        await expect(treeview.getByTestId('Les quartiers').getByLabel('Les quartiers')).toBeChecked();
+        await expect.poll(() => page.evaluate(() => window['_mapThemeChangedCount'])).toBeGreaterThan(0);
+
+        // The user changes the layers selection away from the theme: uncheck "Les quartiers".
+        await treeview.getByTestId('Les quartiers').getByLabel('Les quartiers').uncheck();
+        // The automatic permalink records the new state in the URL hash.
+        await expect.poll(() => new URL(page.url()).hash).not.toContain('Les');
+
+        // Reload the page (F5). The automatic permalink hash is present from the start.
+        await page.reload();
+
+        // Regression #7595: the first map theme is applied again, so its collapsed tree
+        // state is restored, the theme stays active and mapthemechanged is fired...
+        await expect(themeSelector.getByText('theme1')).toContainClass('active');
+        await expect(treeview.getByTestId('group1').locator('> div.expandable')).not.toContainClass('expanded');
+        await expect(treeview.getByTestId('Les quartiers').locator('> div.expandable')).not.toContainClass('expanded');
+        await expect(treeview.getByTestId('group with subgroups').locator('> div.expandable')).not.toContainClass('expanded');
+        await expect.poll(() => page.evaluate(() => window['_mapThemeChangedCount'])).toBeGreaterThan(0);
+
+        // ...but the layers selection restored by the permalink wins over the theme:
+        // the user's unchecked "Les quartiers" stays unchecked.
+        await expect(treeview.getByTestId('Les quartiers').getByLabel('Les quartiers')).not.toBeChecked();
+        await expect(treeview.getByTestId('group1').getByLabel('group1')).toBeChecked();
+    });
+});
