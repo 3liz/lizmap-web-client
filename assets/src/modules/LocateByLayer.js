@@ -235,7 +235,7 @@ export default class LocateByLayer {
             else
                 filterPlaceHolder += locate.filterFieldName;
             filterPlaceHolder +=' ('+ lConfig.title + ')';
-            var fOptions = '<option value="-1"></option>';
+            var fOptions = '<option value="-1" label="' + filterPlaceHolder + '"></option>';
             var fValue = '-1';
             for (let i=0, len=features.length; i<len; i++) {
                 var feat = features[i];
@@ -505,8 +505,12 @@ export default class LocateByLayer {
             }
         }
         // create the option list
-        const placeHolder = this._lizmap3.config.layers[aName].title;
-        var options = '<option value="-1" label="'+placeHolder+'"></option>';
+        let fullPlaceHolder = this._lizmap3.config.layers[aName].title;
+        if ('filterFieldName' in locate) {
+            const alias = ('filterFieldAlias' in locate && locate.filterFieldAlias !== '') ? locate.filterFieldAlias : locate.filterFieldName;
+            fullPlaceHolder = alias + ' (' + this._lizmap3.config.layers[aName].title + ')';
+        }
+        var options = '<option value="-1" label="' + fullPlaceHolder + '"></option>';
         for (var featureElementId in features) {
             const featureElement = features[featureElementId];
             // add option
