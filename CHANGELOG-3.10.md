@@ -8,6 +8,8 @@ with some extra keywords: backend, tests, test, translation, funders, important
 
 ## Unreleased
 
+## 3.10.0 - 2026-12-03
+
 ### Funders
 
 * **[Digi-Studio](https://digi-stud.io/)**
