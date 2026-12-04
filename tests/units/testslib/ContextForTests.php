@@ -252,9 +252,9 @@ class ContextForTests implements AppContextInterface
         return 'TOKEN_FOR_TEST';
     }
 
-    public function cleanHtml(string $content)
+    public function cleanHtml(?string $content)
     {
         // NOTE : to improve, currently the clean method is tested via end2end.
-        return $content;
+        return $content ?? '';
     }
 }

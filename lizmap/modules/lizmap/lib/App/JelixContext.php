@@ -410,8 +410,12 @@ class JelixContext implements AppContextInterface
         )));
     }
 
-    public function cleanHtml(string $content)
+    public function cleanHtml(?string $content)
     {
+        if (is_null($content)) {
+            return '';
+        }
+
         // NOTE : html stored in gqs may contains url with unescaped &, add replace
         return \jFilter::cleanHtml(str_replace('&', '&nbsp;', $content));
     }
