@@ -381,6 +381,10 @@ var lizLayerActionButtons = function() {
     lizMap.events.on({
 
         'uicreated': function(){
+            // When true, apply the first map theme for its tree state and the
+            // mapthemechanged event only, keeping the layers visibility that the
+            // automatic permalink restored from the URL. See the activation below.
+            let keepPermalinkVisibility = false;
             initialConfig = lizMap.mainLizmap.initialConfig;
             lizmapState = lizMap.mainLizmap.state;
             lizmapMap = lizMap.mainLizmap.map;
@@ -404,6 +408,7 @@ var lizLayerActionButtons = function() {
 
                 // Handle theme switching
                 $('#theme-selector .dropdown-menu').on('click', 'button', function () {
+                    const preserveVisibility = keepPermalinkVisibility;
                     // Set theme as active
                     $('#theme-selector button').removeClass('active');
                     $(this).addClass('active');
@@ -442,18 +447,22 @@ var lizLayerActionButtons = function() {
                             const layerParams = themeSelected?.layers?.[item.layerConfig.id];
                             if (!layerParams) {
                                 // Layer not in theme: uncheck it
-                                item.checked = false;
+                                if (!preserveVisibility) {
+                                    item.checked = false;
+                                }
                                 item.expanded = false;
                                 continue;
                             }
 
                             const style = layerParams?.style;
-                            if (style) {
+                            if (style && !preserveVisibility) {
                                 item.wmsSelectedStyleName = style;
                             }
 
                             // Layer in theme: check it
-                            item.checked = true;
+                            if (!preserveVisibility) {
+                                item.checked = true;
+                            }
                             item.expanded = layerParams?.expanded === "1" || layerParams?.expanded === true;
 
                             // Handle legend node states (symbology categories)
@@ -471,13 +480,17 @@ var lizLayerActionButtons = function() {
                                         // Layer has checked-legend-nodes defined in theme:
                                         // Toggle rule checkbox based on layer configuration
                                         for (const symbol of symbologyChildren) {
-                                            symbol.checked = layerCheckedLegendNodes.includes(symbol.ruleKey);
+                                            if (!preserveVisibility) {
+                                                symbol.checked = layerCheckedLegendNodes.includes(symbol.ruleKey);
+                                            }
                                         }
                                     } else {
                                         // Layer in theme but no checked-legend-nodes defined:
                                         // Check all symbology children (default/full state)
                                         for (const symbol of symbologyChildren) {
-                                            symbol.checked = true;
+                                            if (!preserveVisibility) {
+                                                symbol.checked = true;
+                                            }
                                         }
                                     }
 
@@ -543,7 +556,9 @@ var lizLayerActionButtons = function() {
                                 continue; // Skip layers
                             }
 
-                            item.checked = isInList(checkedGroupNodes, item.wmsName, item.name);
+                            if (!preserveVisibility) {
+                                item.checked = isInList(checkedGroupNodes, item.wmsName, item.name);
+                            }
                             item.expanded = isInList(expandedGroupNodes, item.wmsName, item.name);
                         }
 
@@ -564,7 +579,7 @@ var lizLayerActionButtons = function() {
                             const shouldBeChecked = isInList(checkedGroupNodes, item.wmsName, item.name);
 
                             // If it's checked but not in the theme list, uncheck it
-                            if (!shouldBeChecked) {
+                            if (!shouldBeChecked && !preserveVisibility) {
                                 item.checked = false;
                             }
                         }
@@ -584,14 +599,18 @@ var lizLayerActionButtons = function() {
 
                         // Set baseLayers checked state
                         if (themeSelected?.checkedGroupNode?.includes("baselayers/project-background-color")) {
-                            lizmapState.baseLayers.selectedBaseLayerName = "project-background-color";
+                            if (!preserveVisibility) {
+                                lizmapState.baseLayers.selectedBaseLayerName = "project-background-color";
+                            }
                         } else {
                             for (const baseLayer of lizmapState.baseLayers.getBaseLayers()) {
                                 if (!baseLayer.layerConfig) {
                                     continue;
                                 }
                                 if (themeSelected?.layers?.[baseLayer.layerConfig.id]) {
-                                    lizmapState.baseLayers.selectedBaseLayerName = baseLayer.name;
+                                    if (!preserveVisibility) {
+                                        lizmapState.baseLayers.selectedBaseLayerName = baseLayer.name;
+                                    }
                                     break;
                                 }
                             }
@@ -618,19 +637,28 @@ var lizLayerActionButtons = function() {
                     lizmapPermalink = lizMap.mainLizmap.permalink;
                 }
                 const urlParameters = (new URL(document.location)).searchParams;
-                // The URL already defines the layers state: a permalink in the hash
-                // or a map theme in the parameters. It must win over the first map theme.
-                const permalinkInUrl = window.location.hash !== ''
+                // An explicitly shared permalink (or a mapTheme parameter) defines the
+                // layers state and must fully win over the first map theme.
+                const explicitPermalinkInUrl = window.location.hash !== ''
+                    && !initialConfig.options.automatic_permalink
                     && (!initialConfig.options.short_link_permalink || !!lizmapPermalink?.currentPermalinkProperties);
-                const layersStateInUrl = permalinkInUrl || urlParameters.has('mapTheme');
+                const explicitLayersStateInUrl = explicitPermalinkInUrl || urlParameters.has('mapTheme');
+                // The automatic permalink restores the layers state on every (re)load. The
+                // first map theme is still applied, but only for its tree state (expanded
+                // nodes, active theme, mapthemechanged event); it must not override the
+                // restored layers visibility.
+                const automaticPermalinkInUrl = !!initialConfig.options.automatic_permalink
+                    && window.location.hash !== '';
 
                 // Activate first map theme on load
-                if (initialConfig.options.activateFirstMapTheme && !layersStateInUrl) {
+                if (initialConfig.options.activateFirstMapTheme && !explicitLayersStateInUrl) {
                     // Prevent permalink from writing until after first theme is applied
                     if (lizmapPermalink) {
                         lizmapPermalink._suspendInitialWrite = true;
                     }
+                    keepPermalinkVisibility = automaticPermalinkInUrl;
                     document.querySelector('#theme-selector .dropdown-menu button:nth-child(1)').click();
+                    keepPermalinkVisibility = false;
                 }
                 if (urlParameters.has('mapTheme')) {
                     const urlMapTheme = urlParameters.get('mapTheme');
