@@ -19,6 +19,7 @@ import {
     Point,
     Polygon,
 } from 'ol/geom.js';
+import { fromCircle } from 'ol/geom/Polygon.js';
 
 import * as olExtent from 'ol/extent.js';
 import GML3 from 'ol/format/GML3.js';
@@ -124,6 +125,11 @@ export default class SelectionTool {
                     let selectionFeature = this._digitizing.featureDrawn[0];
 
                     if (selectionFeature) {
+                        if (selectionFeature.getGeometry().getType() === 'Circle') {
+                            selectionFeature = selectionFeature.clone();
+                            selectionFeature.setGeometry(fromCircle(selectionFeature.getGeometry(), 128));
+                        }
+                        
                         // Handle buffer if any
                         this._bufferLayer.getSource().clear();
                         if (this._bufferValue > 0) {
