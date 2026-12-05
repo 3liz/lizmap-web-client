@@ -1554,12 +1554,12 @@ test.describe('Write short link permalink @write', () => {
 
         let body = await permalinkResponse?.json();
 
-        expect(body).toHaveProperty('permalink','_oWA_g8p0fWw');
+        expect(body).toHaveProperty('permalink','FbbT8uB-3dR9');
         expect(page.locator("#lizmap-new-permalink")).toBeDisabled();
         expect(await page.locator("#lizmap-new-permalink").textContent()).toBe("Permalink copied to clipboard");
         expect(page.locator("#permalink-history table tr")).toHaveCount(1);
-        await project.inspectPermalinkHistoryTableRecord("_oWA_g8p0fWw");
-        await project.inspectPermalinkSharePanel("_oWA_g8p0fWw");
+        await project.inspectPermalinkHistoryTableRecord("FbbT8uB-3dR9");
+        await project.inspectPermalinkSharePanel("FbbT8uB-3dR9");
 
         url_to_check = new URL(page.url());
         expect(url_to_check.hash).toBe("#map_status");
@@ -1613,7 +1613,7 @@ test.describe('Write short link permalink @write', () => {
         await expect(page.getByTestId('single_wms_lines').locator('ul li').nth(4).locator('input')).toBeChecked();
 
         // change hash with a valid permalink
-        let newHash = '#permalink=_oWA_g8p0fWw';
+        let newHash = '#permalink=FbbT8uB-3dR9';
         let permalinkRequestPromise = project.waitForPermalinkGetRequest();
         await page.evaluate(token => window.location.hash = token, newHash);
         let permalinkGetRequest = await permalinkRequestPromise;
@@ -1623,7 +1623,7 @@ test.describe('Write short link permalink @write', () => {
             'o': 'g',
             'repository': 'testsrepository',
             'project': 'single_wms_image',
-            'id': '_oWA_g8p0fWw',
+            'id': 'FbbT8uB-3dR9',
         }
         requestExpect(permalinkGetRequest).toContainParametersInUrl(newPermalinkParameters);
         permalinkResponse = await permalinkGetRequest.response();
@@ -1679,7 +1679,7 @@ test.describe('Write short link permalink @write', () => {
             await route.fulfill({ response, json });
         });
         const projectP = new ProjectPage(pageP, 'single_wms_image');
-        await projectP.open(false,"#permalink=_oWA_g8p0fWw");
+        await projectP.open(false,"#permalink=FbbT8uB-3dR9");
         let permalinkRequest = await permalinkRequestPromise;
 
         /** @type {{[key: string]: string|RegExp}} */
@@ -1687,7 +1687,7 @@ test.describe('Write short link permalink @write', () => {
             'o': 'g',
             'repository': 'testsrepository',
             'project': 'single_wms_image',
-            'id': '_oWA_g8p0fWw',
+            'id': 'FbbT8uB-3dR9',
         }
         requestExpect(permalinkRequest).toContainParametersInUrl(permalinkParameters);
         permalinkResponse = await permalinkRequest.response();

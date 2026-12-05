@@ -19,6 +19,7 @@ class permalinkCtrl extends jController
         'opacities',
         'categories',
         'symbology',
+        'baselayer',
     );
 
     /**
@@ -242,16 +243,26 @@ class permalinkCtrl extends jController
             }
 
             // symbology
-            foreach ($sanitizedPermalinkKeys['symbology'] as $symbology) {
-                if (
-                    is_array($symbology)
-                    && (
-                        !array_key_exists('LEGEND_ON', $symbology)
-                        || !array_key_exists('LEGEND_OFF', $symbology)
-                    )
-                ) {
-                    throw new Exception(jLocale::get('view~dictionnary.permalink.error.parameters'));
+            // The symbology key is only present when at least one layer is
+            // visible (a base-layer-only permalink has no layers/symbology).
+            if (array_key_exists('symbology', $sanitizedPermalinkKeys) && is_array($sanitizedPermalinkKeys['symbology'])) {
+                foreach ($sanitizedPermalinkKeys['symbology'] as $symbology) {
+                    if (
+                        is_array($symbology)
+                        && (
+                            !array_key_exists('LEGEND_ON', $symbology)
+                            || !array_key_exists('LEGEND_OFF', $symbology)
+                        )
+                    ) {
+                        throw new Exception(jLocale::get('view~dictionnary.permalink.error.parameters'));
+                    }
                 }
+            }
+
+            // base layer: a single layer name, stored as-is and compared
+            // client-side against the known base layer names on restore
+            if (array_key_exists('baselayer', $sanitizedPermalinkKeys) && !is_string($sanitizedPermalinkKeys['baselayer'])) {
+                throw new Exception(jLocale::get('view~dictionnary.permalink.error.parameters'));
             }
 
             $jsonPermalink = json_encode($sanitizedPermalinkKeys);
