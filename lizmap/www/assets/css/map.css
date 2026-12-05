@@ -1305,8 +1305,7 @@ SubDock
 .attribute-layer-child-content > ul.nav-tabs {
   display: flex;
   flex-wrap: nowrap;
-  overflow-x: auto;
-  overflow-y: hidden;
+  overflow: auto hidden;
   scrollbar-width: thin;
   -webkit-overflow-scrolling: touch;
 }
