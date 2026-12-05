@@ -157,10 +157,22 @@ only screen and (                   device-height <= 640px) {
     right: 0;
   }
 
-  #headermenu.mobile .btn-locate-clear.icon {
-  background-color: transparent;
-  background-position: -850px 0;
-  margin-top: 3px;
+  #headermenu.mobile #header-clear.btn-locate-clear.icon {
+    background-color: transparent;
+    background-position: -850px 0 !important;
+    right: 24px;
+    top: 12px;
+    z-index: 5;
+    margin-top: 0;
+  }
+
+  #headermenu.mobile #auth form#nominatim-search #search-query {
+    width: 115px;
+    padding-right: 46px;
+  }
+
+  #headermenu.mobile #auth form#nominatim-search #search-query:focus {
+    width: 210px;
   }
 
   .navbar-inner {
@@ -259,6 +271,24 @@ only screen and (                   device-height <= 640px) {
     right: 65px;
   }
 
+  #headermenu.mobile #header-clear.btn-locate-clear.icon {
+    background-color: transparent;
+    background-position: -850px 0 !important;
+    right: 24px;
+    top: 12px;
+    z-index: 5;
+    margin-top: 0;
+  }
+
+  #headermenu.mobile #auth form#nominatim-search #search-query {
+    width: 115px;
+    padding-right: 46px;
+  }
+
+  #headermenu.mobile #auth form#nominatim-search #search-query:focus {
+    width: 210px;
+  }
+  
   #mapmenu{
     z-index: 5001;
     width: max-content; /* Automatic width based on content */
