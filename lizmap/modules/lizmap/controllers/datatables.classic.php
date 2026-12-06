@@ -647,12 +647,6 @@ class datatablesCtrl extends jController
             $wfsParamsData['BBOX'] = $bboxString;
         }
 
-        if (count($this->bbox) == 4) {
-            // Add parameters to get features in the bounding box (paginated)
-            $bboxString = implode(',', $this->bbox);
-            $wfsParamsData['BBOX'] = $bboxString;
-        }
-
         $wfsParamsPaginated = array(
             'MAXFEATURES' => $this->DTLength,
             'STARTINDEX' => $this->DTStart,
