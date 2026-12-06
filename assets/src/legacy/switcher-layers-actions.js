@@ -381,13 +381,87 @@ var lizLayerActionButtons = function() {
     lizMap.events.on({
 
         'uicreated': function(){
-            // When true, apply the first map theme for its tree state and the
-            // mapthemechanged event only, keeping the layers visibility that the
-            // automatic permalink restored from the URL. See the activation below.
+            // When true, apply a map theme for its tree state only, keeping the
+            // layers visibility that the automatic permalink restored from the URL.
+            // See the activation below.
             let keepPermalinkVisibility = false;
+            // When true, the theme is applied without being marked as active and
+            // without firing mapthemechanged: the layers visibility restored by the
+            // automatic permalink does not match any map theme.
+            let treeStateOnly = false;
             initialConfig = lizMap.mainLizmap.initialConfig;
             lizmapState = lizMap.mainLizmap.state;
             lizmapMap = lizMap.mainLizmap.map;
+
+            // Check if a group is in a theme nodes list (checked or expanded groups).
+            // Groups and subgroups are separated by a '/'.
+            const isInList = (nodeList, wmsName, name) => {
+                // First check for exact matches (full path or simple name)
+                if (nodeList.includes(wmsName) || nodeList.includes(name)) {
+                    return true;
+                }
+
+                // For nested groups: check if this group matches the last component of a path
+                // Example: if checkedGroupNodes has "ALKIS/Beschriftung",
+                // then the "Beschriftung" subgroup should match, but "ALKIS" parent should NOT
+                for (const nodePath of nodeList) {
+                    // Skip paths without separator (already handled by exact match above)
+                    if (!nodePath.includes('/')) {
+                        continue;
+                    }
+
+                    // Get the last component of the path
+                    const lastPart = nodePath.split('/').pop();
+
+                    // Only match if wmsName or name equals the LAST part
+                    if (wmsName === lastPart || name === lastPart) {
+                        return true;
+                    }
+                }
+
+                return false;
+            };
+
+            // Check if the current layers state (checked layers and groups, layer
+            // styles, base layer) is the one the theme would apply. Used to find the
+            // theme restored by the automatic permalink on a page reload.
+            const themeMatchesLayersState = (theme) => {
+                const themeLayers = theme?.layers || {};
+                const checkedGroupNodes = theme?.checkedGroupNode || [];
+
+                for (const item of lizmapState.layerTree.findTreeLayersAndGroups()) {
+                    if (item.mapItemState.itemState.type === "group") {
+                        if (item.checked !== isInList(checkedGroupNodes, item.wmsName, item.name)) {
+                            return false;
+                        }
+                        continue;
+                    }
+
+                    const layerParams = themeLayers[item.layerConfig.id];
+                    if (item.checked !== !!layerParams) {
+                        return false;
+                    }
+                    // Compare the style only if the theme one is known by the layer
+                    const style = layerParams?.style;
+                    if (style
+                        && item.wmsStyles?.some(wmsStyle => wmsStyle.wmsName === style)
+                        && item.wmsSelectedStyleName !== style) {
+                        return false;
+                    }
+                }
+
+                // Base layer, as selected when the theme is applied
+                if (checkedGroupNodes.includes("baselayers/project-background-color")) {
+                    return lizmapState.baseLayers.selectedBaseLayerName === "project-background-color";
+                }
+                for (const baseLayer of lizmapState.baseLayers.getBaseLayers()) {
+                    if (baseLayer.layerConfig && themeLayers[baseLayer.layerConfig.id]) {
+                        return lizmapState.baseLayers.selectedBaseLayerName === baseLayer.name;
+                    }
+                }
+
+                return true;
+            };
 
             // Display theme switcher if any
             if ('themes' in lizMap.config){
@@ -409,9 +483,12 @@ var lizLayerActionButtons = function() {
                 // Handle theme switching
                 $('#theme-selector .dropdown-menu').on('click', 'button', function () {
                     const preserveVisibility = keepPermalinkVisibility;
+                    const silent = treeStateOnly;
                     // Set theme as active
                     $('#theme-selector button').removeClass('active');
-                    $(this).addClass('active');
+                    if (!silent) {
+                        $(this).addClass('active');
+                    }
 
                     const themeNameSelected = $(this).text();
 
@@ -521,34 +598,6 @@ var lizLayerActionButtons = function() {
                         // - Pass 1: Set all groups (child groups will auto-check parents)
                         // - Pass 2: Uncheck parent groups that shouldn't be checked
 
-                        // Helper function to check if group is in list
-                        const isInList = (nodeList, wmsName, name) => {
-                            // First check for exact matches (full path or simple name)
-                            if (nodeList.includes(wmsName) || nodeList.includes(name)) {
-                                return true;
-                            }
-
-                            // For nested groups: check if this group matches the last component of a path
-                            // Example: if checkedGroupNodes has "ALKIS/Beschriftung",
-                            // then the "Beschriftung" subgroup should match, but "ALKIS" parent should NOT
-                            for (const nodePath of nodeList) {
-                                // Skip paths without separator (already handled by exact match above)
-                                if (!nodePath.includes('/')) {
-                                    continue;
-                                }
-
-                                // Get the last component of the path
-                                const lastPart = nodePath.split('/').pop();
-
-                                // Only match if wmsName or name equals the LAST part
-                                if (wmsName === lastPart || name === lastPart) {
-                                    return true;
-                                }
-                            }
-
-                            return false;
-                        };
-
                         // Pass 2a: Set all groups checked/expanded state
                         // Note: Setting child groups to checked will auto-propagate to parents
                         for (const item of allItems) {
@@ -617,12 +666,14 @@ var lizLayerActionButtons = function() {
                         }
 
                         // Trigger map theme event
-                        lizMap.events.triggerEvent("mapthemechanged",
-                            {
-                                'name': themeNameSelected,
-                                'config': themeSelected
-                            }
-                        );
+                        if (!silent) {
+                            lizMap.events.triggerEvent("mapthemechanged",
+                                {
+                                    'name': themeNameSelected,
+                                    'config': themeSelected
+                                }
+                            );
+                        }
                     }
                 });
 
@@ -643,10 +694,10 @@ var lizLayerActionButtons = function() {
                     && !initialConfig.options.automatic_permalink
                     && (!initialConfig.options.short_link_permalink || !!lizmapPermalink?.currentPermalinkProperties);
                 const explicitLayersStateInUrl = explicitPermalinkInUrl || urlParameters.has('mapTheme');
-                // The automatic permalink restores the layers state on every (re)load. The
-                // first map theme is still applied, but only for its tree state (expanded
-                // nodes, active theme, mapthemechanged event); it must not override the
-                // restored layers visibility.
+                // The automatic permalink restores the layers state on every (re)load. A
+                // map theme is still applied, but only for its tree state (expanded nodes,
+                // active theme, mapthemechanged event); it must not override the restored
+                // layers visibility.
                 const automaticPermalinkInUrl = !!initialConfig.options.automatic_permalink
                     && window.location.hash !== '';
 
@@ -656,9 +707,24 @@ var lizLayerActionButtons = function() {
                     if (lizmapPermalink) {
                         lizmapPermalink._suspendInitialWrite = true;
                     }
-                    keepPermalinkVisibility = automaticPermalinkInUrl;
-                    document.querySelector('#theme-selector .dropdown-menu button:nth-child(1)').click();
+                    let themeButton = document.querySelector('#theme-selector .dropdown-menu li:first-child button');
+                    if (automaticPermalinkInUrl) {
+                        keepPermalinkVisibility = true;
+                        // The restored layers may come from another theme than the first
+                        // one: mark the matching theme as active. If none matches, the
+                        // first theme only provides the tree state and no theme is active.
+                        const matchingThemeName = Object.keys(themes)
+                            .find(name => themeMatchesLayersState(themes[name]));
+                        if (matchingThemeName !== undefined) {
+                            themeButton = [...document.querySelectorAll('#theme-selector .dropdown-menu button')]
+                                .find(button => button.dataset.theme === matchingThemeName);
+                        } else {
+                            treeStateOnly = true;
+                        }
+                    }
+                    themeButton.click();
                     keepPermalinkVisibility = false;
+                    treeStateOnly = false;
                 }
                 if (urlParameters.has('mapTheme')) {
                     const urlMapTheme = urlParameters.get('mapTheme');
