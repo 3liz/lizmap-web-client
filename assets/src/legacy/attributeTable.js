@@ -1693,6 +1693,10 @@ var lizAttributeTable = function() {
                             url: datatablesUrl + '?' + new URLSearchParams(params).toString(),
                             type: 'POST',
                             data: (d) => {
+                                // Request geometries in the map projection to preserve coordinate precision
+                                const mapCrs = lizMap.mainLizmap.map.getView().getProjection().getCode();
+                                d.srsname = mapCrs;
+
                                 // Handle selected features moved to top
                                 if (document.querySelector('.btn-moveselectedtotop-attributeTable.active[data-layerid="' + lConfig.id + '"]')) {
                                     d.filteredfeatureids = lConfig['selectedFeatures'].join();
@@ -1718,14 +1722,7 @@ var lizAttributeTable = function() {
                                 // Handle features filtered by extent
                                 if (document.querySelector('.btn-filterbyextent-attributeTable.active[value="' + cleanName + '"]')) {
                                     const olView = lizMap.mainLizmap.map.getView();
-                                    // Force to get GeoJSON as 4326
-                                    d.srsname = 'EPSG:4326';
-                                    // As legacy code do not used import method
-                                    d.bbox = lizMap.ol.proj.transformExtent(
-                                        olView.calculateExtent(),
-                                        olView.getProjection().getCode(),
-                                        'EPSG:4326',
-                                    ).join(',');
+                                    d.bbox = olView.calculateExtent().join(',');
                                 }
                             },
                             dataSrc: (json) => {
@@ -1745,6 +1742,7 @@ var lizAttributeTable = function() {
 
                                 // Get editable features
                                 const editableFeatures = json.editableFeatures;
+                                const featureCrs = lizMap.mainLizmap.map.getView().getProjection().getCode();
 
                                 for (const feature of json.data.features) {
                                     const featID = parseInt(feature.id.split('.').pop());
@@ -1757,16 +1755,17 @@ var lizAttributeTable = function() {
                                     }
                                     let bboxinfo = '';
                                     if (feature.bbox) {
-                                        bboxinfo = `crs="EPSG:4326" `+
+                                        bboxinfo = `crs="${featureCrs}" `+
                                             `bbox-minx="${feature.bbox[0]}" bbox-miny="${feature.bbox[1]}" `+
                                             `bbox-maxx="${feature.bbox[2]}" bbox-maxy="${feature.bbox[3]}" `;
                                     } else if (feature.geometry && feature.geometry.type == 'Point') {
                                         const coords = feature.geometry.coordinates;
-                                        bboxinfo = `crs="EPSG:4326" `+
+                                        bboxinfo = `crs="${featureCrs}" `+
                                             `bbox-minx="${coords[0]}" bbox-miny="${coords[1]}" `+
                                             `bbox-maxx="${coords[0]}" bbox-maxy="${coords[1]}" `;
                                     }
                                     const ftb = `<lizmap-feature-toolbar value="${lConfig.id + '.' + featID}" `+
+
                                         bboxinfo +
                                         `${editionRestricted} `+
                                         `${isChild ? `parent-layer-id="${parentLayerID}"` : ''} `+
