@@ -636,12 +636,15 @@ class datatablesCtrl extends jController
             $wfsParamsData['EXP_FILTER'] = $this->expFilter;
         }
 
+        if ($this->srsName) {
+            $wfsParamsData['SRSNAME'] = $this->srsName;
+        }
+
         // Handle filter by extent
         if (count($this->bbox) == 4) {
             // Add parameters to get features in the bounding box (paginated)
             $bboxString = implode(',', $this->bbox);
             $wfsParamsData['BBOX'] = $bboxString;
-            $wfsParamsData['SRSNAME'] = $this->srsName;
         }
 
         $wfsParamsPaginated = array(

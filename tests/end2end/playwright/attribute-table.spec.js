@@ -980,7 +980,7 @@ test.describe('Attribute table @readonly', () => {
 
         getMapRequest = await getMapRequestPromise;
         // Update expected GetMap Parameters
-        getMapExpectedParameters['BBOX'] = /766383.9\d+,6280282.4\d+,772720.7\d+,6284469.4\d+/;
+        getMapExpectedParameters['BBOX'] = /766388.33\d+,6280278.06\d+,772725.12\d+,6284465.10\d+/;
         requestExpect(getMapRequest).toContainParametersInUrl(getMapExpectedParameters);
         await getMapRequest.response();
 
