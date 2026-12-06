@@ -632,11 +632,21 @@ class datatablesCtrl extends jController
         // Quick search on all the columns, depending on the size of the layer
         $quickSearchEnabled = $this->applyQuickSearch($lproj, $layer, (int) $hits);
 
+        if ($this->expFilter) {
+            $wfsParamsData['EXP_FILTER'] = $this->expFilter;
+        }
+
         if ($this->srsName) {
             $wfsParamsData['SRSNAME'] = $this->srsName;
         }
 
         // Handle filter by extent
+        if (count($this->bbox) == 4) {
+            // Add parameters to get features in the bounding box (paginated)
+            $bboxString = implode(',', $this->bbox);
+            $wfsParamsData['BBOX'] = $bboxString;
+        }
+
         if (count($this->bbox) == 4) {
             // Add parameters to get features in the bounding box (paginated)
             $bboxString = implode(',', $this->bbox);
