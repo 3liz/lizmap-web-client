@@ -553,8 +553,15 @@ test.describe('Theme and automatic permalink on page reload @readonly', () => {
         await expect(themeSelector.getByText('theme2')).toContainClass('active');
         await expect.poll(() => new URL(page.url()).hash).toContain('|Les%20quartiers|style2|1');
 
-        // Reload the page (F5)
+        // Reload the page (F5), the map is requested with the style of theme2
+        getMapRequestPromise = page.waitForRequest(
+            request => request.method() === 'GET'
+                && request.url().includes('GetMap')
+                && request.url().includes('quartiers')
+        );
         await page.reload();
+        const getMapRequest = await getMapRequestPromise;
+        expect(new URL(getMapRequest.url()).searchParams.get('STYLES')).toBe('style2');
 
         // The layers of theme2 are restored by the permalink...
         await expect(treeview.getByTestId('Les quartiers').getByLabel('Les quartiers')).toBeChecked();
@@ -564,9 +571,5 @@ test.describe('Theme and automatic permalink on page reload @readonly', () => {
         await expect(themeSelector.getByText('theme1')).not.toContainClass('active');
         await expect(treeview.getByTestId('group1').locator('> div.expandable')).toContainClass('expanded');
         await expect.poll(() => page.evaluate(() => window['_mapThemeChangedNames'])).toEqual(['theme2']);
-
-        // The style of theme2 is kept
-        await page.getByTestId('Les quartiers').locator('.icon-info-sign').click({ force: true });
-        await expect(page.locator('#sub-dock select.styleLayer')).toHaveValue('style2');
     });
 });
