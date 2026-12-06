@@ -324,16 +324,9 @@ var lizAttributeTable = function() {
                     wfsParams['EXP_FILTER'] = filter;
                 }
 
-                // Calculate bbox from map extent if needed
+                wfsParams['SRSNAME'] = lizMap.mainLizmap.map.getView().getProjection().getCode();
                 if (config.options?.limitDataToBbox == 'True') {
-                    const mapExtent = lizMap.mainLizmap.map.getView().calculateExtent();
-                    const mapExtent4326 = lizMap.mainLizmap.transformExtent(
-                        mapExtent,
-                        lizMap.mainLizmap.map.getView().getProjection().getCode(),
-                        'EPSG:4326'
-                    );
-                    wfsParams['BBOX'] = mapExtent4326;
-                    wfsParams['SRSNAME'] = 'EPSG:4326';
+                    wfsParams['BBOX'] = lizMap.mainLizmap.map.getView().calculateExtent();
                 }
 
                 const getFeatureRequest = lizMap.mainLizmap.wfs.getFeature(wfsParams);
@@ -398,7 +391,7 @@ var lizAttributeTable = function() {
                         allColumnsKeyValues[columnName] = keyValue;
 
                     }
-                    layerConfig['featureCrs'] = 'EPSG:4326';
+                    layerConfig['featureCrs'] = lizMap.mainLizmap.map.getView().getProjection().getCode();
                     if (namedRequests?.['describeFeatureType']) {
                         const describeFeatureTypeResponse = responses[namedRequests['describeFeatureType']];
                         layerConfig['aliases'] = describeFeatureTypeResponse.aliases;
@@ -435,16 +428,9 @@ var lizAttributeTable = function() {
                     wfsParams['EXP_FILTER'] = filter;
                 }
 
-                // Calculate bbox from map extent if needed
+                wfsParams['SRSNAME'] = lizMap.mainLizmap.map.getView().getProjection().getCode();
                 if (config.options?.limitDataToBbox == 'True') {
-                    const mapExtent = lizMap.mainLizmap.map.getView().calculateExtent();
-                    const mapExtent4326 = lizMap.mainLizmap.transformExtent(
-                        mapExtent,
-                        lizMap.mainLizmap.map.getView().getProjection().getCode(),
-                        'EPSG:4326'
-                    );
-                    wfsParams['BBOX'] = mapExtent4326;
-                    wfsParams['SRSNAME'] = 'EPSG:4326';
+                    wfsParams['BBOX'] = lizMap.mainLizmap.map.getView().calculateExtent();
                 }
 
                 const getFeatureRequest = lizMap.mainLizmap.wfs.getFeature(wfsParams);
@@ -3441,9 +3427,9 @@ var lizAttributeTable = function() {
                         GEOMETRYNAME:  pivotConfig[1]['geometryType'] == 'point' ? null : 'extent',
                     };
                     wfsParams['EXP_FILTER'] = '"' + referencedPivotField + '" = ' + "'" + referencedFieldValue + "'";
+                    wfsParams['SRSNAME'] = lizMap.mainLizmap.map.getView().getProjection().getCode();
                     if (config.options?.limitDataToBbox == 'True') {
                         wfsParams['BBOX'] = lizMap.mainLizmap.map.getView().calculateExtent();
-                        wfsParams['SRSNAME'] = lizMap.mainLizmap.map.getView().getProjection().getCode();
                     }
 
                     const getFeatureRequest = lizMap.mainLizmap.wfs.getFeature(wfsParams);
