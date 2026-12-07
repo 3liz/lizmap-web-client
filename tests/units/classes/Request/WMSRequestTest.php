@@ -647,6 +647,84 @@ class WMSRequestTest extends TestCase
     }
 
     /**
+     * Data provider for testGmlFeatureInfoToAttributes.
+     *
+     * @return array GML responses of external WMS servers and the expected attributes
+     */
+    public static function getGmlFeatureInfoData(): array
+    {
+        $expected = array(
+            array(
+                array('name' => 'id', 'value' => '1'),
+                array('name' => 'name', 'value' => 'Zone UA'),
+            ),
+        );
+
+        // QGIS Server GML 2 feature collection, with a geometry and a layer name
+        // which is not the one of the layer in the Lizmap project
+        $qgis = '<?xml version="1.0" encoding="utf-8"?>
+<wfs:FeatureCollection xmlns:wfs="http://www.opengis.net/wfs" xmlns:gml="http://www.opengis.net/gml" xmlns:qgs="http://qgis.org/gml">
+  <gml:boundedBy><gml:Box srsName="EPSG:2154"><gml:coordinates>0,0 1,1</gml:coordinates></gml:Box></gml:boundedBy>
+  <gml:featureMember>
+    <qgs:Zonages_PLU fid="zonages.1">
+      <gml:boundedBy><gml:Box><gml:coordinates>0,0 1,1</gml:coordinates></gml:Box></gml:boundedBy>
+      <qgs:geometry><gml:Polygon><gml:outerBoundaryIs/></gml:Polygon></qgs:geometry>
+      <qgs:id>1</qgs:id>
+      <qgs:name>Zone UA</qgs:name>
+    </qgs:Zonages_PLU>
+  </gml:featureMember>
+</wfs:FeatureCollection>';
+
+        // MapServer output
+        $mapserver = '<?xml version="1.0" encoding="UTF-8"?>
+<msGMLOutput xmlns:gml="http://www.opengis.net/gml">
+  <zonages_layer>
+    <gml:name>zonages</gml:name>
+    <zonages_feature>
+      <gml:boundedBy><gml:Box><gml:coordinates>0,0 1,1</gml:coordinates></gml:Box></gml:boundedBy>
+      <id>1</id>
+      <name>Zone UA</name>
+    </zonages_feature>
+  </zonages_layer>
+</msGMLOutput>';
+
+        // GML 3.2 feature members (GeoServer like)
+        $gml32 = '<wfs:FeatureCollection xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:plu="http://plu">
+  <gml:featureMembers>
+    <plu:zonages gml:id="zonages.1"><plu:id>1</plu:id><plu:name>Zone UA</plu:name></plu:zonages>
+  </gml:featureMembers>
+</wfs:FeatureCollection>';
+
+        // WMS exception of an external server which does not know the layer
+        $exception = '<?xml version="1.0" encoding="UTF-8"?>
+<ServiceExceptionReport version="1.3.0" xmlns="http://www.opengis.net/ogc">
+  <ServiceException code="LayerNotDefined">Could not find layer Zonages PLU</ServiceException>
+</ServiceExceptionReport>';
+
+        return array(
+            'qgis' => array($qgis, $expected),
+            'mapserver' => array($mapserver, $expected),
+            'gml32' => array($gml32, $expected),
+            'exception' => array($exception, array()),
+            'empty collection' => array('<msGMLOutput xmlns:gml="http://www.opengis.net/gml"></msGMLOutput>', array()),
+            'not xml' => array('<html><body>Internal error', array()),
+            'empty' => array('', array()),
+        );
+    }
+
+    /**
+     * Test the extraction of the features from an external WMS GetFeatureInfo GML response.
+     *
+     * @param string $gml      The GML response
+     * @param array  $expected The expected features attributes
+     */
+    #[DataProvider('getGmlFeatureInfoData')]
+    public function testGmlFeatureInfoToAttributes($gml, $expected): void
+    {
+        $this->assertSame($expected, WMSRequestForTests::gmlFeatureInfoToAttributesForTests($gml));
+    }
+
+    /**
      * Build the feature attribute lists the way getFeatureInfo provides them.
      *
      * @param array $features list of arrays of fieldName => value
