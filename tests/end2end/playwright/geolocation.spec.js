@@ -639,6 +639,9 @@ test.describe('Geolocation heading @readonly', () => {
 
         await buttonBar.getByRole('button', { name: 'Start', exact: true }).click();
 
+        // Wait for initial GPS coordinates before injecting altitude
+        await expect(geolocationDock.locator('.geolocation-coords div').nth(0)).toHaveText('X : 3.842802');
+
         // Simulate altitude on OpenLayers Geolocation (Playwright setGeolocation ignores altitude)
         await page.evaluate(() => {
             lizMap.mainLizmap.geolocation._geolocation.set('altitude', 125.4);
