@@ -6,7 +6,6 @@ export default {
         "block-no-empty": null,  // To fix, or to disable per file ?
         "declaration-block-no-duplicate-properties": null, // Candidate to fix ?
         "declaration-block-no-shorthand-property-overrides": null,
-        "declaration-block-single-line-max-declarations": null,
         "declaration-property-value-no-unknown": null,
         "declaration-property-value-keyword-no-deprecated": null,  // To fix ?
         "font-family-no-missing-generic-family-keyword": null,
@@ -28,6 +27,7 @@ export default {
         "lizmap/www/assets/jelix/**/*.css",
         "lizmap/www/assets/js/jquery/**/*.css",
         "tests/units/vendor/**/*.css",
+        "tests/qgis-projects/**/*.css",
         "vendor/**/*.css",
         "www/assets/**/*.css",
     ]
