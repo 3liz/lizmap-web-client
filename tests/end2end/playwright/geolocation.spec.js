@@ -91,7 +91,9 @@ test.describe('Geolocation @readonly', () => {
         await expect(geolocationDockButtonBar.locator('input')).toBeVisible();
         await expect(geolocationDockButtonBar.locator('input')).toHaveValue('10');
         const geolocationDockInfos = geolocationDock.locator('.geolocation-infos');
-        await expect(geolocationDockInfos).toBeVisible();
+        await expect(geolocationDockInfos).toHaveCount(2);
+        await expect(geolocationDockInfos.nth(0)).toBeVisible();
+        await expect(geolocationDockInfos.nth(1)).toBeVisible();
         const geolocationDockCoords = geolocationDock.locator('.geolocation-coords');
         await expect(geolocationDockCoords).toBeVisible();
         await expect(geolocationDockCoords.locator('div')).toHaveCount(2);
@@ -100,6 +102,12 @@ test.describe('Geolocation @readonly', () => {
         const geolocationDockAccuracy = geolocationDock.locator('.geolocation-accuracy');
         await expect(geolocationDockAccuracy).toBeVisible();
         await expect(geolocationDockAccuracy).toHaveText('Accuracy (m) :');
+        const geolocationDockDirection = geolocationDock.locator('.geolocation-direction');
+        await expect(geolocationDockDirection).toBeVisible();
+        await expect(geolocationDockDirection).toHaveText('Direction : ---');
+        const geolocationDockAltitude = geolocationDock.locator('.geolocation-altitude');
+        await expect(geolocationDockAltitude).toBeVisible();
+        await expect(geolocationDockAltitude).toHaveText('Altitude : ---');
     });
 
     test('Geolocation start and stop', async ({ page }) => {
@@ -614,5 +622,46 @@ test.describe('Geolocation heading @readonly', () => {
         expect(move2Hash).not.toBe(rotateHash);
         expect(move2Hash).not.toBe(unrotateHash);
         expect(move2Hash).not.toBe(move1Hash);
+    });
+
+    test('Geolocation compass true north and mutual exclusion', async ({ page }) => {
+        // Test geolocation compass, altitude, and mutual exclusion
+        await page.context().grantPermissions(['geolocation']);
+        await page.context().setGeolocation({
+            latitude: 43.6214338643574,
+            longitude: 3.84280215159599,
+            accuracy: 10,
+            altitude: 125.4,
+        });
+
+        await page.locator('#button-geolocation').click();
+        const geolocationDock = page.locator('#geolocation');
+        const buttonBar = geolocationDock.locator('.button-bar');
+
+        await buttonBar.getByRole('button', { name: 'Start', exact: true }).click();
+        await expect(geolocationDock.locator('.geolocation-altitude')).toHaveText('Altitude : 125 m');
+
+        // Simulate device orientation event (90° = East)
+        await page.evaluate(() => {
+            const event = new Event('deviceorientation');
+            event.alpha = 270; // 360 - 270 = 90° (E)
+            window.dispatchEvent(event);
+        });
+        await expect(geolocationDock.locator('.geolocation-direction')).toHaveText('Direction : 90° E');
+
+        // Enable the True North Compass button
+        const compassBtn = buttonBar.locator('.btn-compass-north');
+        await compassBtn.click();
+        await expect(compassBtn).toContainClass('active');
+
+        // Enable "Stay centered" (which activates .btn-rotate-map) and verify mutual exclusion
+        await buttonBar.locator('.bind-btn').click();
+        await expect(buttonBar.locator('.btn-rotate-map')).toContainClass('active');
+        await expect(compassBtn).not.toContainClass('active');
+
+        // Click the True North Compass button again and verify it disables .btn-rotate-map
+        await compassBtn.click();
+        await expect(compassBtn).toContainClass('active');
+        await expect(buttonBar.locator('.btn-rotate-map')).not.toContainClass('active');
     });
 });
