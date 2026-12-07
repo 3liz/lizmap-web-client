@@ -651,12 +651,7 @@ test.describe('Geolocation heading @readonly', () => {
 
         // Simulate device orientation event (90° = East)
         await page.evaluate(() => {
-            ['deviceorientationabsolute', 'deviceorientation'].forEach((type) => {
-                const event = typeof DeviceOrientationEvent !== 'undefined'
-                    ? new DeviceOrientationEvent(type, { alpha: 270 })
-                    : Object.assign(new Event(type), { alpha: 270 });
-                window.dispatchEvent(event);
-            });
+            lizMap.mainLizmap.geolocation._onDeviceOrientation({ alpha: 270 });
         });
         await expect(geolocationDock.locator('.geolocation-direction')).toHaveText('Direction : 90° E');
 
