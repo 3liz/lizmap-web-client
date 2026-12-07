@@ -651,10 +651,13 @@ test.describe('Geolocation heading @readonly', () => {
 
         // Simulate device orientation event (90° = East)
         await page.evaluate(() => {
-            const event = new Event('deviceorientation');
+            const eventName = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
+            const event = new Event(eventName);
             event.alpha = 270; // 360 - 270 = 90° (E)
             window.dispatchEvent(event);
         });
+        await expect(geolocationDock.locator('.geolocation-direction')).toHaveText('Direction : 90° E');
+
         await expect(geolocationDock.locator('.geolocation-direction')).toHaveText('Direction : 90° E');
 
         // Enable the True North Compass button
