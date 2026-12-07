@@ -631,7 +631,6 @@ test.describe('Geolocation heading @readonly', () => {
             latitude: 43.6214338643574,
             longitude: 3.84280215159599,
             accuracy: 10,
-            altitude: 125.4,
         });
 
         await page.locator('#button-geolocation').click();
@@ -639,6 +638,12 @@ test.describe('Geolocation heading @readonly', () => {
         const buttonBar = geolocationDock.locator('.button-bar');
 
         await buttonBar.getByRole('button', { name: 'Start', exact: true }).click();
+
+        // Simulate altitude on OpenLayers Geolocation (Playwright setGeolocation ignores altitude)
+        await page.evaluate(() => {
+            lizMap.mainLizmap.geolocation._geolocation.set('altitude', 125.4);
+            lizMap.mainLizmap.geolocation._geolocation.dispatchEvent('change:position');
+        });
         await expect(geolocationDock.locator('.geolocation-altitude')).toHaveText('Altitude : 125 m');
 
         // Simulate device orientation event (90° = East)
