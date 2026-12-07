@@ -13,6 +13,7 @@
 
 namespace Lizmap\Request;
 
+use Lizmap\App;
 use Lizmap\App\WktTools;
 use Lizmap\Project\Project;
 use Lizmap\Project\Qgis;
@@ -418,54 +419,17 @@ class WMSRequest extends OGCRequest
             }
         }
 
+        // Query each external WMS layer directly. A failing external server
+        // only removes its own popup, it never blocks the other layers.
         $rep = '';
-
-        // External WMS
         foreach ($externalWMSConfigLayers as $configLayer) {
-            // Check the external URL
-            $url = $configLayer->externalAccess->url;
-            // Mitigate SSRF: only fetch external WMS layers from safe public URLs.
-            // The URL comes from the project configuration, which is not necessarily
-            // authored by the server operator.
-            if (!Proxy::isAllowedRemoteUrl($url)) {
-                Proxy::getAppContext()->logMessage(
-                    'Refused external WMS GetFeatureInfo access to an unsafe URL: '.$url,
-                    'lizmapadmin'
-                );
+            $rep .= $this->getExternalWmsFeatureInfo($configLayer);
+        }
 
-                continue;
-            }
-            // Build external WMS request
-            $externalWMSLayerParams = array_merge(array(), $this->params);
-            if (array_key_exists('map', $externalWMSLayerParams)) {
-                unset($externalWMSLayerParams['map']);
-            }
-            if (array_key_exists('filter', $externalWMSLayerParams)) {
-                unset($externalWMSLayerParams['filter']);
-            }
-            if (array_key_exists('selection', $externalWMSLayerParams)) {
-                unset($externalWMSLayerParams['selection']);
-            }
-
-            $externalWMSLayerParams['layers'] = $configLayer->name;
-            $externalWMSLayerParams['query_layers'] = $configLayer->name;
-
-            // We force info_format application/vnd.ogc.gml as default value.
-            // TODO let user choose which format he wants in lizmap plugin
-            $externalWMSLayerParams['info_format'] = 'application/vnd.ogc.gml';
-
-            // build Query string
-            if (!preg_match('/\?/', $url)) {
-                $url .= '?';
-            } elseif (!preg_match('/&$/', $url)) {
-                $url .= '&';
-            }
-            $querystring = Proxy::constructUrl($externalWMSLayerParams, $this->services, $url);
-
-            // Query external WMS layers (do not follow redirects to avoid SSRF bypass)
-            list($data, $mime, $code) = Proxy::getRemoteData($querystring, array('allow_redirects' => false));
-
-            $rep .= $this->gfiGmlToHtml($data, $configLayer);
+        // Only external WMS layers have been queried: QGIS Server must not be
+        // requested with an empty QUERY_LAYERS parameter.
+        if (count($qgisQueryLayers) == 0) {
+            return new OGCResponse(200, 'text/html', $rep, false);
         }
 
         $toHtml = ($this->param('info_format') == 'text/html');
@@ -494,6 +458,43 @@ class WMSRequest extends OGCRequest
 
         // Get remote data
         $response = $this->request(true);
+
+        // A cascaded WMS layer (QGIS layer with a remote WMS datasource) can make
+        // the whole QGIS Server request fail, for instance when the remote server
+        // does not know the layer or when the layer is not queryable.
+        // Then query again the other layers only.
+        if ($response->code >= 400) {
+            $otherQueryLayers = array_values(array_filter(
+                $qgisQueryLayers,
+                function ($layerName) {
+                    return !$this->isCascadedWmsLayer($layerName);
+                }
+            ));
+            if (count($otherQueryLayers) > 0 && count($otherQueryLayers) < count($qgisQueryLayers)) {
+                Proxy::getAppContext()->logMessage(
+                    'GetFeatureInfo failed with cascaded WMS layers ('
+                    .implode(', ', array_diff($qgisQueryLayers, $otherQueryLayers))
+                    .'), the request is sent again without them.',
+                    'lizmapadmin'
+                );
+                $this->params['query_layers'] = implode(',', $otherQueryLayers);
+                $this->params['layers'] = implode(',', $otherQueryLayers);
+                $response = $this->request(true);
+            }
+        }
+
+        // Do not lose the popups of the external WMS layers if QGIS Server failed
+        if ($response->code >= 400 && $rep !== '') {
+            Proxy::getAppContext()->logMessage(
+                'GetFeatureInfo failed on QGIS Server for the layers '
+                .$this->params['query_layers'].' (HTTP code '.$response->code
+                .'), only the external WMS popups are returned.',
+                'lizmapadmin'
+            );
+
+            return new OGCResponse(200, 'text/html', $rep, false);
+        }
+
         $code = $response->code;
         $mime = $response->mime;
         $data = $response->data;
@@ -1011,48 +1012,220 @@ class WMSRequest extends OGCRequest
     }
 
     /**
+     * Query an external WMS server for the GetFeatureInfo of one layer.
+     *
+     * The layer name sent to the external server is the one of the WMS
+     * datasource, which can differ from the layer name in the QGIS project.
+     * Any error is logged and gives an empty string, so that a failing
+     * external server does not block the popups of the other layers.
+     *
+     * @param object $configLayer The Lizmap layer config, with its externalAccess property
+     *
+     * @return string The HTML popup content, empty if nothing found or on error
+     */
+    protected function getExternalWmsFeatureInfo($configLayer)
+    {
+        $externalAccess = $configLayer->externalAccess;
+        $url = $externalAccess->url;
+
+        // Mitigate SSRF: only fetch external WMS layers from safe public URLs.
+        // The URL comes from the project configuration, which is not necessarily
+        // authored by the server operator.
+        if (!Proxy::isAllowedRemoteUrl($url)) {
+            Proxy::getAppContext()->logMessage(
+                'Refused external WMS GetFeatureInfo access to an unsafe URL: '.$url,
+                'lizmapadmin'
+            );
+
+            return '';
+        }
+
+        // Build external WMS request, without the Lizmap specific parameters
+        $params = array_merge(array(), $this->params);
+        foreach (array('map', 'filter', 'selection', 'filtertoken', 'legend_on', 'legend_off', 'with_display_name') as $key) {
+            unset($params[$key]);
+        }
+
+        // Use the layer name and style known by the external server,
+        // not the name given to the layer in the QGIS project
+        $remoteLayerName = $configLayer->name;
+        if (property_exists($externalAccess, 'layers') && $externalAccess->layers !== '') {
+            $remoteLayerName = $externalAccess->layers;
+        }
+        $params['layers'] = $remoteLayerName;
+        $params['query_layers'] = $remoteLayerName;
+        if (property_exists($externalAccess, 'styles')) {
+            $params['styles'] = $externalAccess->styles;
+        }
+
+        // We force info_format application/vnd.ogc.gml as default value.
+        // TODO let user choose which format he wants in lizmap plugin
+        $params['info_format'] = 'application/vnd.ogc.gml';
+
+        // build Query string
+        if (!preg_match('/\?/', $url)) {
+            $url .= '?';
+        } elseif (!preg_match('/&$/', $url)) {
+            $url .= '&';
+        }
+        $querystring = Proxy::constructUrl($params, $this->services, $url);
+
+        // Query external WMS layers (do not follow redirects to avoid SSRF bypass)
+        try {
+            list($data, $mime, $code) = Proxy::getRemoteData($querystring, array('allow_redirects' => false));
+        } catch (\Exception $e) {
+            Proxy::getAppContext()->logMessage(
+                'External WMS GetFeatureInfo failed for the layer '.$configLayer->name.': '.$e->getMessage(),
+                'lizmapadmin'
+            );
+
+            return '';
+        }
+
+        // Ignore HTTP errors and WMS exceptions returned by the external server
+        if ($code >= 400 || stripos($data, 'ServiceException') !== false) {
+            Proxy::getAppContext()->logMessage(
+                'External WMS GetFeatureInfo failed for the layer '.$configLayer->name
+                .' (remote layer '.$remoteLayerName.', HTTP code '.$code.'): '.substr($data, 0, 500),
+                'lizmapadmin'
+            );
+
+            return '';
+        }
+
+        return $this->gfiGmlToHtml($data, $configLayer);
+    }
+
+    /**
+     * Check if a QGIS project layer is a cascaded WMS layer.
+     *
+     * A cascaded WMS layer is a raster layer with a WMS datasource, which is
+     * requested by QGIS Server to a remote server.
+     *
+     * @param string $layerName The layer name, short name or title
+     *
+     * @return bool True if the layer is a raster layer from the WMS provider
+     */
+    protected function isCascadedWmsLayer($layerName)
+    {
+        $configLayer = $this->project->findLayerByAnyName($layerName);
+        if (!$configLayer || !property_exists($configLayer, 'id')) {
+            return false;
+        }
+        $layerDef = $this->project->getLayerDefinition($configLayer->id);
+
+        return $layerDef
+            && $layerDef['type'] == 'raster'
+            && $layerDef['provider'] == 'wms';
+    }
+
+    /**
+     * Extract the features attributes from a GetFeatureInfo GML response.
+     *
+     * Supports the MapServer output (`<layer>_layer/<layer>_feature`)
+     * and the GML feature collections (`gml:featureMember` or `gml:featureMembers`)
+     * returned by QGIS Server, GeoServer, etc. Geometries and GML properties are ignored.
+     *
+     * @param string $gmlData GML data from getFeatureInfo
+     *
+     * @return array List of features, each one being a list of array('name' => ..., 'value' => ...)
+     */
+    protected static function gmlFeatureInfoToAttributes($gmlData)
+    {
+        if (!is_string($gmlData) || trim($gmlData) === '') {
+            return array();
+        }
+        $xml = App\XmlTools::xmlFromString($gmlData);
+        if (!is_object($xml)) {
+            return array();
+        }
+
+        // Find the feature elements, whatever their namespace
+        $featureNodes = $xml->xpath(
+            '//*[local-name()="featureMember"]/*'
+            .' | //*[local-name()="featureMembers"]/*'
+            .' | //*[substring(local-name(), string-length(local-name()) - 7) = "_feature"]'
+        );
+        if (!$featureNodes) {
+            return array();
+        }
+
+        $features = array();
+        foreach ($featureNodes as $featureNode) {
+            $attributes = array();
+            foreach (dom_import_simplexml($featureNode)->childNodes as $child) {
+                // Keep only elements, and ignore GML properties (boundedBy, name, etc.)
+                if ($child->nodeType !== XML_ELEMENT_NODE
+                    || strpos((string) $child->namespaceURI, 'http://www.opengis.net/gml') === 0) {
+                    continue;
+                }
+                // Ignore complex properties such as geometries
+                $isComplex = false;
+                foreach ($child->childNodes as $grandChild) {
+                    if ($grandChild->nodeType === XML_ELEMENT_NODE) {
+                        $isComplex = true;
+
+                        break;
+                    }
+                }
+                if ($isComplex) {
+                    continue;
+                }
+                $attributes[] = array(
+                    'name' => $child->localName,
+                    'value' => trim($child->textContent),
+                );
+            }
+            if (count($attributes) > 0) {
+                $features[] = $attributes;
+            }
+        }
+
+        return $features;
+    }
+
+    /**
      * gfiGmlToHtml : return HTML for the getFeatureInfo GML.
      *
+     * The features are displayed with the default popup template,
+     * like the features of the QGIS project layers.
+     *
      * @param string $gmlData     GML data from getFeatureInfo
-     * @param object $configLayer
+     * @param object $configLayer The Lizmap layer config
      *
      * @return string feature Info in HTML format
      */
     protected function gfiGmlToHtml($gmlData, $configLayer)
     {
-        $xml = $this->loadXmlString($gmlData, 'GetFeatureInfoHtml');
-
-        if (!$xml || count($xml->children()) == 0) {
+        $features = self::gmlFeatureInfoToAttributes($gmlData);
+        if (count($features) == 0) {
             return '';
         }
 
-        $layerString = $configLayer->name.'_layer';
-        if (!property_exists($xml, $layerString)) {
-            return '';
-        }
-        $xmlLayer = $xml->{$layerString};
-
-        $featureString = $configLayer->name.'_feature';
-        if (!property_exists($xmlLayer, $featureString)) {
-            return '';
-        }
-        $xmlFeature = $xmlLayer->{$featureString};
-
-        if (count($xmlFeature->children())) {
-            return '';
+        // Respect the maximum number of features of the layer popup
+        $popupMaxFeatures = 10;
+        if (property_exists($configLayer, 'popupMaxFeatures') && is_numeric($configLayer->popupMaxFeatures)) {
+            $popupMaxFeatures = $configLayer->popupMaxFeatures + 0;
         }
 
-        // Create HTML response
-        $layerTitle = $configLayer->title;
-
-        $HTMLResponse = "<h4>{$layerTitle}</h4><div class='lizmapPopupDiv'><table class='lizmapPopupTable'>";
-
-        foreach ($xmlFeature->children() as $key => $value) {
-            $HTMLResponse .= "<tr><td>{$key}&nbsp;:&nbsp;</td><td>{$value}</td></tr>";
+        // Build one popup item per feature
+        $content = array();
+        foreach (array_slice($features, 0, $popupMaxFeatures) as $attributes) {
+            $popupContent = $this->getViewTpl('view~popupDefaultContent', $configLayer->name, $configLayer->id, $configLayer->title, array(
+                'featureId' => null,
+                'attributes' => $attributes,
+                'remoteStorageProfile' => null,
+                'checkBoxFields' => array(),
+            ));
+            $content[] = $this->getViewTpl('view~popup', $configLayer->name, $configLayer->id, $configLayer->title, array(
+                'popupContent' => $popupContent,
+                // External WMS features have no ID nor display name, but the template reads them
+                'featureId' => null,
+                'featureDisplayName' => null,
+            ));
         }
-        $HTMLResponse .= '</table></div>';
 
-        return $HTMLResponse;
+        return implode("\n", $content);
     }
 
     protected function getVProfileInfos($configLayer, $repository, $project)
