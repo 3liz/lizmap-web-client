@@ -453,9 +453,9 @@ export default class Geolocation {
             return;
         }
 
-        let rawHeading = event.webkitCompassHeading !== undefined
+        let rawHeading = typeof event.webkitCompassHeading === 'number'
             ? event.webkitCompassHeading
-            : (event.alpha !== null ? 360 - event.alpha : null);
+            : (typeof event.alpha === 'number' ? 360 - event.alpha : null);
 
         if (rawHeading === null) {
             return;
