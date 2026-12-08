@@ -1,17 +1,29 @@
 name: ♻ Backport
 on:
+  # pull_request_target is required so that merged PRs coming from forks can use BOT_HUB_TOKEN.
+  # This workflow never executes code from the pull request: the action only fetches the PR
+  # commits as git objects and cherry-picks them onto the target branch.
+  # Since December 2026, pull_request_target must be explicitly allowed in the repository
+  # (or organization) Actions settings.
   pull_request_target:
     types:
       - closed
 
+# The default GITHUB_TOKEN is not used: the action authenticates with BOT_HUB_TOKEN.
+permissions: {}
+
 jobs:
   backport:
+    # Only run for merged PRs carrying at least one "backport <branch>" label
+    if: >-
+      github.event.pull_request.merged == true
+      && contains(join(github.event.pull_request.labels.*.name, '|'), 'backport ')
     runs-on: ubuntu-latest
     name: Backport
     steps:
       - name: Backport Bot
         id: backport
-        uses: m-kuhn/backport@v1.2.8
+        uses: m-kuhn/backport@b136a03dc85314c06e342394a581d30b65018916 # v1.2.8
         with:
           github_token: ${{ secrets.BOT_HUB_TOKEN }}
           add_labels: 'backport'
