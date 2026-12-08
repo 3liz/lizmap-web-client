@@ -159,10 +159,17 @@ test.describe('Attribute table @readonly', () => {
         // Check table lines (via dt-info; DOM row count is flaky under CI load)
         await expect(project.attributeTableWrapper(tableName).locator('div.dt-info'))
             .toContainText('Showing 1 to 7 of 7 entries');
-
+        
         // Use line with id 2
         let tr2 = tableHtml.locator('tbody tr[id="2"]');
-        expect(tr2.locator('lizmap-feature-toolbar .feature-select')).toBeVisible();
+        let featureToolbar2 = tr2.locator('lizmap-feature-toolbar');
+        await expect(featureToolbar2.locator('.feature-select')).toBeVisible();
+        await expect(featureToolbar2).not.toHaveAttribute('crs', 'EPSG:4326');
+        await expect(featureToolbar2).toHaveAttribute('crs', 'EPSG:2154');
+        await expect(featureToolbar2).toHaveAttribute('bbox-minx', /^\d+\.\d+$/);
+        await expect(featureToolbar2).toHaveAttribute('bbox-miny', /^\d+\.\d+$/);
+        await expect(featureToolbar2).toHaveAttribute('bbox-maxx', /^\d+\.\d+$/);
+        await expect(featureToolbar2).toHaveAttribute('bbox-maxy', /^\d+\.\d+$/);
 
         // Selection disabled
         await expect(tr2.locator('lizmap-feature-toolbar .feature-select')).not.toContainClass('active'); // old bootstrap: btn-primary
