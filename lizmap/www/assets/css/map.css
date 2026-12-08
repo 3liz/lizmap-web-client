@@ -657,6 +657,21 @@ SubDock
   background-color: #F0F0F0;
 }
 
+#attributeLayers-tabs,
+.attribute-layer-child-content > ul.nav-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow: auto hidden;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+#attributeLayers-tabs > li,
+.attribute-layer-child-content > ul.nav-tabs > li {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
 #attributeLayers-tabs > li > a {
   border:none;
   background:none;
