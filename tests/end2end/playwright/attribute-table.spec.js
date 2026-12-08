@@ -162,7 +162,14 @@ test.describe('Attribute table @readonly', () => {
 
         // Use line with id 2
         let tr2 = tableHtml.locator('tbody tr[id="2"]');
-        expect(tr2.locator('lizmap-feature-toolbar .feature-select')).toBeVisible();
+        let featureToolbar2 = tr2.locator('lizmap-feature-toolbar');
+        await expect(featureToolbar2.locator('.feature-select')).toBeVisible();
+        await expect(featureToolbar2).not.toHaveAttribute('crs', 'EPSG:4326');
+        await expect(featureToolbar2).toHaveAttribute('crs', 'EPSG:2154');
+        await expect(featureToolbar2).toHaveAttribute('bbox-minx', /^\d+\.\d{3,4}$/);
+        await expect(featureToolbar2).toHaveAttribute('bbox-miny', /^\d+\.\d{3,4}$/);
+        await expect(featureToolbar2).toHaveAttribute('bbox-maxx', /^\d+\.\d{3,4}$/);
+        await expect(featureToolbar2).toHaveAttribute('bbox-maxy', /^\d+\.\d{3,4}$/);
 
         // Selection disabled
         await expect(tr2.locator('lizmap-feature-toolbar .feature-select')).not.toContainClass('active'); // old bootstrap: btn-primary
@@ -980,7 +987,7 @@ test.describe('Attribute table @readonly', () => {
 
         getMapRequest = await getMapRequestPromise;
         // Update expected GetMap Parameters
-        getMapExpectedParameters['BBOX'] = /766383.9\d+,6280282.4\d+,772720.7\d+,6284469.4\d+/;
+        getMapExpectedParameters['BBOX'] = /766388.33\d+,6280278.06\d+,772725.12\d+,6284465.10\d+/;
         requestExpect(getMapRequest).toContainParametersInUrl(getMapExpectedParameters);
         await getMapRequest.response();
 
