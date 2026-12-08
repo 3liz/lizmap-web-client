@@ -32,7 +32,7 @@ jobs:
         with:
           python-version: '3.12'
       
-      - run: pip install --only-binary=:all: packaging==26.4
+      - run: pip install --only-binary ':all:' packaging==26.4
 
       - name: Get milestone
         id: milestone
