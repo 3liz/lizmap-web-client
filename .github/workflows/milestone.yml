@@ -7,6 +7,15 @@ on:
       - reopened
       - synchronize
 
+# pull_request_target is required to set the milestone and labels on PRs coming from forks.
+# Only trusted code from 'master' is executed; the PR code is never checked out.
+# Since December 2026, pull_request_target must be explicitly allowed in the repository
+# (or organization) Actions settings.
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
 jobs:
   pr:
     runs-on: ubuntu-latest
@@ -16,15 +25,14 @@ jobs:
       - uses: actions/checkout@v6
         with:
           ref: 'master'
-          fetch-depth: 0
-          token: ${{ secrets.BOT_HUB_TOKEN || github.token  }}  # Important to launch CI on a commit from a bot
+          persist-credentials: false
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       
-      - run: pip install packaging
+      - run: pip install --only-binary=:all: packaging==26.4
 
       - name: Get milestone
         id: milestone
@@ -43,7 +51,7 @@ jobs:
           GITHUB_PR_REF: ${{ github.event.number }}
 
       - name: Update PR information
-        uses: octokit/request-action@v2.x
+        uses: octokit/request-action@dad4362715b7fb2ddedf9772c8670824af564f0d # v2.4.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -52,7 +60,7 @@ jobs:
           milestone: ${{ steps.milestone.outputs.milestone_number }}
           labels: ${{ steps.labels.outputs.labels }}
 
-      - uses: mshick/add-pr-comment@v3.12.0
+      - uses: mshick/add-pr-comment@ec328af66588ab8f77cdeb2c264f14aba45bbf59 # v3.12.0
         if: ${{ steps.labels.outputs.sponsor }}
         with:
           message: ${{ steps.labels.outputs.sponsor }}
