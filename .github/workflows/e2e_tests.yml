@@ -116,7 +116,7 @@ jobs:
 
           cat /tmp/test-qgis-server.json | jq .qgis_server_info
           qgis_info=$(cat /tmp/test-qgis-server.json | jq --raw-output '.qgis_server_info.error')
-          echo $qgis_info
+          echo "$qgis_info"
           if [[ "$qgis_info" != "null" ]]; then
               echo "QGIS Server is not well configured"
               echo "::warning QGIS Server was not up"
@@ -299,11 +299,12 @@ jobs:
         working-directory: tests
         run: |
           find . -type d -name "test-results"
-          echo $GITHUB_WORKSPACE
+          echo "$GITHUB_WORKSPACE"
           echo ${{ github.workspace }}
           echo ${{ github.workspace }}/tests/end2end/test-results/
-          ls -l $GITHUB_WORKSPACE/tests/end2end/test-results/
-          ls ${{ github.workspace }}/tests/end2end/test-results/
+          # XXX: these directory may not exists !!!!!
+          ls -l "$GITHUB_WORKSPACE/tests/end2end/test-results/" || true
+          ls ${{ github.workspace }}/tests/end2end/test-results/ || true
 
       - name: Send screenshots if necessary about all Playwright tests, if one failed
         if: |
@@ -365,9 +366,9 @@ jobs:
         run: |
           mkdir -p /tmp/e2e/lwc
           mkdir -p /tmp/e2e/docker
-          docker logs lizmap${{ env.LZMBRANCH }}_test_qgis &> /tmp/e2e/docker/qgis-server.log | true
-          docker logs lizmap${{ env.LZMBRANCH }}_test_php &> /tmp/e2e/docker/php.log | true
-          docker logs lizmap${{ env.LZMBRANCH }}_test_nginx &> /tmp/e2e/docker/nginx.log | true
+          docker logs lizmap${{ env.LZMBRANCH }}_test_qgis &> /tmp/e2e/docker/qgis-server.log || true
+          docker logs lizmap${{ env.LZMBRANCH }}_test_php &> /tmp/e2e/docker/php.log || true
+          docker logs lizmap${{ env.LZMBRANCH }}_test_nginx &> /tmp/e2e/docker/nginx.log || true
           cp -r ../lizmap/var/log /tmp/e2e/lwc/
 
       - name: Upload all logs as artifact
