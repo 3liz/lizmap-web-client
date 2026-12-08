@@ -166,10 +166,10 @@ test.describe('Attribute table @readonly', () => {
         await expect(featureToolbar2.locator('.feature-select')).toBeVisible();
         await expect(featureToolbar2).not.toHaveAttribute('crs', 'EPSG:4326');
         await expect(featureToolbar2).toHaveAttribute('crs', 'EPSG:2154');
-        await expect(featureToolbar2).toHaveAttribute('bbox-minx', /^\d+\.\d+$/);
-        await expect(featureToolbar2).toHaveAttribute('bbox-miny', /^\d+\.\d+$/);
-        await expect(featureToolbar2).toHaveAttribute('bbox-maxx', /^\d+\.\d+$/);
-        await expect(featureToolbar2).toHaveAttribute('bbox-maxy', /^\d+\.\d+$/);
+        await expect(featureToolbar2).toHaveAttribute('bbox-minx', /^\d+\.\d{4}$/);
+        await expect(featureToolbar2).toHaveAttribute('bbox-miny', /^\d+\.\d{4}$/);
+        await expect(featureToolbar2).toHaveAttribute('bbox-maxx', /^\d+\.\d{4}$/);
+        await expect(featureToolbar2).toHaveAttribute('bbox-maxy', /^\d+\.\d{4}$/);
 
         // Selection disabled
         await expect(tr2.locator('lizmap-feature-toolbar .feature-select')).not.toContainClass('active'); // old bootstrap: btn-primary
