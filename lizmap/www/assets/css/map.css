@@ -1300,6 +1300,22 @@ SubDock
    `> li > a` / `> li.active > a` selectors no longer matched, so the active tab
    lost its styling. Target `.nav-link` and restore a filled active tab close to
    the Bootstrap 2 reference (used by the attribute-table "Data" tab). */
+
+#attributeLayers-tabs,
+.attribute-layer-child-content > ul.nav-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow: auto hidden;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+#attributeLayers-tabs > li.nav-item,
+.attribute-layer-child-content > ul.nav-tabs > li.nav-item {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
 #attributeLayers-tabs > li > .nav-link {
   border: 1px solid transparent;
   border-radius: 0.25rem 0.25rem 0 0;
