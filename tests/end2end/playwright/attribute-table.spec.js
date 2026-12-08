@@ -159,7 +159,7 @@ test.describe('Attribute table @readonly', () => {
         // Check table lines (via dt-info; DOM row count is flaky under CI load)
         await expect(project.attributeTableWrapper(tableName).locator('div.dt-info'))
             .toContainText('Showing 1 to 7 of 7 entries');
-        
+
         // Use line with id 2
         let tr2 = tableHtml.locator('tbody tr[id="2"]');
         let featureToolbar2 = tr2.locator('lizmap-feature-toolbar');
