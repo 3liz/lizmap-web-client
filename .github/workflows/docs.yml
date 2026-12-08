@@ -35,7 +35,7 @@ jobs:
       - name: Change tokens about versions
         run: |
           make version-doc
-          echo "FULL_VERSION=${FULL_VERSION}" >> $GITHUB_ENV
+          echo "FULL_VERSION=${FULL_VERSION}" >> "$GITHUB_ENV"
 
       - name: Building JS docs
         run: |
@@ -130,4 +130,4 @@ jobs:
             ### Published ! :rocket:
 
             [Visit the doc](https://docs.3liz.org/lizmap-web-client/)
-          " >> $GITHUB_STEP_SUMMARY
+          " >> "$GITHUB_STEP_SUMMARY"
