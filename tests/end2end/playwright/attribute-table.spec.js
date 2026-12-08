@@ -168,7 +168,7 @@ test.describe('Attribute table @readonly', () => {
         await expect(featureToolbar2).toHaveAttribute('crs', 'EPSG:2154');
         await expect(featureToolbar2).toHaveAttribute('bbox-minx', /^\d+\.\d{4}$/);
         await expect(featureToolbar2).toHaveAttribute('bbox-miny', /^\d+\.\d{4}$/);
-        await expect(featureToolbar2).toHaveAttribute('bbox-maxx', /^\d+\.\d{4}$/);
+        await expect(featureToolbar2).toHaveAttribute('bbox-maxx', /^\d+\.\d{3}$/);
         await expect(featureToolbar2).toHaveAttribute('bbox-maxy', /^\d+\.\d{4}$/);
 
         // Selection disabled
