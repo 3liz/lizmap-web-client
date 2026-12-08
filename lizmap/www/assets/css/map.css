@@ -2507,6 +2507,23 @@ lizmap-navbar {
   flex-direction: column;
 }
 
+/* North needle button: shows the sprite-less needle, centered; see NavBar.js */
+#navbar .btn.rotate-north {
+  background-image: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#navbar .btn.rotate-north svg {
+  width: 20px;
+  height: 20px;
+}
+
+#navbar .btn.rotate-north.locked {
+  background-color: #3A3C3D; /* rotation locked */
+}
+
 .ol-zoomslider {
   position: initial;
   height: 50px;
