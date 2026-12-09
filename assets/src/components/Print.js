@@ -251,6 +251,20 @@ export default class Print extends HTMLElement {
                     </div>
                 </div>
             </details>
+            <div class="form-check mb-2">
+                <input
+                    class="form-check-input"
+                    type="checkbox"
+                    id="print-map-highlight"
+                    .checked=${this._includeMapHighlight}
+                    @change=${(e) => {
+                        this._includeMapHighlight = e.target.checked;
+                    }}
+                >
+                <label class="form-check-label" for="print-map-highlight">
+                    ${lizDict['print.highlight.include'] || 'Include map highlight'}
+                </label>
+            </div>
             <div class="flex">
                 ${this.printFormats.length > 1 ? keyed(this.defaultFormat, html`
                 <select id="print-format" title="${lizDict['print.toolbar.format']}" class="btn-print-format form-select" .value=${this.defaultFormat} @change=${(event) => { this._printFormat = event.target.value }}>
@@ -467,14 +481,14 @@ export default class Print extends HTMLElement {
         }
 
         // Display spinner and message while waiting for print
-        const printLaunch = this.querySelector('#print-launch');
+        const printLaunch = this.querySelector('');
         printLaunch.disabled = true;
         printLaunch.classList.add('spinner');
 
         mainLizmap._lizmap3.addMessage(lizDict['print.started'], 'info', true).addClass('print-in-progress');
 
         Utils.downloadFile(mainLizmap.serviceURL, wmsParams, () => {
-            const printLaunch = this.querySelector('#print-launch');
+            const printLaunch = this.querySelector('');
             printLaunch.disabled = false;
             printLaunch.classList.remove('spinner');
 
@@ -482,7 +496,7 @@ export default class Print extends HTMLElement {
         }, (errorEvent) => {
             console.error(errorEvent);
             // Reset the launch button, so that the user can print again
-            const printLaunch = this.querySelector('#print-launch');
+            const printLaunch = this.querySelector('');
             printLaunch.disabled = false;
             printLaunch.classList.remove('spinner');
 
