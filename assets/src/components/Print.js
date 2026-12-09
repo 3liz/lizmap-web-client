@@ -79,6 +79,7 @@ export function getHighlightFeatureSLD(geomType) {
             </FeatureTypeStyle>
         </UserStyle>
     </StyledLayerDescriptor>`;
+    }
 
 /**
  * @class
