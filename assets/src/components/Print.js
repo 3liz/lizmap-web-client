@@ -481,14 +481,14 @@ export default class Print extends HTMLElement {
         }
 
         // Display spinner and message while waiting for print
-        const printLaunch = this.querySelector('');
+        const printLaunch = this.querySelector('#print-launch');
         printLaunch.disabled = true;
         printLaunch.classList.add('spinner');
 
         mainLizmap._lizmap3.addMessage(lizDict['print.started'], 'info', true).addClass('print-in-progress');
 
         Utils.downloadFile(mainLizmap.serviceURL, wmsParams, () => {
-            const printLaunch = this.querySelector('');
+            const printLaunch = this.querySelector('#print-launch');
             printLaunch.disabled = false;
             printLaunch.classList.remove('spinner');
 
@@ -496,7 +496,7 @@ export default class Print extends HTMLElement {
         }, (errorEvent) => {
             console.error(errorEvent);
             // Reset the launch button, so that the user can print again
-            const printLaunch = this.querySelector('');
+            const printLaunch = this.querySelector('#print-launch');
             printLaunch.disabled = false;
             printLaunch.classList.remove('spinner');
 
