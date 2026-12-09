@@ -25,7 +25,7 @@ const DOTS_PER_INCH = 72;
  * @param {string} geomType - OpenLayers geometry type
  * @returns {string} SLD XML string
  */
-function getHighlightFeatureSLD(geomType) {
+export function getHighlightFeatureSLD(geomType) {
     const stroke = '#ffff00';
     const strokeOpacity = '0.8';
     const strokeWidth = '3';
