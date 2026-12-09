@@ -21,6 +21,62 @@ const INCHES_PER_METER = 39.37;
 const DOTS_PER_INCH = 72;
 
 /**
+ * Build an SLD 1.1.0 symbolizer matching the map highlight layer style.
+ * @param {string} geomType - OpenLayers geometry type
+ * @returns {string} SLD XML string
+ */
+function getHighlightFeatureSLD(geomType) {
+    const stroke = '#ffff00';
+    const strokeOpacity = '0.8';
+    const strokeWidth = '3';
+
+    let symbolizer;
+    if (geomType.includes('Point')) {
+        symbolizer = `
+            <PointSymbolizer>
+                <Graphic>
+                    <Mark>
+                        <WellKnownName>circle</WellKnownName>
+                        <Stroke>
+                            <SvgParameter name="stroke">${stroke}</SvgParameter>
+                            <SvgParameter name="stroke-opacity">${strokeOpacity}</SvgParameter>
+                            <SvgParameter name="stroke-width">${strokeWidth}</SvgParameter>
+                        </Stroke>
+                    </Mark>
+                    <Size>12</Size>
+                </Graphic>
+            </PointSymbolizer>`;
+    } else if (geomType.includes('LineString')) {
+        symbolizer = `
+            <LineSymbolizer>
+                <Stroke>
+                    <SvgParameter name="stroke">${stroke}</SvgParameter>
+                    <SvgParameter name="stroke-opacity">${strokeOpacity}</SvgParameter>
+                    <SvgParameter name="stroke-width">${strokeWidth}</SvgParameter>
+                </Stroke>
+            </LineSymbolizer>`;
+    } else {
+        symbolizer = `
+            <PolygonSymbolizer>
+                <Stroke>
+                    <SvgParameter name="stroke">${stroke}</SvgParameter>
+                    <SvgParameter name="stroke-opacity">${strokeOpacity}</SvgParameter>
+                    <SvgParameter name="stroke-width">${strokeWidth}</SvgParameter>
+                </Stroke>
+            </PolygonSymbolizer>`;
+    }
+
+    return `<?xml version="1.0" encoding="UTF-8"?>
+    <StyledLayerDescriptor xmlns="http://opengis.net" xmlns:ogc="http://opengis.net" xmlns:xsi="http://w3.org" version="1.1.0" xmlns:xlink="http://w3.org" xsi:schemaLocation="http://opengis.net http://opengis.net" xmlns:se="http://opengis.net">
+        <UserStyle>
+            <FeatureTypeStyle>
+                <Rule>${symbolizer}</Rule>
+            </FeatureTypeStyle>
+        </UserStyle>
+    </StyledLayerDescriptor>`;
+}
+
+/**
  * @class
  * @name Print
  * @augments HTMLElement
