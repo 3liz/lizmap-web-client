@@ -31,15 +31,20 @@ class mediaCtrl extends jController
     }
 
     /**
+     * Add the ETag and Cache-Control headers to a response of a GET or HEAD request.
+     *
+     * The entity-tag is put between double quotes, otherwise web servers compressing
+     * the response drop the header.
+     *
      * @param jResponse $resp
-     * @param string    $etag
+     * @param string    $etag the entity-tag, with or without double quotes
      *
      * @return jResponse the response updated
      */
     protected function setEtagCacheHeaders($resp, $etag)
     {
         if ($this->canBeCached()) {
-            $resp->addHttpHeader('ETag', $etag);
+            $resp->addHttpHeader('ETag', ControllerTools::quoteEtag($etag));
             $resp->addHttpHeader('Cache-Control', 'no-cache');
         }
 
@@ -378,7 +383,7 @@ class mediaCtrl extends jController
 
             // Hash the etag to avoid too long header
             $etag = sha1($etag);
-            if ($rep->isValidCache(null, $etag)) {
+            if (ControllerTools::isValidCache($rep, $etag)) {
                 return $rep;
             }
             $this->setEtagCacheHeaders($rep, $etag);
@@ -386,9 +391,9 @@ class mediaCtrl extends jController
             // Get the range header.
             $range = $_SERVER['HTTP_RANGE'] ?? '';
             $ifRange = $_SERVER['HTTP_IF_RANGE'] ?? '';
-            // Parse the range header && check the if-range header.
+            // Parse the range header && check the if-range header (strong comparison).
             if ($range !== '' && preg_match('/bytes=(\d*)?-(\d*)?/', $range, $matches)
-               && ($ifRange === '' || $ifRange === $etag)) {
+               && ($ifRange === '' || ControllerTools::ifRangeMatches($ifRange, $etag))) {
 
                 $fileSize = filesize($finalPath);
                 // Get the end byte.
@@ -543,7 +548,7 @@ class mediaCtrl extends jController
             $etag = sha1($etag);
         }
 
-        if ($etag !== '' && $rep->isValidCache(null, $etag)) {
+        if ($etag !== '' && ControllerTools::isValidCache($rep, $etag)) {
             return $rep;
         }
 
@@ -577,7 +582,7 @@ class mediaCtrl extends jController
         $rep->addHttpHeader('Content-Length', filesize($rep->fileName));
 
         $etag = $this->defaultIllustrationEtag();
-        if ($etag !== '' && $rep->isValidCache(null, $etag)) {
+        if ($etag !== '' && ControllerTools::isValidCache($rep, $etag)) {
             return $rep;
         }
 

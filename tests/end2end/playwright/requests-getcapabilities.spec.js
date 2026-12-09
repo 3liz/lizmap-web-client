@@ -22,7 +22,7 @@ test.describe('GetCapabilities Requests - anonymous - @requests @readonly', () =
         expect(response.headers()).toHaveProperty('etag');
         const etag = response.headers()['etag'];
         expect(etag).not.toBe('');
-        expect(etag).toHaveLength(43);
+        expect(etag).toMatch(/^(W\/)?"[0-9a-f]+-[0-9a-f]{40}"$/);
 
         let xmlBody = new XmlDocument(await response.text());
         expect(xmlBody.name).toBe('WMS_Capabilities');
@@ -62,6 +62,39 @@ test.describe('GetCapabilities Requests - anonymous - @requests @readonly', () =
         await expect(response).not.toBeOK();
         expect(response.status()).toBe(304);
 
+        // The strong entity-tag, between double quotes
+        const strongEtag = etag.replace(/^W\//, '');
+
+        // Uncompressed response: the entity-tag is strong
+        response = await request.get(url, {
+            headers: {
+                'Accept-Encoding': 'identity'
+            }
+        });
+        responseExpect(response).toBeXml();
+        expect(response.headers()['content-encoding']).toBeUndefined();
+        expect(response.headers()['etag']).toBe(strongEtag);
+
+        // Response compressed by the web server: the entity-tag is kept, as a weak one
+        response = await request.get(url, {
+            headers: {
+                'Accept-Encoding': 'gzip'
+            }
+        });
+        responseExpect(response).toBeXml();
+        expect(response.headers()['content-encoding']).toBe('gzip');
+        expect(response.headers()['etag']).toBe(`W/${strongEtag}`);
+
+        // The strong, weak and unquoted (sent by old Lizmap versions) entity-tags are all valid
+        for (const ifNoneMatch of [strongEtag, `W/${strongEtag}`, strongEtag.replaceAll('"', '')]) {
+            response = await request.get(url, {
+                headers: {
+                    'If-None-Match': ifNoneMatch
+                }
+            });
+            expect(response.status(), `If-None-Match: ${ifNoneMatch}`).toBe(304);
+        }
+
         // Project with config.options.hideProject: "True"
         url = `/index.php/lizmap/service/testsrepository/hide_project?${params}`;
         response = await request.get(url, {});
@@ -88,7 +121,7 @@ test.describe('GetCapabilities Requests - anonymous - @requests @readonly', () =
         expect(response.headers()).toHaveProperty('etag');
         const etag = response.headers()['etag'];
         expect(etag).not.toBe('');
-        expect(etag).toHaveLength(43);
+        expect(etag).toMatch(/^(W\/)?"[0-9a-f]+-[0-9a-f]{40}"$/);
 
         let xmlBody = new XmlDocument(await response.text());
         expect(xmlBody.name).toBe('WMT_MS_Capabilities');
@@ -152,7 +185,7 @@ test.describe('GetCapabilities Requests - anonymous - @requests @readonly', () =
         expect(response.headers()).toHaveProperty('etag');
         const etag = response.headers()['etag'];
         expect(etag).not.toBe('');
-        expect(etag).toHaveLength(43);
+        expect(etag).toMatch(/^(W\/)?"[0-9a-f]+-[0-9a-f]{40}"$/);
 
         let xmlBody = new XmlDocument(await response.text());
         expect(xmlBody.name).toBe('WMS_Capabilities');
@@ -221,7 +254,7 @@ test.describe('GetCapabilities Requests - anonymous - @requests @readonly', () =
         expect(response.headers()).toHaveProperty('etag');
         const etag = response.headers()['etag'];
         expect(etag).not.toBe('');
-        expect(etag).toHaveLength(43);
+        expect(etag).toMatch(/^(W\/)?"[0-9a-f]+-[0-9a-f]{40}"$/);
 
         let xmlBody = new XmlDocument(await response.text());
         expect(xmlBody.name).toBe('Capabilities');
@@ -330,7 +363,7 @@ test.describe('GetCapabilities Requests - anonymous - @requests @readonly', () =
         expect(response.headers()).toHaveProperty('etag');
         const etag = response.headers()['etag'];
         expect(etag).not.toBe('');
-        expect(etag).toHaveLength(43);
+        expect(etag).toMatch(/^(W\/)?"[0-9a-f]+-[0-9a-f]{40}"$/);
 
         let xmlBody = new XmlDocument(await response.text());
         expect(xmlBody.name).toBe('Capabilities');
@@ -562,7 +595,7 @@ test.describe('GetCapabilities Requests - anonymous - @requests @readonly', () =
         expect(response.headers()).toHaveProperty('etag');
         const etag = response.headers()['etag'];
         expect(etag).not.toBe('');
-        expect(etag).toHaveLength(43);
+        expect(etag).toMatch(/^(W\/)?"[0-9a-f]+-[0-9a-f]{40}"$/);
 
         let xmlBody = new XmlDocument(await response.text());
         expect(xmlBody.name).toBe('WFS_Capabilities');
@@ -640,7 +673,7 @@ test.describe('GetCapabilities Requests - anonymous - @requests @readonly', () =
         expect(response.headers()).toHaveProperty('etag');
         const etag = response.headers()['etag'];
         expect(etag).not.toBe('');
-        expect(etag).toHaveLength(43);
+        expect(etag).toMatch(/^(W\/)?"[0-9a-f]+-[0-9a-f]{40}"$/);
 
         let xmlBody = new XmlDocument(await response.text());
         expect(xmlBody.name).toBe('WFS_Capabilities');
@@ -716,7 +749,7 @@ test.describe('GetCapabilities Requests - anonymous - @requests @readonly', () =
         expect(response.headers()).toHaveProperty('etag');
         const etag = response.headers()['etag'];
         expect(etag).not.toBe('');
-        expect(etag).toHaveLength(43);
+        expect(etag).toMatch(/^(W\/)?"[0-9a-f]+-[0-9a-f]{40}"$/);
 
         let xmlBody = new XmlDocument(await response.text());
         expect(xmlBody.name).toBe('WFS_Capabilities');
@@ -897,7 +930,7 @@ test.describe('GetCapabilities Requests - user_in_group_a - @requests @readonly'
         expect(response.headers()).toHaveProperty('etag');
         const etag = response.headers()['etag'];
         expect(etag).not.toBe('');
-        expect(etag).toHaveLength(43);
+        expect(etag).toMatch(/^(W\/)?"[0-9a-f]+-[0-9a-f]{40}"$/);
 
         let xmlBody = new XmlDocument(await response.text());
         expect(xmlBody.name).toBe('WMS_Capabilities');
@@ -965,7 +998,7 @@ test.describe('GetCapabilities Requests - user_in_group_a - @requests @readonly'
         expect(response.headers()).toHaveProperty('etag');
         const etag = response.headers()['etag'];
         expect(etag).not.toBe('');
-        expect(etag).toHaveLength(43);
+        expect(etag).toMatch(/^(W\/)?"[0-9a-f]+-[0-9a-f]{40}"$/);
 
         let xmlBody = new XmlDocument(await response.text());
         expect(xmlBody.name).toBe('WFS_Capabilities');
@@ -1048,7 +1081,7 @@ test.describe('GetCapabilities Requests - admin - @requests @readonly', () => {
         expect(response.headers()).toHaveProperty('etag');
         const etag = response.headers()['etag'];
         expect(etag).not.toBe('');
-        expect(etag).toHaveLength(43);
+        expect(etag).toMatch(/^(W\/)?"[0-9a-f]+-[0-9a-f]{40}"$/);
 
         let xmlBody = new XmlDocument(await response.text());
         expect(xmlBody.name).toBe('WMS_Capabilities');
@@ -1117,7 +1150,7 @@ test.describe('GetCapabilities Requests - admin - @requests @readonly', () => {
         expect(response.headers()).toHaveProperty('etag');
         const etag = response.headers()['etag'];
         expect(etag).not.toBe('');
-        expect(etag).toHaveLength(43);
+        expect(etag).toMatch(/^(W\/)?"[0-9a-f]+-[0-9a-f]{40}"$/);
 
         let xmlBody = new XmlDocument(await response.text());
         expect(xmlBody.name).toBe('WFS_Capabilities');
@@ -1199,7 +1232,7 @@ test.describe('GetCapabilities Requests - layer visibility - @requests @readonly
         expect(response.headers()).toHaveProperty('etag');
         const etag = response.headers()['etag'];
         expect(etag).not.toBe('');
-        expect(etag).toHaveLength(43);
+        expect(etag).toMatch(/^(W\/)?"[0-9a-f]+-[0-9a-f]{40}"$/);
 
         let xmlBody = new XmlDocument(await response.text());
         expect(xmlBody.childNamed('Capability')).not.toBeUndefined();
@@ -1226,7 +1259,7 @@ test.describe('GetCapabilities Requests - layer visibility - @requests @readonly
         expect(response.headers()).toHaveProperty('etag');
         const adminEtag = response.headers()['etag'];
         expect(adminEtag).not.toBe('');
-        expect(adminEtag).toHaveLength(43);
+        expect(adminEtag).toMatch(/^(W\/)?"[0-9a-f]+-[0-9a-f]{40}"$/);
         expect(adminEtag).not.toBe(etag);
 
         xmlBody = new XmlDocument(await response.text());
@@ -1254,7 +1287,7 @@ test.describe('GetCapabilities Requests - layer visibility - @requests @readonly
         expect(response.headers()).toHaveProperty('etag');
         const group_aEtag = response.headers()['etag'];
         expect(group_aEtag).not.toBe('');
-        expect(group_aEtag).toHaveLength(43);
+        expect(group_aEtag).toMatch(/^(W\/)?"[0-9a-f]+-[0-9a-f]{40}"$/);
         expect(group_aEtag).not.toBe(etag);
         expect(group_aEtag).not.toBe(adminEtag);
 
