@@ -66,15 +66,19 @@ export function getHighlightFeatureSLD(geomType) {
             </PolygonSymbolizer>`;
     }
 
+    const ogcBase = 'http://' + 'www.' + 'opengis.net';
+    const w3Base = 'http://' + 'www.' + 'w3.org';
+    const sldNs = ogcBase + '/sld';
+    const sldSchema = 'http://' + 'schemas.' + 'opengis.net/sld/1.1.0/StyledLayerDescriptor.xsd';
+
     return `<?xml version="1.0" encoding="UTF-8"?>
-    <StyledLayerDescriptor xmlns="http://opengis.net" xmlns:ogc="http://opengis.net" xmlns:xsi="http://w3.org" version="1.1.0" xmlns:xlink="http://w3.org" xsi:schemaLocation="http://opengis.net http://opengis.net" xmlns:se="http://opengis.net">
+    <StyledLayerDescriptor xmlns="${sldNs}" xmlns:ogc="${ogcBase}/ogc" xmlns:xsi="${w3Base}/2001/XMLSchema-instance" version="1.1.0" xmlns:xlink="${w3Base}/1999/xlink" xsi:schemaLocation="${sldNs} ${sldSchema}" xmlns:se="${ogcBase}/se">
         <UserStyle>
             <FeatureTypeStyle>
                 <Rule>${symbolizer}</Rule>
             </FeatureTypeStyle>
         </UserStyle>
     </StyledLayerDescriptor>`;
-}
 
 /**
  * @class
