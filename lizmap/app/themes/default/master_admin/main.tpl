@@ -23,7 +23,11 @@
 <div id="content" class="container-fluid">
   <div class="row">
     <div id="menu" class="sidebar col-sm-2">
-      <nav class="sidebar-nav">
+      <button class="btn admin-menu-toggle d-sm-none" type="button" data-bs-toggle="collapse"
+              data-bs-target="#admin-menu-nav" aria-expanded="false" aria-controls="admin-menu-nav">
+        {@admin~admin.menu.toggle.label@}
+      </button>
+      <nav class="sidebar-nav collapse d-sm-block" id="admin-menu-nav">
         <ul class="nav flex-column">
          {$MENU}
         </ul>
