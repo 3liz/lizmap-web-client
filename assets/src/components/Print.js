@@ -371,6 +371,34 @@ export default class Print extends HTMLElement {
             highlightLabelVertical.push('half');
         });
 
+        if (this._includeMapHighlight) {
+            mainLizmap.map.highlightFeatures.forEach((feature) => {
+                const geom = feature.getGeometry();
+                if (!geom) {
+                    return;
+                }
+
+                const geomType = geom.getType();
+                if (geomType === 'GeometryCollection') {
+                    return;
+                }
+
+                highlightGeom.push(formatWKT.writeFeature(feature, {
+                    featureProjection: mainLizmap.projection,
+                    dataProjection: projectProjection
+                }));
+                highlightSymbol.push(getHighlightFeatureSLD(geomType));
+
+                highlightLabelString.push(' ');
+                highlightLabelSize.push(10);
+                highlightLabelBufferColor.push('#FFFFFF');
+                highlightLabelBufferSize.push(1.5);
+                highlightLabelRotation.push(0);
+                highlightLabelHorizontal.push('center');
+                highlightLabelVertical.push('half');
+            });
+        }
+
         if (highlightGeom.length && highlightSymbol.length) {
             wmsParams[this._mainMapID + ':HIGHLIGHT_GEOM'] = highlightGeom.join(';');
             wmsParams[this._mainMapID + ':HIGHLIGHT_SYMBOL'] = highlightSymbol.join(';');
