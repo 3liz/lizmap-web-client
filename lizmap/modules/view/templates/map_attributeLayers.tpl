@@ -10,5 +10,10 @@
     <li class="nav-item" role="presentation">
       <button id="nav-tab-attribute-summary" class="nav-link active" data-bs-toggle="tab" data-bs-target="#attribute-summary" role="tab">{@view~map.attributeLayers.toolbar.title@}</button>
     </li>
+    <li id="nav-tab-attribute-close-all" class="nav-item d-none" role="presentation">
+      <button id="btn-close-all-attribute-tabs" class="nav-link" type="button" title="{@view~map.attributeLayers.toolbar.btn.closeAll.title@}">
+        {@view~map.attributeLayers.toolbar.btn.closeAll@}&nbsp;<i class="icon-remove icon-white"></i>
+      </button>
+    </li>
   </ul>
 </div>
