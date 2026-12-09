@@ -28,6 +28,7 @@ const DOTS_PER_INCH = 72;
 export default class Print extends HTMLElement {
     constructor() {
         super();
+        this._includeMapHighlight = false;
     }
 
     connectedCallback() {
