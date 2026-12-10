@@ -152,6 +152,9 @@ abstract class AbstractPlot
     /** @var array<int, bool> True for the traces displayed on the secondary value axis */
     protected array $secondaryAxis = array();
 
+    /** @var array<int, bool> True for the traces asking for a reversed value axis */
+    protected array $reversedAxis = array();
+
     /** @var bool Display the legend */
     protected bool $displayLegend;
 
@@ -619,6 +622,7 @@ abstract class AbstractPlot
                 $this->traceNames[] = self::emptyToNull(trim((string) ($trace->trace_name ?? '')));
                 $this->traceUnits[] = self::emptyToNull(trim((string) ($trace->trace_unit ?? '')));
                 $traceAxes[] = ($trace->trace_axis ?? '') === 'secondary';
+                $this->reversedAxis[] = in_array($trace->trace_axis_reversed ?? false, array(true, 'true', 'True', 1, '1'), true);
             }
         } else {
             // LEGACY CODE:  LIZMAP < 3.4
@@ -735,6 +739,17 @@ abstract class AbstractPlot
         // The axes of the values, when a secondary axis is used
         if (in_array(true, $this->secondaryAxis, true)) {
             $layout = $this->addSecondaryAxis($layout);
+        }
+
+        // The reversed value axes: an axis is reversed if one of its traces asks for it
+        if (static::SECONDARY_AXIS) {
+            $primary = $this->isHorizontal() ? 'xaxis' : 'yaxis';
+            foreach ($this->reversedAxis as $i => $reversed) {
+                if ($reversed) {
+                    $axis = ($this->secondaryAxis[$i] ?? false) ? $primary.'2' : $primary;
+                    $layout[$axis]['autorange'] = 'reversed';
+                }
+            }
         }
 
         return $layout;
