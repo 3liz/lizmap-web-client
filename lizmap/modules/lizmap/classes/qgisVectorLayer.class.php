@@ -521,6 +521,27 @@ class qgisVectorLayer extends qgisMapLayer
                 $dbInfo->primaryKeys[] = $dtParams->key;
             }
         }
+        if ($this->provider == 'postgres'
+            && !empty($dtParams->schema)
+            && !empty($dtParams->tablename)
+            && strpos($dtParams->tablename, '(') === false
+        ) {
+            try {
+                $tablename = '"'.$dtParams->schema.'"."'.$dtParams->tablename.'"';
+                $sql = 'SELECT a.attname, pg_catalog.col_description(a.attrelid, a.attnum) AS comment';
+                $sql .= ' FROM pg_catalog.pg_attribute a';
+                $sql .= ' WHERE a.attrelid = '.$cnx->quote($tablename).'::regclass';
+                $sql .= ' AND a.attnum > 0 AND NOT a.attisdropped';
+                $res = $cnx->query($sql);
+                while ($row = $res->fetch()) {
+                    if ($row->comment !== null && $row->comment !== '' && isset($dbInfo->dataFields[$row->attname])) {
+                        $dbInfo->dataFields[$row->attname]->comment = $row->comment;
+                    }
+                }
+            } catch (\Exception $e) {
+                jLog::log('Project '.$this->project->getKey().' layer '.$this->name.': Can\'t get column comments: '.$e->getMessage(), 'lizmapadmin');
+            }
+        }
 
         $this->dbFieldsInfo = $dbInfo;
 
