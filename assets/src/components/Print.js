@@ -255,21 +255,26 @@ export default class Print extends HTMLElement {
                         <span class="input-group-text">°</span>
                     </div>
                 </div>
-            </details>
-            <div class="form-check mb-2">
-                <input
-                    class="form-check-input"
-                    type="checkbox"
-                    id="print-map-highlight"
-                    .checked=${this._includeMapHighlight}
-                    @change=${(e) => {
-                        this._includeMapHighlight = e.target.checked;
-                    }}
+                <div
+                    class="form-check mt-2"
+                    data-bs-toggle="tooltip"
+                    data-bs-placement="top"
+                    data-bs-title="${lizDict['print.highlight.include.tooltip'] || 'Temporary yellow features from search, Locate by Layer, tables, popups, or startup'}"
                 >
-                <label class="form-check-label" for="print-map-highlight">
-                    ${lizDict['print.highlight.include'] || 'Include map highlight'}
-                </label>
-            </div>
+                    <input
+                        class="form-check-input"
+                        type="checkbox"
+                        id="print-map-highlight"
+                        .checked=${this._includeMapHighlight}
+                        @change=${(e) => {
+                            this._includeMapHighlight = e.target.checked;
+                        }}
+                    >
+                    <label class="form-check-label" for="print-map-highlight">
+                        ${lizDict['print.highlight.include'] || 'Include map highlight'}
+                    </label>
+                </div>
+            </details>
             <div class="flex">
                 ${this.printFormats.length > 1 ? keyed(this.defaultFormat, html`
                 <select id="print-format" title="${lizDict['print.toolbar.format']}" class="btn-print-format form-select" .value=${this.defaultFormat} @change=${(event) => { this._printFormat = event.target.value }}>
