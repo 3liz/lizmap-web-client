@@ -2338,7 +2338,7 @@ lizmap-print .flex {
   height: 100%;
 }
 
-#switcher.active{
+#switcher:not(.hide) {
   display: flex;
   flex-direction: column;
 }
