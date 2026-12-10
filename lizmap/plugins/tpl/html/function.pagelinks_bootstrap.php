@@ -88,14 +88,14 @@ function jtpl_function_html_pagelinks_bootstrap(
         // Generates list of page offsets
         for ($curidx = 0; $curidx < $itemsTotal; $curidx += $pageSize) {
             if ($offset >= $curidx && $offset < $curidx + $pageSize) {
-                $pages[$numpage] = '<li class="pagelinks-current active"><a href="#">'.$numpage.'</a></li>';
+                $pages[$numpage] = '<li class="page-item pagelinks-current active" aria-current="page"><span class="page-link">'.$numpage.'</span></li>';
                 $prevBound = $curidx - $pageSize;
                 $nextBound = $curidx + $pageSize;
                 $currentPage = $numpage;
             } else {
                 $urlaction->params[$paramName] = $curidx;
                 $url = $jUrlEngine->create($urlaction);
-                $pages[$numpage] = '<li><a href="'.$url->toString(true).'">'.$numpage.'</a></li>';
+                $pages[$numpage] = '<li class="page-item"><a class="page-link" href="'.$url->toString(true).'">'.$numpage.'</a></li>';
             }
             ++$numpage;
         }
@@ -117,26 +117,26 @@ function jtpl_function_html_pagelinks_bootstrap(
         $urlEndPage = $jUrlEngine->create($urlaction);
 
         // Links display
-        echo '<div class="pagination"><ul class="pagelinks">';
+        echo '<nav class="pagelinks-nav"><ul class="pagination pagelinks">';
 
         // Start link
         if (!empty($displayProperties['start-label'])) {
-            echo '<li class="pagelinks-start prev';
+            echo '<li class="page-item pagelinks-start prev';
             if ($prevBound >= 0) {
-                echo '"><a href="', $urlStartPage->toString(true), '">', $displayProperties['start-label'], '</a>';
+                echo '"><a class="page-link" href="', $urlStartPage->toString(true), '">', $displayProperties['start-label'], '</a>';
             } else {
-                echo ' pagelinks-disabled disabled"><a href="#">',$displayProperties['start-label'],'</a>';
+                echo ' pagelinks-disabled disabled"><span class="page-link">', $displayProperties['start-label'], '</span>';
             }
             echo '</li>', "\n";
         }
 
         // Previous link
         if (!empty($displayProperties['prev-label'])) {
-            echo '<li class="pagelinks-prev';
+            echo '<li class="page-item pagelinks-prev';
             if ($prevBound >= 0) {
-                echo '"><a href="', $urlPrevPage->toString(true), '">', $displayProperties['prev-label'], '</a>';
+                echo '"><a class="page-link" href="', $urlPrevPage->toString(true), '">', $displayProperties['prev-label'], '</a>';
             } else {
-                echo ' pagelinks-disabled disabled"><a href="#">',$displayProperties['prev-label'],'</a>';
+                echo ' pagelinks-disabled disabled"><span class="page-link">', $displayProperties['prev-label'], '</span>';
             }
             echo '</li>', "\n";
         }
@@ -151,28 +151,28 @@ function jtpl_function_html_pagelinks_bootstrap(
 
         // Next link
         if (!empty($displayProperties['next-label'])) {
-            echo '<li class="pagelinks-next';
+            echo '<li class="page-item pagelinks-next';
             if ($nextBound < $itemsTotal) {
-                echo '"><a href="', $urlNextPage->toString(true), '">', $displayProperties['next-label'], '</a>';
+                echo '"><a class="page-link" href="', $urlNextPage->toString(true), '">', $displayProperties['next-label'], '</a>';
             } else {
-                echo ' pagelinks-disabled disabled"><a href="#">',$displayProperties['next-label'],'</a>';
+                echo ' pagelinks-disabled disabled"><span class="page-link">', $displayProperties['next-label'], '</span>';
             }
             echo '</li>', "\n";
         }
 
         // End link
         if (!empty($displayProperties['end-label'])) {
-            echo '<li class="pagelinks-end next';
+            echo '<li class="page-item pagelinks-end next';
             if ($nextBound < $itemsTotal) {
-                echo '"><a href="', $urlEndPage->toString(true), '">', $displayProperties['end-label'], '</a>';
+                echo '"><a class="page-link" href="', $urlEndPage->toString(true), '">', $displayProperties['end-label'], '</a>';
             } else {
-                echo ' pagelinks-disabled disabled"><a href="#">',$displayProperties['end-label'],'</a>';
+                echo ' pagelinks-disabled disabled"><span class="page-link">', $displayProperties['end-label'], '</span>';
             }
             echo '</li>', "\n";
         }
 
-        echo '</ul></div>';
+        echo '</ul></nav>';
     } else {
-        echo '<div class="pagination"><ul class="pagelinks"><li class="pagelinks-current"><a href="#">1</a></li></ul></div>';
+        echo '<nav class="pagelinks-nav"><ul class="pagination pagelinks"><li class="page-item pagelinks-current active" aria-current="page"><span class="page-link">1</span></li></ul></nav>';
     }
 }
