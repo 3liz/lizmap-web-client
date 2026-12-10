@@ -18,7 +18,7 @@ var bottomDockFunction = function() {
             // Close button
             $('#bottom-dock .btn-bottomdock-clear')
                 .click(function() {
-                    document.querySelector('#mapmenu li.nav-bottomdock.active').classList.remove('active');
+                    lizMap.mainLizmap.docks.closeLocation('bottomdock');
                     return false;
                 })
                 .hover(

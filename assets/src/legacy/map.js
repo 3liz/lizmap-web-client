@@ -298,8 +298,7 @@ window.lizMap = function() {
             $('#content, #headermenu').addClass('mobile');
 
             // Hide switcher
-            if( $('#button-switcher').parent().hasClass('active') )
-                document.getElementById('button-switcher').click();
+            lizMap.mainLizmap.docks?.close('switcher');
 
             if( $('#menu').is(':visible'))
                 $('#menu').hide();
@@ -321,8 +320,7 @@ window.lizMap = function() {
             $('#content, #headermenu').removeClass('mobile');
 
             // Show switcher
-            if( !( $('#button-switcher').parent().hasClass('active') ) )
-                document.getElementById('button-switcher').click();
+            lizMap.mainLizmap.docks?.open('switcher');
 
             if( !$('#menu').is(':visible'))
                 $('#content span.ui-icon-open-menu').click();
@@ -859,10 +857,9 @@ window.lizMap = function() {
                 pcontent = '<div class="lizmapPopupContent noContent"><h4>'+lizDict['popup.msg.no.result']+'</h4></div>';
                 document.querySelector('#popupcontent div.menu-content').innerHTML = pcontent;
                 window.setTimeout(function(){
-                    if ( $('#mapmenu .nav-list > li.popupcontent').hasClass('active') &&
-                $('#popupcontent .lizmapPopupContent').hasClass('noContent') &&
+                    if ( $('#popupcontent .lizmapPopupContent').hasClass('noContent') &&
                 config.options.popupLocation != 'right-dock'){
-                        document.getElementById('button-popupcontent').click();
+                        lizMap.mainLizmap.docks.close('popupcontent');
                     }
                 },2000);
             }
@@ -873,13 +870,10 @@ window.lizMap = function() {
           && (!mCheckMobile() || ( mCheckMobile() && hasPopupContent ) )
           && (lastLonLatInfo == null || eventLonLatInfo.lon != lastLonLatInfo.lon || eventLonLatInfo.lat != lastLonLatInfo.lat)
             ){
-                document.getElementById('button-popupcontent').click();
+                lizMap.mainLizmap.docks.open('popupcontent');
             }
-            else if(
-                $('#mapmenu .nav-list > li.popupcontent').hasClass('active')
-          && ( mCheckMobile() && hasPopupContent )
-            ){
-                document.getElementById('button-popupcontent').click();
+            else if( mCheckMobile() && hasPopupContent ){
+                lizMap.mainLizmap.docks.close('popupcontent');
             }
         } else {
             // Hide previous popup
@@ -1666,9 +1660,7 @@ window.lizMap = function() {
                     if( 'popupLocation' in config.options && config.options.popupLocation != 'map' ){
                         var pcontent = '<div class="lizmapPopupContent"><h4>'+lizDict['popup.msg.no.result']+'</h4></div>';
                         document.querySelector('#popupcontent div.menu-content').innerHTML = pcontent;
-                        if ( $('#mapmenu .nav-list > li.popupcontent').hasClass('active') ){
-                            document.getElementById('button-popupcontent').click();
-                        }
+                        lizMap.mainLizmap.docks.close('popupcontent');
                         if ( !$('#mapmenu .nav-list > li.popupcontent').hasClass('active') ){
                             $('#mapmenu .nav-list > li.popupcontent').hide();
                         }
@@ -1948,7 +1940,7 @@ window.lizMap = function() {
         });
 
         document.getElementById('measure-stop').addEventListener('click', () => {
-            document.getElementById('button-measure').click();
+            lizMap.mainLizmap.docks.close('measure');
         });
 
         return measureControls;
@@ -2721,9 +2713,7 @@ window.lizMap = function() {
         if( dtype == 'minidock'){
             $('#mini-dock-content').append(docktab);
             $('#'+dname+' button.btn-close').click(function(){
-                if( $('#mapmenu .nav-list > li.'+dname).hasClass('active') ){
-                    document.querySelector(`#button-${dname}`).click()
-                }
+                lizMap.mainLizmap.docks.close(dname);
             });
         }
         else if( dtype == 'right-dock' )
@@ -3717,13 +3707,12 @@ lizMap.events.on({
 
         // Update legend if mobile
         if( lizMap.checkMobile() ){
-            if( $('#button-switcher').parent().hasClass('active') )
-                document.getElementById('button-switcher').click();
+            lizMap.mainLizmap.docks.close('switcher');
         }
 
         // Connect dock close button
-        document.getElementById('dock-close').addEventListener('click', () => { document.querySelector('#mapmenu .nav-list > li.active.nav-dock a').click();});
-        document.getElementById('right-dock-close').addEventListener('click', () => { document.querySelector('#mapmenu .nav-list > li.active.nav-right-dock > a').click();});
+        document.getElementById('dock-close').addEventListener('click', () => lizMap.mainLizmap.docks.closeLocation('dock'));
+        document.getElementById('right-dock-close').addEventListener('click', () => lizMap.mainLizmap.docks.closeLocation('right-dock'));
     }
 });
 

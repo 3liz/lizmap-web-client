@@ -385,15 +385,16 @@ import { getCenter } from 'ol/extent.js';
                     $('button.liz-atlas-run').click();
                 }
 
+                // Limit dock size, before showing the dock
+                adaptAtlasSize();
+
                 // Show dock
                 if (lizAtlasGlobalConfig['showAtStartup'] && !lizMap.checkMobile()) {
-                    $('#mapmenu li.atlas:not(.active) a').click();
+                    const docks = lizMap.mainLizmap.docks;
+                    docks.open('atlas');
                     // Hide legend
-                    $('#mapmenu li.switcher.active a').click();
+                    docks.close('switcher');
                 }
-
-                // Limit dock size
-                adaptAtlasSize();
             }
 
             /**
