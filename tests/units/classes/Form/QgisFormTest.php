@@ -959,4 +959,25 @@ class QgisFormTest extends TestCase
             $formObj->resolveFieldNamesForTests(array('id', 'point_name', 'name', 'NAME', 'code', 'unknown'))
         );
     }
+    public function testColumnCommentSetsControlHelp(): void
+    {
+        $fields = (object) array(
+            'pkuid' => (object) array(
+                'autoIncrement' => true,
+                'type' => 'float',
+            ),
+            'customdate' => (object) array(
+                'autoIncrement' => false,
+                'type' => 'text',
+                'comment' => 'Expected date format',
+            ),
+        );
+
+        $layer = $this->setUpEnv('test', 'date', $fields);
+        $form = new QgisForm2ForTests($layer, new dummyForm(), null, false, $this->appContext);
+        $controls = $form->getQgisControls();
+
+        $this->assertNull($controls['pkuid']->ctrl->help);
+        $this->assertEquals('Expected date format', $controls['customdate']->ctrl->help);
+    }
 }
