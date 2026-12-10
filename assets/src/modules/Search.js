@@ -8,7 +8,7 @@
 import { Utils } from './Utils.js';
 
 const AUTOCOMPLETE_MIN_LENGTH = 3;
-const AUTOCOMPLETE_DELAY = 100;
+const AUTOCOMPLETE_DELAY = 300;
 
 // The Nominatim usage policy allows at most one request per second and no
 // autocomplete: its live search waits until the user has stopped typing and
