@@ -89,6 +89,35 @@ const waitFor = async function waitFor(maxWait, sleepStep, f){
     return waitingTime;
 };
 
+/**
+ * Wait for the translations of the user interface (global lizDict).
+ *
+ * In the map page, they are loaded by a deferred script placed after lizmap.js.
+ * When its response is slow, the application would start without them,
+ * and fail to build the user interface, for instance the layer tree.
+ * @returns {Promise<void>} - resolved when the translations are loaded, or after 10 seconds
+ */
+const waitForTranslations = async () => {
+    if (globalThis.lizDict !== undefined) {
+        return;
+    }
+
+    const translationScript = document.querySelector('script[src*="view/translate"]');
+    if (translationScript) {
+        // A deferred script fires its load event once executed
+        await new Promise((resolve) => {
+            translationScript.addEventListener('load', resolve, { once: true });
+            translationScript.addEventListener('error', resolve, { once: true });
+            // Do not wait forever if the script has already failed
+            setTimeout(resolve, 10000);
+        });
+        return;
+    }
+
+    // No translation script in the page: check the global variable
+    await waitFor(10000, 10, () => globalThis.lizDict !== undefined);
+};
+
 const definedCustomElements = () => {
     window.customElements.define('lizmap-geolocation', Geolocation);
     window.customElements.define('lizmap-geolocation-survey', GeolocationSurvey);
@@ -295,12 +324,21 @@ const initLizmapApp = () => {
     executeJSFromServer();
 }
 
-if (globalThis.lizMap !== undefined && document.readyState !== 'loading' ) {
-    // All is ready to initialized the Lizmap application
+/**
+ * Start the Lizmap application once its translations are loaded.
+ * @returns {Promise<void>}
+ */
+const startLizmapApp = async () => {
+    await waitForTranslations();
     initLizmapApp();
+};
+
+if (globalThis.lizMap !== undefined && document.readyState !== 'loading' ) {
+    // All is ready to initialized the Lizmap application, once the translations are loaded
+    startLizmapApp();
 } else if (globalThis.lizMap !== undefined && document.readyState === 'loading') {
     // The Lizmap global object is already loaded but the DOM is not ready
-    document.addEventListener('DOMContentLoaded', initLizmapApp);
+    document.addEventListener('DOMContentLoaded', startLizmapApp);
 } else {
     // The Lizmap global object is not loaded yet
     // We wait for it at most 10 seconds
@@ -311,6 +349,6 @@ if (globalThis.lizMap !== undefined && document.readyState !== 'loading' ) {
     if (globalThis.lizMap === undefined) {
         throw new Error('Until we wait '+waitingFor+' ms, lizMap has not been loaded!');
     }
-    // Else, All is ready to initialized the Lizmap application
-    initLizmapApp();
+    // Else, All is ready to initialized the Lizmap application, once the translations are loaded
+    await startLizmapApp();
 }
