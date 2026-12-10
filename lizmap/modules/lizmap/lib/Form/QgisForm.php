@@ -175,6 +175,9 @@ class QgisForm implements QgisFormControlsInterface
                 // The field is not present in the .XML
                 $formControl = new QgisFormControl($controlName, $fieldName, null, $prop, null, $constraints, $this->appContext);
             }
+            if (!empty($prop->comment)) {
+                $formControl->ctrl->help = $prop->comment;
+            }
 
             $this->fillFormControl($formControl, $controlName, $form);
 
