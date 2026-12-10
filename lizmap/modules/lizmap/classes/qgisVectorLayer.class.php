@@ -539,7 +539,7 @@ class qgisVectorLayer extends qgisMapLayer
                         $dbInfo->dataFields[$row->attname]->comment = $row->comment;
                     }
                 }
-            } catch (\Exception $e) {
+            } catch (Exception $e) {
                 jLog::log('Project '.$this->project->getKey().' layer '.$this->name.': Can\'t get column comments: '.$e->getMessage(), 'lizmapadmin');
             }
         }
