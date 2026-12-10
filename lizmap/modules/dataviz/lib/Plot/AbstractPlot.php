@@ -98,6 +98,15 @@ abstract class AbstractPlot
      */
     protected const SORT_BY_X = false;
 
+    /** @var bool The traces can be displayed on a secondary value axis */
+    protected const SECONDARY_AXIS = false;
+
+    /**
+     * @var bool The legend displays the trace names. Otherwise, for example for a pie,
+     *           it displays the categories, and the unit is not added to the trace name.
+     */
+    protected const LEGEND_TRACE_NAMES = true;
+
     /** @var string Trace property containing the X values */
     protected const X_PROPERTY = 'x';
 
@@ -136,6 +145,12 @@ abstract class AbstractPlot
 
     /** @var array<int, null|string> Name of each trace, null to use the Y field alias */
     protected array $traceNames = array();
+
+    /** @var array<int, null|string> Unit of the values of each trace, null if none */
+    protected array $traceUnits = array();
+
+    /** @var array<int, bool> True for the traces displayed on the secondary value axis */
+    protected array $secondaryAxis = array();
 
     /** @var bool Display the legend */
     protected bool $displayLegend;
@@ -586,6 +601,7 @@ abstract class AbstractPlot
         // Colors, color fields and Z fields are indexed like the Y fields
         $traceAggregations = array();
         $traceTypes = array();
+        $traceAxes = array();
         if (array_key_exists('traces', $plot)) {
             if (!empty($plot['x_field'])) {
                 $this->xFields[] = $plot['x_field'];
@@ -596,10 +612,13 @@ abstract class AbstractPlot
                 $this->colors[] = self::emptyToNull($trace->color ?? null);
                 $this->colorFields[] = self::emptyToNull($trace->colorfield ?? null);
                 $this->zFields[] = self::emptyToNull($trace->z_field ?? null);
-                // Since Lizmap 3.11, each trace can have its own aggregation, type and name
+                // Since Lizmap 3.11, each trace can have its own aggregation, type, name,
+                // unit and value axis
                 $traceAggregations[] = self::emptyToNull($trace->trace_aggregation ?? null);
                 $traceTypes[] = self::emptyToNull($trace->trace_type ?? null);
                 $this->traceNames[] = self::emptyToNull(trim((string) ($trace->trace_name ?? '')));
+                $this->traceUnits[] = self::emptyToNull(trim((string) ($trace->trace_unit ?? '')));
+                $traceAxes[] = ($trace->trace_axis ?? '') === 'secondary';
             }
         } else {
             // LEGACY CODE:  LIZMAP < 3.4
@@ -627,6 +646,12 @@ abstract class AbstractPlot
             $this->aggregations[$i] = $this->resolveAggregation($traceAggregations[$i] ?? $plotAggregation);
             $traceType = $traceTypes[$i] ?? null;
             $this->traceTypes[$i] = in_array($traceType, static::COMBINABLE_TRACE_TYPES, true) ? $traceType : static::TYPE;
+            $this->secondaryAxis[$i] = static::SECONDARY_AXIS && ($traceAxes[$i] ?? false);
+        }
+
+        // Without trace on the primary axis, all the traces are on the primary axis
+        if (!in_array(false, $this->secondaryAxis, true)) {
+            $this->secondaryAxis = array_map(fn (bool $secondary): bool => false, $this->secondaryAxis);
         }
 
         // Display options
@@ -697,7 +722,158 @@ abstract class AbstractPlot
             ),
         );
 
-        return $this->customizeLayout($layout);
+        $layout = $this->customizeLayout($layout);
+
+        // The values of all the traces are displayed together when hovering a category,
+        // even the values of a trace hidden by another one, for example a line under a bar
+        if ($this->hasUnifiedHover()) {
+            $layout['hovermode'] = $this->isHorizontal() ? 'y unified' : 'x unified';
+            // The trace names, with their unit, are not truncated
+            $layout['hoverlabel']['namelength'] = -1;
+        }
+
+        // The axes of the values, when a secondary axis is used
+        if (in_array(true, $this->secondaryAxis, true)) {
+            $layout = $this->addSecondaryAxis($layout);
+        }
+
+        return $layout;
+    }
+
+    /**
+     * Add the secondary value axis to the layout, and the titles of the value axes.
+     *
+     * The secondary axis is on the right, or on the top for horizontal bars,
+     * over the primary axis. The title of each axis contains the names of its
+     * traces, and their unit if they have the same one. It has the color of
+     * its trace, with the ticks, when the axis has only one trace with a color.
+     *
+     * @param array $layout the layout
+     *
+     * @return array the layout with the secondary axis
+     */
+    private function addSecondaryAxis(array $layout): array
+    {
+        $horizontal = $this->isHorizontal();
+        $primary = $horizontal ? 'xaxis' : 'yaxis';
+        $secondary = $primary.'2';
+
+        // The secondary axis over the primary one, without its own grid
+        $layout[$secondary] = array(
+            'overlaying' => $horizontal ? 'x' : 'y',
+            'side' => $horizontal ? 'top' : 'right',
+            'showgrid' => false,
+            'tickfont' => array(
+                'size' => 10,
+            ),
+            'automargin' => true,
+        );
+
+        // The legend, above the plot area, would be over the secondary axis at the top:
+        // it is placed at the top of the plot container, the margin is expanded by Plotly
+        if ($horizontal) {
+            $layout['legend']['yref'] = 'container';
+            $layout['legend']['y'] = 1;
+            $layout['legend']['yanchor'] = 'top';
+        }
+
+        // The title and the color of each axis, from its traces
+        foreach (array($primary => false, $secondary => true) as $axis => $isSecondary) {
+            $indexes = array_keys(array_filter($this->secondaryAxis, fn (bool $value): bool => $value === $isSecondary));
+
+            // The names of the traces, and their unit if they have the same one
+            $names = array_map(fn (int $i): string => $this->getTraceName($i), $indexes);
+            $title = implode(', ', $names);
+            $units = array_unique(array_map(fn (int $i): ?string => $this->traceUnits[$i] ?? null, $indexes));
+            if (count($units) == 1 && $units[array_key_first($units)] !== null) {
+                $title .= ' ('.$units[array_key_first($units)].')';
+            }
+            $layout[$axis]['title'] = array('text' => $title);
+
+            // The color of the only trace of the axis
+            $color = count($indexes) == 1 ? ($this->colors[$indexes[0]] ?? null) : null;
+            if ($color !== null) {
+                $layout[$axis]['title']['font'] = array('color' => $color);
+                $layout[$axis]['tickfont']['color'] = $color;
+            }
+        }
+
+        return $layout;
+    }
+
+    /**
+     * Tell if the values of all the traces are displayed together when hovering a category.
+     *
+     * It is used by the plot types with cartesian axes which can combine
+     * several trace types, when the plot has several traces.
+     *
+     * @return bool true if the hover displays the values of all the traces
+     */
+    private function hasUnifiedHover(): bool
+    {
+        return static::SECONDARY_AXIS && count($this->yFields) > 1;
+    }
+
+    /**
+     * Get the name of a trace, without its unit.
+     *
+     * @param int $index the trace index in the configuration
+     *
+     * @return string the configured name, or the alias of the Y field, or its name
+     */
+    private function getTraceName(int $index): string
+    {
+        return $this->traceNames[$index] ?? $this->getFieldAlias($this->yFields[$index]);
+    }
+
+    /**
+     * Tell if bars are displayed on both the primary and the secondary axes.
+     *
+     * @return bool true if there are bar traces on both axes
+     */
+    private function hasBarsOnBothAxes(): bool
+    {
+        $axes = array();
+        foreach ($this->traceTypes as $i => $traceType) {
+            if ($traceType === BarPlot::TYPE) {
+                $axes[(int) ($this->secondaryAxis[$i] ?? false)] = true;
+            }
+        }
+
+        return count($axes) == 2;
+    }
+
+    /**
+     * Add the unit of the values in the hover template of the trace.
+     *
+     * The unit is added after the value in the template of the plot type,
+     * or in a template displaying the category and the value.
+     *
+     * @param array  $trace the trace
+     * @param string $unit  the unit of the values
+     */
+    private function addUnitToHoverTemplate(array &$trace, string $unit): void
+    {
+        // The unit is text, not HTML
+        $unit = htmlspecialchars($unit, ENT_QUOTES);
+
+        // After the value in the template of the plot type, for example pie
+        $template = $trace['hovertemplate'] ?? null;
+        if (is_string($template) && preg_match('/%\{value[^}]*\}/', $template)) {
+            $trace['hovertemplate'] = preg_replace('/(%\{value[^}]*\})/', '$1 '.$unit, $template, 1);
+
+            return;
+        }
+
+        // When the values of all the traces are displayed together, each value
+        // follows the trace name, which contains the unit: the default hover is kept
+        if ($this->hasUnifiedHover()) {
+            return;
+        }
+
+        // Otherwise, the category and the value with its unit
+        list($categoryProperty, $valueProperty) = $this->getAxisProperties($trace);
+        $trace['hovertemplate'] = '%{'.$categoryProperty.'}<br>%{'.$valueProperty.'} '.$unit;
     }
 
     /**
@@ -1450,8 +1626,30 @@ abstract class AbstractPlot
             ? $this->getTraceTemplate()
             : PlotFactory::TYPES[$traceType]::getCombinedTraceTemplate($this->isHorizontal());
 
-        // Set trace name: the configured name, or the QGIS field alias if present
-        $trace['name'] = $this->traceNames[$index] ?? $this->getFieldAlias($yField);
+        // Set trace name: the configured name, or the QGIS field alias if present,
+        // with the unit of the values if the legend displays it. The unit is
+        // also added after the values when hovering.
+        $trace['name'] = $this->getTraceName($index);
+        $unit = $this->traceUnits[$index] ?? null;
+        if ($unit !== null) {
+            if (static::LEGEND_TRACE_NAMES) {
+                $trace['name'] .= ' ('.$unit.')';
+            }
+            $this->addUnitToHoverTemplate($trace, $unit);
+        }
+
+        // Display the trace on the secondary value axis
+        if ($this->secondaryAxis[$index] ?? false) {
+            $trace[$this->isHorizontal() ? 'xaxis' : 'yaxis'] = $this->isHorizontal() ? 'x2' : 'y2';
+        }
+
+        // Bars on both axes would be drawn over each other: each trace, or each
+        // axis for stacked bars, is in its own group to draw them side by side
+        if ($traceType === BarPlot::TYPE && $this->hasBarsOnBothAxes()) {
+            $secondary = $this->secondaryAxis[$index] ?? false;
+            $stacked = $this->stacked && static::TYPE === BarPlot::TYPE;
+            $trace['offsetgroup'] = $stacked ? ($secondary ? 'secondary' : 'primary') : (string) $index;
+        }
 
         // Set the trace color, in the property used by the plot type
         $color = $this->colors[$index] ?? null;

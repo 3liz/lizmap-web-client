@@ -653,7 +653,7 @@ test.describe('Dataviz API - colors',
 
 /**
  * Get a plot combining a bar trace counting the features by X value,
- * a line with the maximum Y value by X value, and a line with the raw values,
+ * a line with the maximum Y value by X value on the secondary axis, and a line with the raw values,
  * from a plot configuration given to the dataviz API with a basic authentication.
  * @param {import('@playwright/test').APIRequestContext} request The request context
  * @param {string} project  The project name
@@ -680,7 +680,8 @@ async function getCombinedTracesPlot(request, project, layerId, xField, yField) 
                     { y_field: yField, color: 'blue', colorfield: '', z_field: '',
                         trace_type: 'bar', trace_aggregation: 'count' },
                     { y_field: yField, color: 'red', colorfield: '', z_field: '',
-                        trace_type: 'scatter', trace_aggregation: 'max' },
+                        trace_type: 'scatter', trace_aggregation: 'max',
+                        trace_name: 'Max', trace_unit: 'm', trace_axis: 'secondary' },
                     { y_field: yField, color: 'green', colorfield: '', z_field: '',
                         trace_type: 'scatter', trace_aggregation: 'no' },
                 ],
@@ -729,6 +730,12 @@ test.describe('Dataviz API - type and aggregation of each trace',
                 // The traces in the order of the configuration, with their type
                 expect(data.map(trace => trace.type)).toEqual(['bar', 'scattergl', 'scattergl']);
                 expect(data.map(trace => trace.marker.color)).toEqual(['blue', 'red', 'green']);
+
+                // The maximum on the secondary axis, with its name and unit
+                expect(data[1]).toHaveProperty('yaxis', 'y2');
+                expect(data[1]).toHaveProperty('name', 'Max (m)');
+                expect(json.layout.yaxis2).toHaveProperty('overlaying', 'y');
+                expect(json.layout.yaxis2.title).toHaveProperty('text', 'Max (m)');
 
                 // The count and the maximum by X value, sharing the same groups
                 expect(data[1].x).toEqual(data[0].x);
