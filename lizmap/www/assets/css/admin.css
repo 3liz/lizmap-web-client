@@ -552,6 +552,7 @@ table.user-groups-list td {
 }
 
 table.users-list .users-list-login,
+table.users-list .users-list-phonenumber,
 table.users-list .users-list-status {
     white-space: nowrap;
 }

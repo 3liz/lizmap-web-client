@@ -71,6 +71,8 @@
         {/if}
     {elseif $col == 'email'}
         {if !empty($record->email)}<a href="mailto:{$record->email|eschtml}">{$record->email|eschtml}</a>{/if}
+    {elseif $col == 'phonenumber'}
+        {if !empty($record->phonenumber)}<a href="tel:{=preg_replace('/[^0-9+]/', '', strval($record->phonenumber))}">{$record->phonenumber|eschtml}</a>{/if}
     {elseif $col == 'status'}
         {if $record->status >= 1}
         <span class="badge text-bg-success">{@jcommunity~account.form.status.valid@}</span>
