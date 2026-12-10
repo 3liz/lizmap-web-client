@@ -4,7 +4,7 @@ use LizmapDataviz\Json\JsonColumn;
 use LizmapDataviz\Plot\BarPlot;
 
 /**
- * Plot exposing the protected static methods of AbstractPlot, to test them.
+ * Bar plot exposing the protected methods of AbstractPlot, to test them.
  */
 class PlotForTests extends BarPlot
 {
@@ -32,5 +32,17 @@ class PlotForTests extends BarPlot
     public static function getColorColumnForTests(JsonColumn $column, ?string $defaultColor): ?JsonColumn
     {
         return self::getColorColumn($column, $defaultColor);
+    }
+
+    /**
+     * Tell if the features of the given raw traces must be sorted by X.
+     *
+     * @param list<int> $indexes the indexes of the raw traces
+     *
+     * @return bool true if the type of at least one trace needs features sorted by X
+     */
+    public function isSortedByXForTracesForTests(array $indexes): bool
+    {
+        return $this->isSortedByXForTraces($indexes);
     }
 }

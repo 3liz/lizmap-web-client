@@ -56,6 +56,9 @@ const traceRequiredProperties = {
 
 const traceOptionalProperties = {
     'z_field': {type: 'string'},
+    // Since Lizmap 3.11, each trace can have its own type and aggregation
+    'trace_type': {type: 'string'},
+    'trace_aggregation': {type: 'string'},
 }
 
 /**
@@ -97,11 +100,27 @@ export class DatavizTraceConfig extends BaseObjectConfig {
     }
 
     /**
-     * The x field
+     * The z field
      * @type {string}
      */
     get zField() {
         return this._z_field;
+    }
+
+    /**
+     * The trace type: an empty string or null means the type of the plot
+     * @type {?string}
+     */
+    get type() {
+        return this._trace_type;
+    }
+
+    /**
+     * The trace aggregation: an empty string or null means the aggregation of the plot
+     * @type {?string}
+     */
+    get aggregation() {
+        return this._trace_aggregation;
     }
 }
 

@@ -650,3 +650,95 @@ test.describe('Dataviz API - colors',
             expect(trace.marker.color).toBe('green');
         });
     });
+
+/**
+ * Get a plot combining a bar trace counting the features by X value,
+ * a line with the maximum Y value by X value, and a line with the raw values,
+ * from a plot configuration given to the dataviz API with a basic authentication.
+ * @param {import('@playwright/test').APIRequestContext} request The request context
+ * @param {string} project  The project name
+ * @param {string} layerId  The layer identifier
+ * @param {string} xField   The field grouping the features
+ * @param {string} yField   The numeric field
+ * @returns {Promise<object>} The plot JSON
+ */
+async function getCombinedTracesPlot(request, project, layerId, xField, yField) {
+    const response = await request.post(url, {
+        headers: {
+            authorization: 'Basic ' + btoa('admin:admin'),
+        },
+        data: {
+            repository: 'testsrepository',
+            project: project,
+            plot_config: {
+                type: 'bar',
+                title: 'Combined traces',
+                layerId: layerId,
+                x_field: xField,
+                aggregation: 'sum',
+                traces: [
+                    { y_field: yField, color: 'blue', colorfield: '', z_field: '',
+                        trace_type: 'bar', trace_aggregation: 'count' },
+                    { y_field: yField, color: 'red', colorfield: '', z_field: '',
+                        trace_type: 'scatter', trace_aggregation: 'max' },
+                    { y_field: yField, color: 'green', colorfield: '', z_field: '',
+                        trace_type: 'scatter', trace_aggregation: 'no' },
+                ],
+                display_legend: 'True',
+                stacked: 'False',
+                horizontal: 'False',
+                order: 0,
+            },
+        },
+    });
+    responseExpect(response).toBeJson();
+
+    return await response.json();
+}
+
+test.describe('Dataviz API - type and aggregation of each trace',
+    {
+        tag: ['@requests', '@readonly'],
+    }, () => {
+
+        // Each trace has its own type and aggregation: aggregated traces,
+        // by the database or not, and raw traces are in the same plot.
+        const layers = [
+            // PostgreSQL layer: the values are aggregated by the database
+            ['form_filter', 'form_filter_layer', 'form_filter_8bfd580f_2848_4bd4_80cf_facb270a9af5', 'category'],
+            // Shapefile layer: the values are aggregated by Lizmap
+            ['dataviz', 'bakes', 'bakeries_1dbdac14_931c_4568_ad56_3a947a77d810', 'polygons_name'],
+        ];
+        for (const [project, typeName, layerId, xField] of layers) {
+            test(`Combined traces for the ${typeName} layer`, async ({request}) => {
+                // The expected values, computed from the WFS features
+                const features = await getWfsFeatures(request, 'admin', project, typeName);
+                const expectedCounts = countByValue(features, xField);
+                const expectedMax = {};
+                for (const feature of features) {
+                    const x = feature.properties[xField];
+                    if (x !== null) {
+                        expectedMax[x] = Math.max(expectedMax[x] ?? -Infinity, feature.properties.id);
+                    }
+                }
+
+                const json = await getCombinedTracesPlot(request, project, layerId, xField, 'id');
+                const data = json.data;
+                expect(data).toHaveLength(3);
+
+                // The traces in the order of the configuration, with their type
+                expect(data.map(trace => trace.type)).toEqual(['bar', 'scattergl', 'scattergl']);
+                expect(data.map(trace => trace.marker.color)).toEqual(['blue', 'red', 'green']);
+
+                // The count and the maximum by X value, sharing the same groups
+                expect(data[1].x).toEqual(data[0].x);
+                expect(Object.fromEntries(data[0].x.map((x, i) => [x, data[0].y[i]]))).toEqual(expectedCounts);
+                expect(Object.fromEntries(data[1].x.map((x, i) => [x, data[1].y[i]]))).toEqual(expectedMax);
+
+                // One value per feature for the raw line, sorted by X
+                expect(data[2].y).toHaveLength(features.length);
+                const sortedX = data[2].x.filter(x => x !== null);
+                expect(sortedX).toEqual([...sortedX].sort());
+            });
+        }
+    });

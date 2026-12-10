@@ -3,9 +3,11 @@
 use Lizmap\Project\Project;
 use LizmapDataviz\Json\JsonColumn;
 use LizmapDataviz\Plot\AbstractPlot;
+use LizmapDataviz\Plot\BarPlot;
 use LizmapDataviz\Plot\BoxPlot;
 use LizmapDataviz\Plot\PiePlot;
 use LizmapDataviz\Plot\PlotFactory;
+use LizmapDataviz\Plot\ScatterPlot;
 use LizmapDataviz\Plot\SunburstPlot;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -331,6 +333,175 @@ class PlotTest extends TestCase
         $this->assertEquals('h', $trace['orientation']);
         $this->assertSame(array('1.5', 'A', 'B'), $trace['y']);
         $this->assertSame(array(1, 2, 1), $trace['x']);
+    }
+
+    /**
+     * Get a plot configuration with two traces, using the same Y field,
+     * each one with its own type and aggregation.
+     *
+     * @param string $type   the plot type
+     * @param array  $first  the properties of the first trace
+     * @param array  $second the properties of the second trace
+     * @param array  $plot   plot properties overriding the default ones
+     *
+     * @return array the plot configuration
+     */
+    private static function getTwoTracesPlotConfig(string $type, array $first, array $second, array $plot = array()): array
+    {
+        $traces = array();
+        foreach (array($first, $second) as $properties) {
+            $traces[] = (object) array_merge(array(
+                'y_field' => 'value',
+                'color' => 'green',
+                'colorfield' => '',
+                'z_field' => '',
+            ), $properties);
+        }
+
+        return self::getPlotConfig($type, 'sum', array_merge(array('traces' => $traces), $plot));
+    }
+
+    /**
+     * Test that each trace has its own aggregation, the plot aggregation
+     * being used by the traces without aggregation.
+     */
+    public function testTraceAggregations(): void
+    {
+        // Count for the first trace, the plot aggregation (sum) for the second one
+        $plotConfig = self::getTwoTracesPlotConfig(
+            'bar',
+            array('trace_aggregation' => 'count'),
+            array('trace_aggregation' => ''),
+        );
+        $plot = $this->buildPlot($plotConfig, self::getSortedFeatures());
+        $this->assertSame(array('count', 'sum'), $plot->getAggregations());
+        $this->assertTrue($plot->isAggregated());
+
+        // The aggregated traces share the same groups
+        list($countTrace, $sumTrace) = $plot->getData();
+        $this->assertSame(array('1.5', 'A', 'B'), $countTrace['x']);
+        $this->assertSame($countTrace['x'], $sumTrace['x']);
+        $this->assertSame(array(1, 2, 1), $countTrace['y']);
+        $this->assertSame(array(4, 4, 2), $sumTrace['y']);
+
+        // The same aggregations with unsorted features, aggregated by value
+        $plot = $this->buildPlot($plotConfig, self::getFeatures());
+        $this->assertSame(array(array(1, 2, 1), array(4, 4, 2)), array_column($plot->getData(), 'y'));
+
+        // A box plot never aggregates its values, whatever the trace aggregation
+        $plot = $this->buildPlot(self::getTwoTracesPlotConfig(
+            'box',
+            array('trace_aggregation' => 'count'),
+            array(),
+        ));
+        $this->assertSame(array(null, null), $plot->getAggregations());
+        $this->assertFalse($plot->isAggregated());
+    }
+
+    /**
+     * Test a plot with an aggregated trace and a raw trace: the features
+     * are read twice, even when given by a generator, and the traces keep
+     * the order of the configuration.
+     */
+    public function testAggregatedAndRawTraces(): void
+    {
+        // A raw trace, then an aggregated one
+        $plotConfig = self::getTwoTracesPlotConfig(
+            'bar',
+            array('trace_aggregation' => 'no'),
+            array('trace_aggregation' => 'max'),
+        );
+        $features = (function () {
+            yield from self::getSortedFeatures();
+        })();
+        $plot = $this->buildPlot($plotConfig, $features);
+        $this->assertSame(array(null, 'max'), $plot->getAggregations());
+        list($rawTrace, $maxTrace) = $plot->getData();
+
+        // One value per feature for the raw trace
+        $this->assertSame(array('1.5', 'A', 'A', 'B', null), $rawTrace['x']);
+        $this->assertSame(array(4, 1, 3, '2', 9), $rawTrace['y']);
+
+        // One value per category for the aggregated trace
+        $this->assertSame(array('1.5', 'A', 'B'), $maxTrace['x']);
+        $this->assertSame(array(4, 3, 2), $maxTrace['y']);
+    }
+
+    /**
+     * Test the trace types combined in a plot: a line in a bar plot,
+     * horizontal or not, and the trace types which can not be combined.
+     */
+    public function testTraceTypes(): void
+    {
+        // A bar trace and a line, both aggregated
+        $plotConfig = self::getTwoTracesPlotConfig(
+            'bar',
+            array('trace_type' => 'bar'),
+            array('trace_type' => 'scatter', 'trace_aggregation' => 'avg'),
+            array('stacked' => true),
+        );
+        $plot = $this->buildPlot($plotConfig, self::getSortedFeatures());
+        $this->assertInstanceOf(BarPlot::class, $plot);
+        $this->assertSame(array('bar', 'scatter'), $plot->getTraceTypes());
+        list($barTrace, $lineTrace) = $plot->getData();
+        $this->assertEquals('bar', $barTrace['type']);
+        $this->assertEquals('scattergl', $lineTrace['type']);
+        $this->assertSame(array(4, 4, 2), $barTrace['y']);
+        $this->assertSame(array(4, 2, 2), $lineTrace['y']);
+
+        // The line is above the bars: only one bar trace, nothing to stack
+        $this->assertArrayNotHasKey('barmode', $plot->getLayout());
+
+        // Horizontal bars: the categories of all the traces are on the Y axis
+        $plotConfig['plot']['horizontal'] = true;
+        $plot = $this->buildPlot($plotConfig, self::getSortedFeatures());
+        list($barTrace, $lineTrace) = $plot->getData();
+        $this->assertEquals('h', $barTrace['orientation']);
+        $this->assertSame(array('1.5', 'A', 'B'), $lineTrace['y']);
+        $this->assertSame(array(4, 2, 2), $lineTrace['x']);
+
+        // Bars in a scatter plot, without trace type for the line
+        $plot = $this->buildPlot(self::getTwoTracesPlotConfig(
+            'scatter',
+            array(),
+            array('trace_type' => 'bar'),
+        ), self::getSortedFeatures());
+        $this->assertSame(array('scatter', 'bar'), $plot->getTraceTypes());
+        $this->assertSame(array('scattergl', 'bar'), array_column($plot->getData(), 'type'));
+        $this->assertEquals('v', $plot->getData()[1]['orientation']);
+
+        // A type which can not be combined is replaced by the plot type
+        $plot = PlotFactory::create($this->getProject(), self::getTwoTracesPlotConfig(
+            'bar',
+            array('trace_type' => 'pie'),
+            array('trace_type' => 'unknown'),
+        ));
+        $this->assertSame(array('bar', 'bar'), $plot->getTraceTypes());
+        $plot = PlotFactory::create($this->getProject(), self::getTwoTracesPlotConfig(
+            'pie',
+            array('trace_type' => 'bar'),
+            array(),
+        ));
+        $this->assertSame(array('pie', 'pie'), $plot->getTraceTypes());
+    }
+
+    /**
+     * Test that the features of a raw line combined in a bar plot are
+     * expected sorted by X, as in a scatter plot, to draw the line.
+     */
+    public function testRawLineSortedByX(): void
+    {
+        $this->assertTrue(ScatterPlot::isSortedByX());
+        $this->assertFalse(BarPlot::isSortedByX());
+
+        // Raw bars are not sorted, a raw line is
+        $plot = new PlotForTests($this->getProject(), self::getTwoTracesPlotConfig(
+            'bar',
+            array('trace_aggregation' => 'no'),
+            array('trace_type' => 'scatter', 'trace_aggregation' => 'no'),
+        ));
+        $this->assertFalse($plot->isSortedByXForTracesForTests(array(0)));
+        $this->assertTrue($plot->isSortedByXForTracesForTests(array(0, 1)));
     }
 
     /**

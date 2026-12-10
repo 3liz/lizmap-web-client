@@ -19,12 +19,49 @@ class BarPlot extends AbstractPlot
 
     protected const FEATURE_COLORS = self::FEATURE_COLORS_MARKER_COLOR;
 
+    /** The bars can be combined with lines */
+    protected const COMBINABLE_TRACE_TYPES = array(ScatterPlot::TYPE);
+
     /**
      * Get the trace template of the plot type.
      *
      * @return array the Plotly trace properties, with empty data
      */
     protected function getTraceTemplate(): array
+    {
+        return self::getBarTraceTemplate($this->horizontal);
+    }
+
+    /**
+     * Get the template of a bar trace combined in a plot of another type.
+     *
+     * @param bool $horizontal the plot displays horizontal bars: the categories are on the Y axis
+     *
+     * @return array the Plotly trace properties, with empty data
+     */
+    public static function getCombinedTraceTemplate(bool $horizontal): array
+    {
+        return self::getBarTraceTemplate($horizontal);
+    }
+
+    /**
+     * Tell if the plot displays horizontal bars: the categories are then on the Y axis.
+     *
+     * @return bool true if the horizontal option is set
+     */
+    protected function isHorizontal(): bool
+    {
+        return $this->horizontal;
+    }
+
+    /**
+     * Get the template of a bar trace.
+     *
+     * @param bool $horizontal true for horizontal bars
+     *
+     * @return array the Plotly trace properties, with empty data
+     */
+    private static function getBarTraceTemplate(bool $horizontal): array
     {
         return array(
             'type' => 'bar',
@@ -47,7 +84,7 @@ class BarPlot extends AbstractPlot
                 ),
             ),
             'textinfo' => 'none',
-            'orientation' => $this->horizontal ? 'h' : 'v',
+            'orientation' => $horizontal ? 'h' : 'v',
         );
     }
 
@@ -62,8 +99,9 @@ class BarPlot extends AbstractPlot
      */
     protected function customizeLayout(array $layout): array
     {
-        // Stack the bars of the traces if configured
-        if (count($this->yFields) > 1 && $this->stacked) {
+        // Stack the bars of the traces if configured, when there are several bar traces
+        $barTraces = array_filter($this->traceTypes, fn (string $type): bool => $type === self::TYPE);
+        if (count($barTraces) > 1 && $this->stacked) {
             $layout['barmode'] = 'stack';
         }
 

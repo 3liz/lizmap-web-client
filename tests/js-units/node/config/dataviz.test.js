@@ -36,6 +36,22 @@ describe('DatavizTraceConfig', function () {
         expect(trace.colorField).to.be.eq("")
         expect(trace.yField).to.be.eq("id")
         expect(trace.zField).to.be.eq("")
+        // No trace type and aggregation: the ones of the plot
+        expect(trace.type).to.be.null
+        expect(trace.aggregation).to.be.null
+    })
+
+    it('Valid with type and aggregation', function () {
+        const trace = new DatavizTraceConfig({
+            "color": "#086fa1",
+            "colorfield": "",
+            "y_field": "id",
+            "trace_type": "scatter",
+            "trace_aggregation": "avg"
+        })
+        expect(trace.yField).to.be.eq("id")
+        expect(trace.type).to.be.eq("scatter")
+        expect(trace.aggregation).to.be.eq("avg")
     })
 
     it('ValidationError', function () {
