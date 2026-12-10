@@ -13,6 +13,7 @@ import Point from 'ol/geom/Point.js';
 import { fromExtent } from 'ol/geom/Polygon.js';
 import WKT from 'ol/format/WKT.js';
 import { Utils } from './Utils.js';
+import Docks from './Docks.js';
 
 /**
  * @class
@@ -61,13 +62,15 @@ export default class Action {
      * @param {Map}           map           - OpenLayers map
      * @param {SelectionTool} selectionTool - The lizmap selection tool
      * @param {Digitizing}    digitizing    - The Lizmap digitizing instance
+     * @param {Docks}         docks         - The panels manager
      * @param {object}        lizmap3       - The old lizmap object
      */
-    constructor(map, selectionTool, digitizing, lizmap3) {
+    constructor(map, selectionTool, digitizing, docks, lizmap3) {
 
         this._map = map;
         this._selectionTool = selectionTool;
         this._digitizing = digitizing;
+        this._docks = docks;
         this._lizmap3 = lizmap3;
 
         this.hasActions = true;
@@ -101,7 +104,7 @@ export default class Action {
             let closeDockButton = document.getElementById('action-close');
             if (closeDockButton) {
                 closeDockButton.addEventListener('click', () => {
-                    this._lizmap3.mainLizmap.docks.close('action');
+                    this._docks.close('action');
                 });
             }
 

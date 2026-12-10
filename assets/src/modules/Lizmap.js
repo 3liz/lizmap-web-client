@@ -168,7 +168,7 @@ export default class Lizmap {
             this.startupPanels = new StartupPanels(
                 this.state.docks, this.docks, this.initialConfig.options, this._eventDispatcher, this.lizmap3
             );
-            this.permalink = new Permalink(this.initialConfig, ev.initialPermalink);
+            this.permalink = new Permalink(this.initialConfig, ev.initialPermalink, this.docks);
             this.map = new map('newOlMap', this.initialConfig, this.serviceURL, this.state.map, this.state.baseLayers, this.state.rootMapGroup, this.lizmap3);
             this.layers = new Layers();
             this.proxyEvents = new ProxyEvents();
@@ -186,9 +186,9 @@ export default class Lizmap {
                     this.geolocation = new Geolocation(this.map, this.initialConfig.options, this.lizmap3);
                     this.geolocationSurvey = new GeolocationSurvey(this.geolocation, this.edition);
                     this.digitizing = new Digitizing(this.map, this.lizmap3);
-                    this.selectionTool = new SelectionTool(this.map, this.digitizing, this.initialConfig, this.state, this.lizmap3);
+                    this.selectionTool = new SelectionTool(this.map, this.digitizing, this.initialConfig, this.state, this.docks, this.lizmap3);
                     this.snapping = new Snapping(this.edition, this.state.rootMapGroup, this.state.layerTree, this.lizmap3, this.digitizing);
-                    this.action = new Action(this.map, this.selectionTool, this.digitizing, this.lizmap3);
+                    this.action = new Action(this.map, this.selectionTool, this.digitizing, this.docks, this.lizmap3);
                     this.geometryCopyHandler = new GeometryCopyHandler(this._lizmap3.map);
                     this.popup = new Popup(this.initialConfig, this.state, this.map, this.digitizing);
                     this.search = new Search(this.map, this.lizmap3);
@@ -197,6 +197,7 @@ export default class Lizmap {
                         this.initialConfig.locateByLayer,
                         this.initialConfig.vectorLayerFeatureTypeList,
                         this.map,
+                        this.docks,
                         this._lizmap3
                     );
                     this.groupPopupByLayers = new GroupPopupByLayer(this.initialConfig);

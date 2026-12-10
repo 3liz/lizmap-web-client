@@ -10,6 +10,7 @@ import {transformExtent} from 'ol/proj.js';
 import { html, render } from 'lit-html';
 import { Config } from './Config.js';
 import { Utils } from './Utils.js';
+import Docks from './Docks.js';
 
 /**
  * @class
@@ -27,8 +28,10 @@ export default class Permalink {
      * Creates a Permalink instance
      * @param {Config} initialConfig - The lizmap initial config instance
      * @param {null|object} initialPermalink - Initial permalink startup object
+     * @param {Docks} docks - The panels manager
      */
-    constructor(initialConfig, initialPermalink) {
+    constructor(initialConfig, initialPermalink, docks) {
+        this._docks = docks;
 
         // Used to behave differently when hash is changed
         // programmatically or by users in URL
@@ -360,7 +363,7 @@ export default class Permalink {
         const btnPermalinkClear = document.querySelector('.btn-permalink-clear');
 
         if (btnPermalinkClear) {
-            btnPermalinkClear.addEventListener('click', () => mainLizmap.docks.close('permaLink'));
+            btnPermalinkClear.addEventListener('click', () => this._docks.close('permaLink'));
         }
 
         // change embed iframe size

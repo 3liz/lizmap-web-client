@@ -10,6 +10,7 @@ import DOMPurify from 'dompurify';
 
 import GeoJSON from 'ol/format/GeoJSON.js';
 import WFS from './WFS.js';
+import Docks from './Docks.js';
 
 /**
  * @class
@@ -21,11 +22,13 @@ export default class LocateByLayer {
      * @param {LocateByLayerConfig} locateByLayer - The lizmap locateByLayer config
      * @param {Config[]} vectorLayerFeatureTypeList - The list of WFS feature type
      * @param {Map}           map           - OpenLayers map
+     * @param {Docks}         docks         - The panels manager
      * @param {object}        lizmap3       - The old lizmap object
      */
-    constructor(locateByLayer, vectorLayerFeatureTypeList, map, lizmap3) {
+    constructor(locateByLayer, vectorLayerFeatureTypeList, map, docks, lizmap3) {
         this._map = map;
         this._vectorLayerFeatureTypeList = vectorLayerFeatureTypeList;
+        this._docks = docks;
 
         this._lizmap3 = lizmap3;
         this._lizmap3LocateByLayerConfig = lizmap3.config.locateByLayer;
@@ -136,7 +139,7 @@ export default class LocateByLayer {
             });
             document.getElementById('locate-close').addEventListener('click', () => {
                 $('.btn-locate-clear').click(); // deactivate locate and filter
-                this._lizmap3.mainLizmap.docks.close('locate');
+                this._docks.close('locate');
                 return false;
             });
         }

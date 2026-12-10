@@ -4,8 +4,9 @@
  * @copyright 2023 3Liz
  * @license MPL-2.0
  */
-import { mainLizmap, mainEventDispatcher } from '../modules/Globals.js';
+import { mainEventDispatcher } from '../modules/Globals.js';
 import Digitizing from './Digitizing.js';
+import Docks from './Docks.js';
 import { Config } from './Config.js';
 import { State } from './State.js';
 import { LayerSymbolsSymbology } from './state/Symbology.js';
@@ -42,14 +43,16 @@ export default class SelectionTool {
      * @param {Digitizing} digitizing - The digitizing module
      * @param {Config}     initialConfig - The Lizmap initial config
      * @param {State}      lizmapState - The Lizmap global state
+     * @param {Docks}      docks      - The panels manager
      * @param {object}     lizmap3    - The old lizmap object
      */
-    constructor(map, digitizing, initialConfig, lizmapState, lizmap3) {
+    constructor(map, digitizing, initialConfig, lizmapState, docks, lizmap3) {
 
         this._map = map;
         this._digitizing = digitizing;
         this._initialConfig = initialConfig;
         this._lizmapState = lizmapState;
+        this._docks = docks;
         this._lizmap3 = lizmap3;
 
         this._layers = [];
@@ -377,7 +380,7 @@ export default class SelectionTool {
     }
 
     disable() {
-        mainLizmap.docks.close('selectiontool');
+        this._docks.close('selectiontool');
     }
 
     unselect() {
