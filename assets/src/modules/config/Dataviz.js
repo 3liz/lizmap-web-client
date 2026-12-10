@@ -60,6 +60,7 @@ const traceOptionalProperties = {
     'trace_name': {type: 'string'},
     'trace_unit': {type: 'string'},
     'trace_axis': {type: 'string'},
+    'trace_axis_reversed': {type: 'boolean'},
     'trace_type': {type: 'string'},
     'trace_aggregation': {type: 'string'},
 }
@@ -140,6 +141,14 @@ export class DatavizTraceConfig extends BaseObjectConfig {
      */
     get axis() {
         return this._trace_axis;
+    }
+
+    /**
+     * The value axis of the trace is reversed
+     * @type {?boolean}
+     */
+    get axisReversed() {
+        return this._trace_axis_reversed;
     }
 
     /**

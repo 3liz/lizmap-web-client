@@ -551,6 +551,38 @@ class PlotTest extends TestCase
     }
 
     /**
+     * Test the reversed value axes: the axis of the trace asking for it,
+     * and nothing for the plot types without value axis option.
+     */
+    public function testReversedAxis(): void
+    {
+        // Rain bars hanging from the top on the secondary axis, the temperature line below
+        $plotConfig = self::getTwoTracesPlotConfig(
+            'scatter',
+            array(),
+            array('trace_type' => 'bar', 'trace_axis' => 'secondary', 'trace_axis_reversed' => true),
+        );
+        $layout = PlotFactory::create($this->getProject(), $plotConfig)->getLayout();
+        $this->assertEquals('reversed', $layout['yaxis2']['autorange']);
+        $this->assertArrayNotHasKey('autorange', $layout['yaxis']);
+
+        // The primary axis, given as a string by an older configuration
+        $plotConfig = self::getTwoTracesPlotConfig('bar', array('trace_axis_reversed' => 'True'), array());
+        $layout = PlotFactory::create($this->getProject(), $plotConfig)->getLayout();
+        $this->assertEquals('reversed', $layout['yaxis']['autorange']);
+
+        // Horizontal bars: the value axis is the X axis
+        $plotConfig['plot']['horizontal'] = true;
+        $layout = PlotFactory::create($this->getProject(), $plotConfig)->getLayout();
+        $this->assertEquals('reversed', $layout['xaxis']['autorange']);
+        $this->assertArrayNotHasKey('autorange', $layout['yaxis']);
+
+        // Not for a pie
+        $plotConfig = self::getTwoTracesPlotConfig('pie', array('trace_axis_reversed' => true), array());
+        $this->assertArrayNotHasKey('autorange', PlotFactory::create($this->getProject(), $plotConfig)->getLayout()['yaxis']);
+    }
+
+    /**
      * Test the cases without secondary axis, and the bars on both axes.
      */
     public function testSecondaryAxisSpecialCases(): void
