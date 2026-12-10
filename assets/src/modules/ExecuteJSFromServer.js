@@ -14,7 +14,7 @@ export default function executeJSFromServer() {
         checkInvalidLayersCfgFile();
 
         if (document.body.dataset.lizmapHideLegend) {
-            document.querySelector('li.switcher.active #button-switcher')?.click();
+            lizMap.mainLizmap.docks.close('switcher');
         }
     }, 'lizmap.ol2.uicreated');
 
@@ -49,12 +49,8 @@ export default function executeJSFromServer() {
             lizMap.config.options.popupLocation = 'map';
 
             // Force close tools
-            if ($('#mapmenu li.locate').hasClass('active')){
-                document.getElementById('button-locate')?.click();
-            }
-            if ($('#mapmenu li.switcher').hasClass('active')){
-                document.getElementById('button-switcher')?.click();
-            }
+            lizMap.mainLizmap.docks.close('locate');
+            lizMap.mainLizmap.docks.close('switcher');
 
             $('#mapmenu .nav-list > li.permaLink a').attr(
                 'data-bs-toggle', 'tooltip'
@@ -67,15 +63,11 @@ export default function executeJSFromServer() {
         lizMap.events.on({
             dockopened: () => {
                 // one tool at a time
-                var activeMenu = $('#mapmenu ul li.nav-minidock.active a');
-                if (activeMenu.length != 0)
-                    activeMenu.click();
+                lizMap.mainLizmap.docks.closeLocation('minidock');
             },
             minidockopened: evt => {
                 // one tool at a time
-                var activeMenu = $('#mapmenu ul li.nav-dock.active a');
-                if (activeMenu.length != 0)
-                    activeMenu.click();
+                lizMap.mainLizmap.docks.closeLocation('dock');
 
                 // adapte locateByLayer display
                 if (evt.id == 'locate') {
@@ -88,7 +80,7 @@ export default function executeJSFromServer() {
 
                 if (evt.id == 'permaLink') {
                     window.open(window.location.href.replace('embed', 'map'));
-                    $('#mapmenu ul li.nav-minidock.active a').click();
+                    lizMap.mainLizmap.docks.close('permaLink');
                     return false;
                 }
             }

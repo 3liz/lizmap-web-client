@@ -101,10 +101,7 @@ export default class Action {
             let closeDockButton = document.getElementById('action-close');
             if (closeDockButton) {
                 closeDockButton.addEventListener('click', () => {
-                    let actionMenu = document.querySelector('#mapmenu li.action.active a');
-                    if (actionMenu) {
-                        actionMenu.click();
-                    }
+                    this._lizmap3.mainLizmap.docks.close('action');
                 });
             }
 

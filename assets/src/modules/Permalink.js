@@ -360,7 +360,7 @@ export default class Permalink {
         const btnPermalinkClear = document.querySelector('.btn-permalink-clear');
 
         if (btnPermalinkClear) {
-            btnPermalinkClear.addEventListener('click', () => document.getElementById('button-permaLink').click());
+            btnPermalinkClear.addEventListener('click', () => mainLizmap.docks.close('permaLink'));
         }
 
         // change embed iframe size

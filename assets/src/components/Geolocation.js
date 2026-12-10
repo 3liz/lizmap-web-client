@@ -21,7 +21,7 @@ export default class Geolocation extends HTMLElement {
 
     connectedCallback() {
         this._closeBtn = this.closest('.geolocation')?.querySelector('button.btn-geolocation-close');
-        this._closeHandler = () => document.getElementById('button-geolocation')?.click();
+        this._closeHandler = () => mainLizmap.docks.close('geolocation');
         this._closeBtn?.addEventListener('click', this._closeHandler);
 
         // Display

@@ -33,8 +33,7 @@ export default class LocateByLayer {
         const locateBtn = document.getElementById('button-locate');
         if (locateByLayer) {
             this.addLocateByLayer();
-            document.querySelector('#mapmenu .locate').classList.add('active')
-            document.getElementById('locate').classList.remove('hide')
+            this._lizmap3.mainLizmap.docks.open('locate');
         } else {
             locateBtn?.parentNode.classList.add('hide');
         }
@@ -137,7 +136,7 @@ export default class LocateByLayer {
             });
             document.getElementById('locate-close').addEventListener('click', () => {
                 $('.btn-locate-clear').click(); // deactivate locate and filter
-                document.getElementById('button-locate')?.click();
+                this._lizmap3.mainLizmap.docks.close('locate');
                 return false;
             });
         }

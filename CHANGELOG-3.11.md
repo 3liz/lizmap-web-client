@@ -25,4 +25,6 @@ with some extra keywords: backend, tests, test, translation, funders, important
 
 ### Changed
 
+* **Embedded map**: only one panel is opened at a time, and the permalink panel closes after opening the full map
+
 ### Backend

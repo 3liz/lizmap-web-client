@@ -4,7 +4,7 @@
  * @copyright 2023 3Liz
  * @license MPL-2.0
  */
-import { mainEventDispatcher } from '../modules/Globals.js';
+import { mainLizmap, mainEventDispatcher } from '../modules/Globals.js';
 import Digitizing from './Digitizing.js';
 import { Config } from './Config.js';
 import { State } from './State.js';
@@ -377,9 +377,7 @@ export default class SelectionTool {
     }
 
     disable() {
-        if (this.isActive) {
-            document.getElementById('button-selectiontool').click();
-        }
+        mainLizmap.docks.close('selectiontool');
     }
 
     unselect() {
