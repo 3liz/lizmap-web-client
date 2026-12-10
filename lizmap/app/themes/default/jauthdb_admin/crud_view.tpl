@@ -1,6 +1,6 @@
-{assign $fullname = trim(($form->getData('firstname') ?? '').' '.($form->getData('lastname') ?? ''))}
+{assign $fullname = trim(strval($form->getData('firstname')).' '.strval($form->getData('lastname')))}
 {assign $email = $form->getData('email')}
-{if $fullname}{assign $initials = mb_substr($form->getData('firstname') ?? '', 0, 1).mb_substr($form->getData('lastname') ?? '', 0, 1)}{else}{assign $initials = mb_substr($id, 0, 1)}{/if}
+{if $fullname}{assign $initials = mb_substr(strval($form->getData('firstname')), 0, 1).mb_substr(strval($form->getData('lastname')), 0, 1)}{else}{assign $initials = mb_substr($id, 0, 1)}{/if}
 
 <div class="user-view-header">
     <span class="user-initials user-initials-lg" aria-hidden="true">{=mb_strtoupper($initials)|eschtml}</span>

@@ -29,35 +29,34 @@
 {/if}
 </div>
 
+{* Columns: the properties listed in listProperties (auth configuration), login first *}
+{assign $columns = $propertiesList}
+{if !in_array('login', $columns)}{assign $columns = array_merge(array('login'), $columns)}{/if}
 <div class="card table-responsive">
 <table class="records-list users-list table table-striped table-hover">
 <thead>
 <tr>
-    <th scope="col" class="users-list-login">
-        {if in_array('login', $propertiesList)}
-        <a class="sort-link{if isset($listOrder['login'])} sorted-{$listOrder['login']}{/if}"
-           href="{jurl 'jauthdb_admin~default:index', array('listorder'=>'login', 'filter'=>$filter)}">{@jauthdb_admin~crud.list.col.login@}</a>
+    {foreach $columns as $col}
+    <th scope="col" class="users-list-{$col}{if $col != 'login' && $col != 'email'} d-none d-lg-table-cell{/if}">
+        {if isset($controls[$col])}{assign $label = $controls[$col]->label}{else}{assign $label = $col}{/if}
+        {if in_array($col, $propertiesList)}
+        <a class="sort-link{if isset($listOrder[$col])} sorted-{$listOrder[$col]}{/if}"
+           href="{jurl 'jauthdb_admin~default:index', array('listorder'=>$col, 'filter'=>$filter)}">{$label|eschtml}</a>
         {else}
-        {@jauthdb_admin~crud.list.col.login@}
+        {$label|eschtml}
         {/if}
     </th>
-    {* sorting is only possible on the properties listed in listProperties (auth configuration) *}
-    <th scope="col">
-        {if in_array('email', $propertiesList)}
-        <a class="sort-link{if isset($listOrder['email'])} sorted-{$listOrder['email']}{/if}"
-           href="{jurl 'jauthdb_admin~default:index', array('listorder'=>'email', 'filter'=>$filter)}">{@jcommunity~account.form.email@}</a>
-        {else}
-        {@jcommunity~account.form.email@}
-        {/if}
-    </th>
+    {/foreach}
     <th scope="col"><span class="visually-hidden">{@jauthdb_admin~crud.link.view.record@}</span></th>
 </tr>
 </thead>
 <tbody>
 {foreach $list as $record}
 <tr>
-    <td>
-        {if !empty($record->firstname) || !empty($record->lastname)}{assign $initials = mb_substr($record->firstname ?? '', 0, 1).mb_substr($record->lastname ?? '', 0, 1)}{else}{assign $initials = mb_substr($record->login, 0, 1)}{/if}
+    {foreach $columns as $col}
+    <td class="users-list-{$col}{if $col != 'login' && $col != 'email'} d-none d-lg-table-cell{/if}">
+    {if $col == 'login'}
+        {if !empty($record->firstname) || !empty($record->lastname)}{assign $initials = mb_substr(strval($record->firstname), 0, 1).mb_substr(strval($record->lastname), 0, 1)}{else}{assign $initials = mb_substr($record->login, 0, 1)}{/if}
         {if $canview}
         <a class="users-list-name" href="{jurl 'jauthdb_admin~default:view',array('j_user_login'=>$record->login)}">
             <span class="user-initials" aria-hidden="true">{=mb_strtoupper($initials)|eschtml}</span>
@@ -69,12 +68,23 @@
             <span>{$record->login|eschtml}</span>
         </span>
         {/if}
-    </td>
-    <td>
-        {if isset($record->email) && $record->email}
-        <a href="mailto:{$record->email|eschtml}">{$record->email|eschtml}</a>
+    {elseif $col == 'email'}
+        {if !empty($record->email)}<a href="mailto:{$record->email|eschtml}">{$record->email|eschtml}</a>{/if}
+    {elseif $col == 'status'}
+        {if $record->status >= 1}
+        <span class="badge text-bg-success">{@jcommunity~account.form.status.valid@}</span>
+        {elseif $record->status == 0}
+        <span class="badge text-bg-warning">{@jcommunity~account.form.status.newuser@}</span>
+        {elseif $record->status == -1}
+        <span class="badge text-bg-secondary">{@jcommunity~account.form.status.deactivate@}</span>
+        {else}
+        <span class="badge text-bg-danger">{@jcommunity~account.form.status.deleted@}</span>
         {/if}
+    {elseif isset($record->$col)}
+        {$record->$col|eschtml}
+    {/if}
     </td>
+    {/foreach}
     <td class="text-end">
         {if $canview}
         <a href="{jurl 'jauthdb_admin~default:view',array('j_user_login'=>$record->login)}" class="btn btn-sm">{@jauthdb_admin~crud.link.view.record@}</a>

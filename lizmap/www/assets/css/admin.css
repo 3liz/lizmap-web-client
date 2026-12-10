@@ -513,8 +513,9 @@ table.user-groups-list td {
     vertical-align: middle;
 }
 
-table.users-list th.users-list-login {
-    width: 35%;
+table.users-list .users-list-login,
+table.users-list .users-list-status {
+    white-space: nowrap;
 }
 
 table.users-list a.users-list-name {
