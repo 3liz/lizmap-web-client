@@ -8,6 +8,13 @@
 import { Utils } from './Utils.js';
 
 const AUTOCOMPLETE_MIN_LENGTH = 3;
+const AUTOCOMPLETE_DELAY = 100;
+
+// The Nominatim usage policy allows at most one request per second and no
+// autocomplete: its live search waits until the user has stopped typing and
+// skips queries it cannot answer usefully.
+const NOMINATIM_AUTO_SEARCH_DELAY = 1000;
+const NOMINATIM_AUTO_SEARCH_MIN_LENGTH = 5;
 
 /**
  * @class
@@ -93,12 +100,48 @@ export default class Search {
     }
 
     /**
-     * Start the external search
+     * Whether a typed query may be sent to Nominatim without pressing Enter:
+     * it needs at least NOMINATIM_AUTO_SEARCH_MIN_LENGTH characters and must not
+     * be only digits, like a parcel number (8165 or 8165/2), which Nominatim
+     * cannot answer
+     * @param {string} query - the search query
+     * @returns {boolean} the query may be sent to Nominatim
      */
-    _startExternalSearch() {
+    static isNominatimAutoSearchQuery(query) {
+        const trimmedQuery = query.trim();
+        return trimmedQuery.length >= NOMINATIM_AUTO_SEARCH_MIN_LENGTH
+            && !/^[\d\s.,/-]+$/.test(trimmedQuery);
+    }
+
+    /**
+     * PRIVATE method: remove the results of one search source and the
+     * "searching" placeholder, and close the result list if nothing is left
+     * @param {string} sourceKey - the source whose results are removed
+     */
+    _removeSearchResults(sourceKey) {
+        const items = document.querySelector('#lizmap-search .items');
+        items.querySelectorAll(`:scope > li[data-search-source="${sourceKey}"], :scope > li.start`)
+            .forEach(item => item.remove());
+        if (items.children.length == 0) {
+            document.querySelectorAll('#lizmap-search, #lizmap-search-close').forEach(el => el.classList.remove('open'));
+        }
+    }
+
+    /**
+     * Start the external search
+     * @param {string|null} sourceKey - if given, only the results of this source
+     *                                  are replaced, the other results are kept
+     */
+    _startExternalSearch(sourceKey = null) {
         if ($('#search-query').val().length != 0) {
             $('#lizmap-search .items li > a').unbind('click');
-            $('#lizmap-search .items').html('<li class="start"><ul><li>' + lizDict['externalsearch.search'] + '</li></ul></li>');
+            const searching = '<li class="start"><ul><li>' + lizDict['externalsearch.search'] + '</li></ul></li>';
+            if (sourceKey) {
+                this._removeSearchResults(sourceKey);
+                $('#lizmap-search .items').append(searching);
+            } else {
+                $('#lizmap-search .items').html(searching);
+            }
             $('#lizmap-search, #lizmap-search-close').addClass('open');
         } else {
             this._lizmap3.addMessage(lizDict['externalsearch.noquery'], 'info', true).attr('id', 'lizmap-search-message');
@@ -195,7 +238,7 @@ export default class Search {
         extent.transform(this._map.getView().getProjection().getCode(), wgs84);
 
         const autoSearch = this._buildAutoSearch(() => this._performFtsSearch(searchConfig, extent));
-        const debouncedAutoSearch = this._debounce(autoSearch, 100);
+        const debouncedAutoSearch = this._debounce(autoSearch, AUTOCOMPLETE_DELAY);
 
         document.getElementById('nominatim-search').addEventListener('submit', evt => {
             evt.preventDefault();
@@ -217,9 +260,10 @@ export default class Search {
      * @param {object} searchConfig - search configuration
      * @param {string|object} service - resolved service URL or Google Geocoder instance
      * @param {OpenLayers.Bounds} extent - WGS84 map extent for filtering
+     * @param {boolean} keepOtherResults - keep the results of the other searches
      */
-    _performExternalSearch(searchConfig, service, extent) {
-        this._startExternalSearch();
+    _performExternalSearch(searchConfig, service, extent, keepOtherResults = false) {
+        this._startExternalSearch(keepOtherResults ? searchConfig.service : null);
 
         var labrex = this._getHighlightRegEx();
         const searchQuery = document.getElementById('search-query').value;
@@ -229,6 +273,10 @@ export default class Search {
                 nominatimUrl.searchParams.set('query', searchQuery);
                 nominatimUrl.searchParams.set('bbox', extent.toBBOX());
                 Utils.fetchJSON(nominatimUrl.toString()).then(data => {
+                    // The query changed while Nominatim was answering
+                    if (document.getElementById('search-query').value !== searchQuery) {
+                        return;
+                    }
                     var text = '';
                     var count = 0;
                     for (const address of data) {
@@ -382,8 +430,22 @@ export default class Search {
             return false;
         }
 
-        const autoSearch = this._buildAutoSearch(() => this._performExternalSearch(searchConfig, service, extent));
-        const debouncedAutoSearch = this._debounce(autoSearch, 100);
+        let autoSearch;
+        let autoSearchDelay = AUTOCOMPLETE_DELAY;
+        if (searchConfig.service == 'nominatim') {
+            autoSearchDelay = NOMINATIM_AUTO_SEARCH_DELAY;
+            autoSearch = this._buildAutoSearch(() => {
+                if (!Search.isNominatimAutoSearchQuery(document.getElementById('search-query').value)) {
+                    this._removeSearchResults(searchConfig.service);
+                    return;
+                }
+                // Keep the results the faster searches have already displayed
+                this._performExternalSearch(searchConfig, service, extent, true);
+            });
+        } else {
+            autoSearch = this._buildAutoSearch(() => this._performExternalSearch(searchConfig, service, extent));
+        }
+        const debouncedAutoSearch = this._debounce(autoSearch, autoSearchDelay);
 
         document.getElementById('nominatim-search').addEventListener('submit', evt => {
             evt.preventDefault();
