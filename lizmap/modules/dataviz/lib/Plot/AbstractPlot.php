@@ -134,6 +134,9 @@ abstract class AbstractPlot
     /** @var array<int, string> Type of each trace: the plot type, or a type combinable with it */
     protected array $traceTypes = array();
 
+    /** @var array<int, null|string> Name of each trace, null to use the Y field alias */
+    protected array $traceNames = array();
+
     /** @var bool Display the legend */
     protected bool $displayLegend;
 
@@ -593,9 +596,10 @@ abstract class AbstractPlot
                 $this->colors[] = self::emptyToNull($trace->color ?? null);
                 $this->colorFields[] = self::emptyToNull($trace->colorfield ?? null);
                 $this->zFields[] = self::emptyToNull($trace->z_field ?? null);
-                // Since Lizmap 3.11, each trace can have its own aggregation and type
+                // Since Lizmap 3.11, each trace can have its own aggregation, type and name
                 $traceAggregations[] = self::emptyToNull($trace->trace_aggregation ?? null);
                 $traceTypes[] = self::emptyToNull($trace->trace_type ?? null);
+                $this->traceNames[] = self::emptyToNull(trim((string) ($trace->trace_name ?? '')));
             }
         } else {
             // LEGACY CODE:  LIZMAP < 3.4
@@ -1446,8 +1450,8 @@ abstract class AbstractPlot
             ? $this->getTraceTemplate()
             : PlotFactory::TYPES[$traceType]::getCombinedTraceTemplate($this->isHorizontal());
 
-        // Set trace name. Use QGIS field alias if present
-        $trace['name'] = $this->getFieldAlias($yField);
+        // Set trace name: the configured name, or the QGIS field alias if present
+        $trace['name'] = $this->traceNames[$index] ?? $this->getFieldAlias($yField);
 
         // Set the trace color, in the property used by the plot type
         $color = $this->colors[$index] ?? null;
