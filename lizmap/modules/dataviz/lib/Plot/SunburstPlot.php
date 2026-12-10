@@ -33,6 +33,9 @@ class SunburstPlot extends AbstractPlot
     /** The groups are processed to build the hierarchy: they are given as arrays */
     protected const FEATURE_COLORS = self::FEATURE_COLORS_MARKER_COLORS;
 
+    /** The legend displays the categories, not the trace name */
+    protected const LEGEND_TRACE_NAMES = false;
+
     protected const X_PROPERTY = 'labels';
 
     protected const Y_PROPERTY = 'values';

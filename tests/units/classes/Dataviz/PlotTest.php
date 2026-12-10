@@ -500,6 +500,108 @@ class PlotTest extends TestCase
     }
 
     /**
+     * Test the secondary value axis: the traces on it, the axes with their
+     * title and color, and the unit of the values in the names and hovers.
+     */
+    public function testSecondaryAxis(): void
+    {
+        // Precipitation bars on the primary axis, a temperature line on the secondary axis
+        $plotConfig = self::getTwoTracesPlotConfig(
+            'bar',
+            array('trace_name' => 'Precipitation', 'trace_unit' => 'mm', 'color' => 'blue'),
+            array('trace_name' => 'Temperature', 'trace_unit' => '°C', 'color' => 'red',
+                'trace_type' => 'scatter', 'trace_aggregation' => 'avg', 'trace_axis' => 'secondary'),
+        );
+        $plot = $this->buildPlot($plotConfig, self::getSortedFeatures());
+        list($bars, $line) = $plot->getData();
+        $this->assertArrayNotHasKey('yaxis', $bars);
+        $this->assertEquals('y2', $line['yaxis']);
+
+        // The unit in the names and the hovers
+        $this->assertEquals('Precipitation (mm)', $bars['name']);
+        $this->assertEquals('Temperature (°C)', $line['name']);
+        // The values of all the traces are displayed together when hovering a category,
+        // each one after the name of its trace, containing the unit: no hover template
+        $this->assertEquals('x unified', $plot->getLayout()['hovermode']);
+        $this->assertEquals(-1, $plot->getLayout()['hoverlabel']['namelength']);
+        $this->assertArrayNotHasKey('hovertemplate', $bars);
+        $this->assertArrayNotHasKey('hovertemplate', $line);
+
+        // The secondary axis on the right, over the primary one. The axes have the
+        // names and the units of their traces, and the color of their only trace.
+        $layout = $plot->getLayout();
+        $this->assertEquals('y', $layout['yaxis2']['overlaying']);
+        $this->assertEquals('right', $layout['yaxis2']['side']);
+        $this->assertEquals('Precipitation (mm)', $layout['yaxis']['title']['text']);
+        $this->assertEquals('blue', $layout['yaxis']['title']['font']['color']);
+        $this->assertEquals('Temperature (°C)', $layout['yaxis2']['title']['text']);
+        $this->assertEquals('red', $layout['yaxis2']['tickfont']['color']);
+
+        // Horizontal bars: the secondary axis is the top X axis
+        $plotConfig['plot']['horizontal'] = true;
+        $plot = $this->buildPlot($plotConfig, self::getSortedFeatures());
+        $this->assertEquals('x2', $plot->getData()[1]['xaxis']);
+        $this->assertEquals('y unified', $plot->getLayout()['hovermode']);
+        $this->assertEquals('x', $plot->getLayout()['xaxis2']['overlaying']);
+        $this->assertEquals('top', $plot->getLayout()['xaxis2']['side']);
+
+        // The legend is at the top of the container, not over the top axis
+        $this->assertEquals('container', $plot->getLayout()['legend']['yref']);
+        $this->assertArrayNotHasKey('yaxis2', $plot->getLayout());
+    }
+
+    /**
+     * Test the cases without secondary axis, and the bars on both axes.
+     */
+    public function testSecondaryAxisSpecialCases(): void
+    {
+        // Without trace on the secondary axis: no secondary axis, no axis title for bars
+        $plot = PlotFactory::create($this->getProject(), self::getTwoTracesPlotConfig('bar', array(), array()));
+        $this->assertArrayNotHasKey('yaxis2', $plot->getLayout());
+        $this->assertArrayNotHasKey('title', $plot->getLayout()['yaxis']);
+
+        // All the traces on the secondary axis: they are on the primary axis
+        $secondary = array('trace_axis' => 'secondary');
+        $plot = $this->buildPlot(self::getTwoTracesPlotConfig('bar', $secondary, $secondary));
+        $this->assertArrayNotHasKey('yaxis2', $plot->getLayout());
+        $this->assertArrayNotHasKey('yaxis', $plot->getData()[1]);
+
+        // A plot type without secondary axis, the unit is added in its hover template
+        $plot = $this->buildPlot(self::getTwoTracesPlotConfig(
+            'pie',
+            array('trace_unit' => 'mm', 'trace_axis' => 'secondary'),
+            array(),
+        ), self::getSortedFeatures());
+        $this->assertArrayNotHasKey('yaxis2', $plot->getLayout());
+        $this->assertEquals('%{label}<br>%{value:.1f} mm<br>%{percent:,.0%}', $plot->getData()[0]['hovertemplate']);
+        // The legend displays the categories: no unit in the trace name
+        $this->assertEquals('value', $plot->getData()[0]['name']);
+
+        // Same for a sunburst plot
+        $plot = $this->buildPlot(self::getPlotConfig('sunburst', 'sum', array(
+            'traces' => array((object) array('y_field' => 'value', 'z_field' => 'parent', 'trace_unit' => 'mm')),
+        )));
+        $this->assertEquals('%{label}<br>%{value:.1f} mm<br>%{percentEntry:,.0%}', $plot->getData()[0]['hovertemplate']);
+        $this->assertEquals('value', $plot->getData()[0]['name']);
+
+        // Bars on both axes are side by side: one group per trace, or per axis if stacked
+        $plotConfig = self::getTwoTracesPlotConfig('bar', array(), $secondary);
+        $plot = $this->buildPlot($plotConfig, self::getSortedFeatures());
+        $this->assertSame(array('0', '1'), array_column($plot->getData(), 'offsetgroup'));
+        $plotConfig['plot']['stacked'] = true;
+        $plot = $this->buildPlot($plotConfig, self::getSortedFeatures());
+        $this->assertSame(array('primary', 'secondary'), array_column($plot->getData(), 'offsetgroup'));
+
+        // The unit is text, not HTML
+        // A single trace: the hover of the trace, with the category and the value
+        $plot = $this->buildPlot(self::getPlotConfig('bar', 'sum', array(
+            'traces' => array((object) array('y_field' => 'value', 'trace_unit' => '<b>')),
+        )));
+        $this->assertEquals('%{x}<br>%{y} &lt;b&gt;', $plot->getData()[0]['hovertemplate']);
+        $this->assertArrayNotHasKey('hovermode', $plot->getLayout());
+    }
+
+    /**
      * Test that the features of a raw line combined in a bar plot are
      * expected sorted by X, as in a scatter plot, to draw the line.
      */

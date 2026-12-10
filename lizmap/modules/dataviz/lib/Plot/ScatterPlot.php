@@ -24,6 +24,9 @@ class ScatterPlot extends AbstractPlot
     /** The lines can be combined with bars */
     protected const COMBINABLE_TRACE_TYPES = array(BarPlot::TYPE);
 
+    /** The traces can be displayed on a secondary value axis */
+    protected const SECONDARY_AXIS = true;
+
     /**
      * Get the trace template of the plot type.
      *

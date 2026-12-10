@@ -56,8 +56,10 @@ const traceRequiredProperties = {
 
 const traceOptionalProperties = {
     'z_field': {type: 'string'},
-    // Since Lizmap 3.11, each trace can have its own name, type and aggregation
+    // Since Lizmap 3.11, each trace can have its own name, type, aggregation, unit and axis
     'trace_name': {type: 'string'},
+    'trace_unit': {type: 'string'},
+    'trace_axis': {type: 'string'},
     'trace_type': {type: 'string'},
     'trace_aggregation': {type: 'string'},
 }
@@ -122,6 +124,22 @@ export class DatavizTraceConfig extends BaseObjectConfig {
      */
     get type() {
         return this._trace_type;
+    }
+
+    /**
+     * The unit of the trace values: an empty string or null means no unit
+     * @type {?string}
+     */
+    get unit() {
+        return this._trace_unit;
+    }
+
+    /**
+     * The value axis of the trace: 'secondary', or an empty string or null for the primary axis
+     * @type {?string}
+     */
+    get axis() {
+        return this._trace_axis;
     }
 
     /**
