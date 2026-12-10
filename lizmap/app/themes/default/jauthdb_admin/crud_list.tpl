@@ -12,6 +12,7 @@
 {if !isset($listAction)}{assign $listAction = 'jauthdb_admin~default:index'}{/if}
 {if !isset($filters)}{assign $filters = array('filter'=>$filter)}{/if}
 {if !isset($filterParams)}{assign $filterParams = array_filter($filters, 'strlen')}{/if}
+{if !isset($totalCount)}{assign $totalCount = $recordCount}{/if}
 
 <div class="users-filters">
     {zone 'admin~users_filters', array('filters'=>$filters, 'showKeyword'=>$showfilter)}
@@ -32,6 +33,14 @@
 {if !in_array('login', $columns)}{assign $columns = array_merge(array('login'), $columns)}{/if}
 {* The list is sorted on one column (admin~users:sort), the login being only a second criteria *}
 {assign $sortedColumn = key($listOrder)}
+
+<p class="users-list-count">
+{if $recordCount < $totalCount}
+    {jlocale 'admin~user.list.count.filtered', array($recordCount, $totalCount)}
+{else}
+    {jlocale 'admin~user.list.count', array($recordCount)}
+{/if}
+</p>
 
 <div class="card table-responsive">
 <table class="records-list users-list table table-striped table-hover">

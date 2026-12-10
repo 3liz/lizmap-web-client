@@ -85,6 +85,8 @@ class usersCtrl extends jController
             $list = array();
             $recordCount = 0;
         }
+        // total number of users, displayed with the number of users matching the filters
+        $totalCount = count(array_filter($filters, 'strlen')) ? $dao->countAll() : $recordCount;
 
         $tpl = new jTpl();
         $tpl->assign('list', $list);
@@ -100,6 +102,7 @@ class usersCtrl extends jController
         $tpl->assign('listPageSize', $this->listPageSize);
         $tpl->assign('page', $offset);
         $tpl->assign('recordCount', $recordCount);
+        $tpl->assign('totalCount', $totalCount);
         $tpl->assign('cancreate', jAcl2::check('auth.users.create'));
         $tpl->assign('canview', jAcl2::check('auth.users.view'));
 

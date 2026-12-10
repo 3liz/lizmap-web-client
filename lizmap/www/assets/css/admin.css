@@ -542,6 +542,11 @@ table.users-list td.users-list-empty {
     color: var(--color-admin-muted);
 }
 
+.users-list-count {
+    margin-bottom: 0.5rem;
+    color: var(--color-admin-muted);
+}
+
 table.users-list {
     margin-bottom: 0;
 }
