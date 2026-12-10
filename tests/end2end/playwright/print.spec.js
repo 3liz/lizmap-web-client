@@ -559,6 +559,9 @@ test.describe('Print @readonly', () => {
                 'EPSG:2154'
             );
         });
+        
+        await page.locator('.print-advanced summary').click();
+        
         const highlightCheckbox = page.locator('#print-map-highlight');
         await expect(highlightCheckbox).not.toBeChecked();
         await highlightCheckbox.check();
