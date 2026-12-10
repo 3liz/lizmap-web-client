@@ -7,21 +7,19 @@
     {/if}
 </div>
 
+{* This template is used by jauthdb_admin~default:index and by admin~users:index,
+   which adds the filters on the status, the group and the name *}
+{if !isset($listAction)}{assign $listAction = 'jauthdb_admin~default:index'}{/if}
+{if !isset($filters)}{assign $filters = array('filter'=>$filter)}{/if}
+{if !isset($filterParams)}{assign $filterParams = array_filter($filters, 'strlen')}{/if}
+
 <div class="users-filters">
-{if $showfilter}
-    <form action="{formurl 'jauthdb_admin~default:index'}" method="get" role="search">
-        <div class="input-group">
-            <label for="user-list-filter" class="input-group-text">{@jauthdb_admin~crud.search.form.keyword.label@}</label>
-            <input type="search" class="form-control" name="filter" value="{$filter|eschtml}" id="user-list-filter" />
-            <button type="submit" class="btn">{@jauthdb_admin~crud.search.button.label@}</button>
-        </div>
-    </form>
-{/if}
+    {zone 'admin~users_filters', array('filters'=>$filters, 'showKeyword'=>$showfilter)}
 
 {if $canview}
-    <form action="{formurl 'jauthdb_admin~default:view'}" method="get">
+    <form action="{formurl 'jauthdb_admin~default:view'}" method="get" class="users-view-form">
+        <label for="search-login" class="form-label">{@jauthdb_admin~crud.title.view@}</label>
         <div class="input-group">
-            <label for="search-login" class="input-group-text">{@jauthdb_admin~crud.title.view@}</label>
             <input id="search-login" name="j_user_login" class="form-control" data-link="{jurl 'jauthdb_admin~default:autocomplete'}">
             <button type="submit" class="btn">{@jauthdb_admin~crud.link.view.record@}</button>
         </div>
@@ -32,6 +30,9 @@
 {* Columns: the properties listed in listProperties (auth configuration), login first *}
 {assign $columns = $propertiesList}
 {if !in_array('login', $columns)}{assign $columns = array_merge(array('login'), $columns)}{/if}
+{* The list is sorted on one column (admin~users:sort), the login being only a second criteria *}
+{assign $sortedColumn = key($listOrder)}
+
 <div class="card table-responsive">
 <table class="records-list users-list table table-striped table-hover">
 <thead>
@@ -40,8 +41,8 @@
     <th scope="col" class="users-list-{$col}{if $col != 'login' && $col != 'email'} d-none d-lg-table-cell{/if}">
         {if isset($controls[$col])}{assign $label = $controls[$col]->label}{else}{assign $label = $col}{/if}
         {if in_array($col, $propertiesList)}
-        <a class="sort-link{if isset($listOrder[$col])} sorted-{$listOrder[$col]}{/if}"
-           href="{jurl 'jauthdb_admin~default:index', array('listorder'=>$col, 'filter'=>$filter)}">{$label|eschtml}</a>
+        <a class="sort-link{if $col == $sortedColumn} sorted-{$listOrder[$col]}{/if}"
+           href="{jurl 'admin~users:sort', array_merge(array('column'=>$col), $filterParams)}">{$label|eschtml}</a>
         {else}
         {$label|eschtml}
         {/if}
@@ -92,10 +93,13 @@
     </td>
 </tr>
 {/foreach}
+{if $recordCount == 0}
+<tr><td colspan="{=count($columns) + 1}" class="users-list-empty">{@admin~user.list.no.result@}</td></tr>
+{/if}
 </tbody>
 </table>
 </div>
 
 {if $recordCount > $listPageSize}
-<div class="record-pages-list mt-3">{pagelinks_bootstrap 'jauthdb_admin~default:index', array('filter'=>$filter), $recordCount, $page, $listPageSize, 'offset' }</div>
+<div class="record-pages-list mt-3">{pagelinks_bootstrap $listAction, $filterParams, $recordCount, $page, $listPageSize, 'offset' }</div>
 {/if}

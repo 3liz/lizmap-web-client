@@ -504,6 +504,44 @@ Users
     max-width: 26rem;
 }
 
+/* Filters of the users list: one line of fields, wrapped on small screens */
+.users-filters-form {
+    display: flex;
+    flex: 1 1 40rem;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem 1rem;
+}
+
+.users-filters-form .users-filter {
+    flex: 1 1 10rem;
+    max-width: 16rem;
+}
+
+.users-filters-form .users-filter-actions {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 0.5rem;
+}
+
+.users-filters-form .form-label,
+.users-view-form .form-label {
+    margin-bottom: 0.25rem;
+    font-size: 0.8125rem;
+    color: var(--color-admin-muted);
+}
+
+.users-view-form {
+    flex: 0 1 20rem;
+    align-self: flex-end;
+}
+
+table.users-list td.users-list-empty {
+    padding: 1.5rem;
+    text-align: center;
+    color: var(--color-admin-muted);
+}
+
 table.users-list {
     margin-bottom: 0;
 }
