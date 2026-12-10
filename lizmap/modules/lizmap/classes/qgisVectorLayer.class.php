@@ -521,6 +521,7 @@ class qgisVectorLayer extends qgisMapLayer
                 $dbInfo->primaryKeys[] = $dtParams->key;
             }
         }
+
         if ($this->provider == 'postgres'
             && !empty($dtParams->schema)
             && !empty($dtParams->tablename)
@@ -534,7 +535,7 @@ class qgisVectorLayer extends qgisMapLayer
                 $sql .= ' AND a.attnum > 0 AND NOT a.attisdropped';
                 $res = $cnx->query($sql);
                 while ($row = $res->fetch()) {
-                    if ($row->comment !== null && $row->comment !== '' && isset($dbInfo->dataFields[$row->attname])) {
+                    if (is_object($row) && $row->comment !== null && $row->comment !== '' && isset($dbInfo->dataFields[$row->attname])) {
                         $dbInfo->dataFields[$row->attname]->comment = $row->comment;
                     }
                 }
