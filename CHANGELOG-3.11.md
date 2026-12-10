@@ -20,6 +20,7 @@ with some extra keywords: backend, tests, test, translation, funders, important
 ### Added
 
 * Edition - Support QGIS dynamic default-value expressions in edit forms, including geometry-based (`$x`, `$y`, `$area`, `$length`, `$geometry`) and field-referencing expressions (e.g. `"firstname" || ' ' || "lastname"`). Defaults are re-evaluated when the geometry is drawn/edited and when a referenced field changes, honoring QGIS's `applyOnUpdate` flag.
+* **Panels**: choose the panel opened at startup in the left, mini, right and bottom panels, or keep them closed
 * **JavaScript**: new `lizMap.mainLizmap.docks` API to open and close the panels from a script,
   and `lizMap.mainLizmap.state.docks` to know their state and listen to their events
 

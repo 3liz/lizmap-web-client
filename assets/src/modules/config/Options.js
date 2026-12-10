@@ -47,6 +47,10 @@ const optionalProperties = {
     'panoramax' : { type:'boolean', default: false },
     'panoramaxLocation' : { type:'string', nullable: true, default: null },
     'panoramaxUrl' : { type:'string', nullable: true, default: null },
+    'startupDock' : { type:'string', nullable: true, default: null },
+    'startupMiniDock' : { type:'string', nullable: true, default: 'locate' },
+    'startupRightDock' : { type:'string', nullable: true, default: null },
+    'startupBottomDock' : { type:'string', nullable: true, default: null },
 };
 
 /**
@@ -92,6 +96,10 @@ export class OptionsConfig  extends BaseObjectConfig {
      * @param {boolean}  [cfg.panoramax]                          - is the Panoramax tool enabled ?
      * @param {string}   [cfg.panoramaxLocation]                  - the Panoramax viewer location in the UI: dock, bottom-dock, right-dock, mini-dock
      * @param {string}   [cfg.panoramaxUrl]                       - the Panoramax instance STAC API base URL
+     * @param {string}   [cfg.startupDock]                        - the panel opened at startup in the left panel, empty to keep it closed
+     * @param {string}   [cfg.startupMiniDock]                    - the panel opened at startup in the mini panel, empty to keep it closed
+     * @param {string}   [cfg.startupRightDock]                   - the panel opened at startup in the right panel, empty to keep it closed
+     * @param {string}   [cfg.startupBottomDock]                  - the panel opened at startup in the bottom panel, empty to keep it closed
      */
     constructor(cfg) {
         if (!cfg || typeof cfg !== "object") {
@@ -231,6 +239,46 @@ export class OptionsConfig  extends BaseObjectConfig {
      */
     get panoramaxUrl() {
         return this._panoramaxUrl;
+    }
+
+    /**
+     * The ID of the panel opened at startup in the left panel,
+     * an empty string to keep the left panel closed,
+     * or null for the default behaviour (the layers panel)
+     * @type {?string}
+     */
+    get startupDock() {
+        return this._startupDock;
+    }
+
+    /**
+     * The ID of the panel opened at startup in the mini panel, the locate panel by default,
+     * an empty string to keep the mini panel closed,
+     * or null to leave it as rendered by the server
+     * @type {?string}
+     */
+    get startupMiniDock() {
+        return this._startupMiniDock;
+    }
+
+    /**
+     * The ID of the panel opened at startup in the right panel,
+     * an empty string to keep the right panel closed,
+     * or null for the default behaviour
+     * @type {?string}
+     */
+    get startupRightDock() {
+        return this._startupRightDock;
+    }
+
+    /**
+     * The ID of the panel opened at startup in the bottom panel,
+     * an empty string to keep the bottom panel closed,
+     * or null for the default behaviour
+     * @type {?string}
+     */
+    get startupBottomDock() {
+        return this._startupBottomDock;
     }
 
     /**

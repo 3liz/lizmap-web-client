@@ -12,10 +12,8 @@ export default function executeJSFromServer() {
     lizMap.mainEventDispatcher.addListener(()=>{
         displayWarningsAdministrator();
         checkInvalidLayersCfgFile();
-
-        if (document.body.dataset.lizmapHideLegend) {
-            lizMap.mainLizmap.docks.close('switcher');
-        }
+        // The layers panel hidden at startup (hideLegend option, l=0 parameter)
+        // is rendered closed by the server
     }, 'lizmap.ol2.uicreated');
 
     if (document.body.dataset.lizmapEmbed) {

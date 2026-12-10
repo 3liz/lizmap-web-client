@@ -9,7 +9,7 @@
       {/if}
 
       {foreach $dockable as $dock}
-      <li class="{$dock->id} nav-dock {$dock->menuIconClasses}{if $dock->id == "switcher"} active{/if}">
+      <li class="{$dock->id} nav-dock {$dock->menuIconClasses}{if $dock->id == $openedDock} active{/if}">
         <a id="button-{$dock->id}" data-bs-toggle="tooltip" data-bs-title="{$dock->title}" data-placement="right" data-dockid="{$dock->id}" href="#" data-container="#content">
           {$dock->icon}<span class="menu-title">{$dock->title}</span>
         </a>

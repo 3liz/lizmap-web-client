@@ -32,8 +32,8 @@ export default class LocateByLayer {
 
         const locateBtn = document.getElementById('button-locate');
         if (locateByLayer) {
+            // The panel is opened at startup by the StartupPanels module
             this.addLocateByLayer();
-            this._lizmap3.mainLizmap.docks.open('locate');
         } else {
             locateBtn?.parentNode.classList.add('hide');
         }
