@@ -174,6 +174,13 @@ export default class Print extends HTMLElement {
                     mainLizmap.map.getView().on('change:resolution', this._onChangeResolution);
 
                     render(this._template(), this);
+
+                    const highlightTooltipEl = this.querySelector('#print-map-highlight')?.closest('[data-bs-toggle="tooltip"]');
+                    if (highlightTooltipEl && window.bootstrap?.Tooltip) {
+                        window.bootstrap.Tooltip.getOrCreateInstance(highlightTooltipEl, {
+                            trigger: 'hover'
+                        });
+                    }
                 } else {
                     mainLizmap.map.removeToolLayer(this._maskLayer);
                     mainLizmap.map.getView().un('change:resolution', this._onChangeResolution);
