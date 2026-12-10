@@ -25,6 +25,7 @@ with some extra keywords: backend, tests, test, translation, funders, important
   and `lizMap.mainLizmap.state.docks` to know their state and listen to their events
 * **Panels**: a new location in place of the map, `main`, for the panels of the modules and scripts,
   with the `startupMainDock` option
+* Dataviz - Each trace can have its own aggregation, and its own type to combine bars and lines in the same chart
 
 ### Changed
 
