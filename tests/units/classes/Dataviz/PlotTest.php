@@ -486,6 +486,20 @@ class PlotTest extends TestCase
     }
 
     /**
+     * Test the name of the traces: the configured name, or the Y field
+     * alias (here its name) when the trace has no name.
+     */
+    public function testTraceNames(): void
+    {
+        $plot = $this->buildPlot(self::getTwoTracesPlotConfig(
+            'bar',
+            array('trace_name' => ' Precipitation '),
+            array('trace_name' => ''),
+        ));
+        $this->assertSame(array('Precipitation', 'value'), array_column($plot->getData(), 'name'));
+    }
+
+    /**
      * Test that the features of a raw line combined in a bar plot are
      * expected sorted by X, as in a scatter plot, to draw the line.
      */
