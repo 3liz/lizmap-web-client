@@ -2732,6 +2732,9 @@ window.lizMap = function() {
             $('#dock-content').append(docktab);
         else if( dtype == 'bottomdock' )
             $('#bottom-dock-content').append(docktab);
+
+        // Add the panel to the panels state, which dispatches the dock.added event
+        lizMap.mainLizmap.state.docks.add(dname, dtype);
     }
 
     /**
@@ -3582,58 +3585,22 @@ window.lizMap = function() {
                 initialPermalink: initialPermalink
             });
 
-            // Handle docks visibility
+            // Handle docks visibility: open or close the panel of the clicked menu item
             document.querySelector('#mapmenu .nav').addEventListener('click', evt => {
-                let dockType;
-                const liClicked = evt.target.closest('li');
-                if (!liClicked) {
+                const linkClicked = evt.target.closest('li > a[data-dockid]');
+                if (!linkClicked) {
                     return;
                 }
 
-                for (const className of liClicked.classList) {
-                    if (className.includes('nav-')) {
-                        dockType = className.split('nav-')[1];
-                    }
-                }
-
-                if (!dockType) {
+                // The menu item is not a panel one, like the home link
+                const docks = lizMap.mainLizmap.docks;
+                const dockId = linkClicked.dataset.dockid;
+                if (docks.getLocation(dockId) === null) {
                     return;
                 }
 
                 evt.preventDefault();
-
-                const linkClicked = evt.target.closest('a');
-                const dockId = linkClicked.dataset.dockid;
-                const parentElement = linkClicked.parentElement;
-                const wasActive = parentElement.classList.contains('active');
-
-                const dockContentSelector = dockType == 'minidock' ? '#mini-dock-content > div'
-                    : dockType == 'bottomdock' ? '#bottom-dock-content > div'
-                    : `#${dockType}-content > div`;
-                const dockEvent = dockType == 'right-dock' ? 'rightdock' : dockType;
-
-                // Manage the active docks othe same type that is not the current target
-                if ( !wasActive ) {
-                    // Hide all docks of the same type
-                    document.querySelectorAll(dockContentSelector).forEach(element => element.classList.add('hide'));
-                    // Remove active class from all other docks of the same type
-                    document.querySelectorAll(`#mapmenu .nav-${dockType}.active`).forEach(element => {
-                        element.classList.remove('active');
-                        lizMap.events.triggerEvent(dockEvent + 'closed', { 'id': element.querySelector('a').dataset.dockid });
-                    });
-                }
-
-                // Toggle active for target dock and show/hide the content container
-                parentElement.classList.toggle('active', !wasActive);
-                if (dockId) {
-                    document.getElementById(dockId).classList.toggle('hide', wasActive);
-                }
-
-                // Dispatch event for the target dock
-                const lizmapEvent = wasActive ? `${dockEvent}closed` : `${dockEvent}opened`;
-                lizMap.events.triggerEvent(lizmapEvent, { 'id': dockId });
-
-                return false;
+                docks.toggle(dockId);
             });
 
             // Toggle menu visibility

@@ -31,6 +31,7 @@ import Tooltip from './Tooltip.js';
 import LocateByLayer from './LocateByLayer.js';
 import GroupPopupByLayer from './GroupPopupByLayer.js';
 import Panoramax from './Panoramax.js';
+import Docks from './Docks.js';
 
 import WMSCapabilities from 'ol/format/WMSCapabilities.js';
 import WFSCapabilities from 'ol-wfs-capabilities';
@@ -161,6 +162,8 @@ export default class Lizmap {
             (getProjection(this.config.options.qgisProjectProjection.ref)).setGetPointResolution((resolution) => resolution);
 
             // Create Lizmap modules
+            // The panels are managed before the interface is created
+            this.docks = new Docks(this.state.docks, this.lizmap3);
             this.permalink = new Permalink(this.initialConfig, ev.initialPermalink);
             this.map = new map('newOlMap', this.initialConfig, this.serviceURL, this.state.map, this.state.baseLayers, this.state.rootMapGroup, this.lizmap3);
             this.layers = new Layers();
