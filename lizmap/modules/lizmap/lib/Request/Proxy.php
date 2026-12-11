@@ -369,6 +369,27 @@ class Proxy
     }
 
     /**
+     * Get the key of a header in a list of headers, whatever its case.
+     *
+     * The HTTP header names are case-insensitive, e.g. Content-Type and Content-type.
+     *
+     * @param array<string, mixed> $headers the headers, by name
+     * @param string               $name    the header name
+     *
+     * @return null|string the key of the header in the list, or null if it is not found
+     */
+    protected static function getHeaderKey($headers, $name)
+    {
+        foreach (array_keys($headers) as $key) {
+            if (strcasecmp((string) $key, $name) === 0) {
+                return (string) $key;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * @param string $url
      * @param array  $options
      *
@@ -380,14 +401,21 @@ class Proxy
             $options['method'] = strtoupper($options['method']);
         }
         if (in_array($options['method'], array('POST', 'PUT'))) {
+            // The header names are case-insensitive: an existing Content-Type header,
+            // e.g. text/xml for an OGC XML request, must not be sent twice
+            $contentTypeKey = self::getHeaderKey($options['headers'], 'Content-Type');
             if ($options['body'] == '') {
+                // The parameters of the URL are sent as the form body
+                if ($contentTypeKey !== null) {
+                    unset($options['headers'][$contentTypeKey]);
+                }
                 $options['headers']['Content-type'] = 'application/x-www-form-urlencoded';
                 $content = explode('?', $url);
                 if (count($content) > 1) {
                     $url = $content[0];
                     $options['body'] = $content[1];
                 }
-            } elseif (!isset($options['headers']['Content-type'])) {
+            } elseif ($contentTypeKey === null) {
                 $options['headers']['Content-type'] = 'application/x-www-form-urlencoded';
             }
         }
