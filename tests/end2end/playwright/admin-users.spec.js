@@ -34,12 +34,12 @@ test.describe('Administration - users list', {
     });
 
     test('Columns and count', async ({ page }) => {
-        await expect(page).toHaveURL(/.*admin.php\/users-admin\//);
+        await expect(page).toHaveURL(/admin\.php\/users-admin/);
         await expect(page.getByRole('heading', { name: 'Users List' })).toBeVisible();
 
         const headers = page.locator('table.users-list thead th');
         await expect(headers).toHaveCount(8);
-        await expect(headers.nth(0)).toHaveText(/Login/);
+        await expect(headers.nth(0)).toHaveText('Username');
         await expect(headers.nth(1)).toHaveText('First name');
         await expect(headers.nth(2)).toHaveText('Last name');
         await expect(headers.nth(3)).toHaveText('Organization');
@@ -118,7 +118,7 @@ test.describe('Administration - users list', {
     test('User page', async ({ page }) => {
         await page.locator('table.users-list tbody tr').filter({ hasText: 'user_in_group_a' })
             .locator('a.users-list-name').click();
-        await expect(page).toHaveURL(/.*admin.php\/users-admin\/.*j_user_login=user_in_group_a/);
+        await expect(page).toHaveURL(/admin\.php\/users-admin.*j_user_login=user_in_group_a/);
         await expect(page.getByRole('heading', { name: 'Account', exact: true })).toBeVisible();
         await expect(page.getByRole('heading', { name: 'Personal information', exact: true })).toBeVisible();
     });

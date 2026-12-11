@@ -62,10 +62,9 @@ class users_listZone extends jZone
         $totalCount = count($activeFilters) ? $dao->countAll() : $recordCount;
 
         $labels = array();
-        $form = jForms::create($authConfig['form'], '___$$$___');
+        $controls = jForms::create($authConfig['form'], '___$$$___')->getControls();
         foreach (UsersList::COLUMNS as $col) {
-            $control = $form->getControl($col);
-            $labels[$col] = $control ? $control->label : $col;
+            $labels[$col] = isset($controls[$col]) ? $controls[$col]->label : $col;
         }
         jForms::destroy($authConfig['form'], '___$$$___');
 
@@ -94,8 +93,7 @@ class users_listZone extends jZone
      */
     public static function authConfig()
     {
-        $plugin = jApp::coord()->getPlugin('auth');
-        $config = $plugin->config[$plugin->config['driver']];
+        $config = jAuth::getDriverConfig();
         if (!isset($config['profile'])) {
             $config['profile'] = '';
         }
