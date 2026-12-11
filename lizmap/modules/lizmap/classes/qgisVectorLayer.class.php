@@ -522,7 +522,13 @@ class qgisVectorLayer extends qgisMapLayer
             }
         }
 
-        if ($this->provider == 'postgres'
+        $eLayer = $this->project->getEditionLayerByName($this->name);
+        $useColumnComments = $eLayer
+            && property_exists($eLayer, 'column_comment_as_description')
+            && ($eLayer->column_comment_as_description === true || $eLayer->column_comment_as_description === 'True');
+
+        if ($useColumnComments
+            && $this->provider == 'postgres'
             && !empty($dtParams->schema)
             && !empty($dtParams->tablename)
             && strpos($dtParams->tablename, '(') === false
