@@ -13,7 +13,11 @@ test.describe('Administration - users list', {
     tag: ['@readonly'],
 }, () => {
 
-    test.use({ storageState: getAuthStorageStatePath('admin') });
+    // A large screen: below the "lg" breakpoint of Bootstrap, only the login and the e-mail columns are displayed
+    test.use({
+        storageState: getAuthStorageStatePath('admin'),
+        viewport: { width: 1280, height: 800 },
+    });
 
     // The sorting is stored in the session of the admin user: do not run these tests in parallel
     test.describe.configure({ mode: 'serial' });
