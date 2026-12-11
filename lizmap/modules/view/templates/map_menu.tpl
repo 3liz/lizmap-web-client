@@ -16,6 +16,14 @@
       </li>
       {/foreach}
 
+      {foreach $maindockable as $dock}
+      <li class="{$dock->id} nav-main {$dock->menuIconClasses}">
+        <a id="button-{$dock->id}" data-bs-toggle="tooltip" data-bs-title="{$dock->title}" data-placement="right" data-dockid="{$dock->id}" href="#" data-container="#content">
+          {$dock->icon}<span class="menu-title">{$dock->title}</span>
+        </a>
+      </li>
+      {/foreach}
+
       {foreach $minidockable as $dock}
       <li class="{$dock->id} nav-minidock {$dock->menuIconClasses}">
         <a id="button-{$dock->id}" data-bs-toggle="tooltip" data-bs-title="{$dock->title}" data-placement="right" data-dockid="{$dock->id}" href="#" data-container="#content">

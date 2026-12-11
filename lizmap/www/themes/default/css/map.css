@@ -210,6 +210,11 @@
   background-color: var(--color-background-primary) !important;
 }
 
+/* Opaque bottom panel over the panel displayed in place of the map */
+#mapmenu:has(.nav-main.active) ~ #docks-wrapper #bottom-dock {
+  background-image: linear-gradient(white, white);
+}
+
 /* Metadata panel */
 #metadata {
   background-color: var(--color-background-primary-content) !important;

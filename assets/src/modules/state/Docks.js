@@ -25,6 +25,7 @@ export const DockLocations = createEnum({
     'MiniDock': 'minidock', /** The small panel over the map */
     'RightDock': 'right-dock', /** The right panel */
     'BottomDock': 'bottomdock', /** The bottom panel */
+    'Main': 'main', /** The panel displayed in place of the map */
 });
 
 /**
@@ -59,7 +60,8 @@ export const DockLocations = createEnum({
  * the panels, their location, and the panel opened at each location.
  *
  * Each panel has an ID (switcher, metadata, filter, dataviz, locate, print...)
- * and a location: the left panel, the mini panel, the right panel or the bottom panel.
+ * and a location: the left panel, the mini panel, the right panel, the bottom panel,
+ * or in place of the map (main).
  * Only one panel can be opened at each location: opening a panel closes
  * the panel opened at the same location first.
  * @class

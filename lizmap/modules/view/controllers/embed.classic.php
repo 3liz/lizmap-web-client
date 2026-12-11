@@ -92,6 +92,13 @@ class embedCtrl extends lizMapCtrl
             }
         }
         $assign['rightdockable'] = $rdAssign;
+        $mainAssign = array();
+        foreach ($assign['maindockable'] as $dock) {
+            if (in_array($dock->id, $available)) {
+                $mainAssign[] = $dock;
+            }
+        }
+        $assign['maindockable'] = $mainAssign;
 
         return $assign;
     }

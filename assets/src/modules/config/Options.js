@@ -51,6 +51,7 @@ const optionalProperties = {
     'startupMiniDock' : { type:'string', nullable: true, default: 'locate' },
     'startupRightDock' : { type:'string', nullable: true, default: null },
     'startupBottomDock' : { type:'string', nullable: true, default: null },
+    'startupMainDock' : { type:'string', nullable: true, default: null },
 };
 
 /**
@@ -100,6 +101,7 @@ export class OptionsConfig  extends BaseObjectConfig {
      * @param {string}   [cfg.startupMiniDock]                    - the panel opened at startup in the mini panel, empty to keep it closed
      * @param {string}   [cfg.startupRightDock]                   - the panel opened at startup in the right panel, empty to keep it closed
      * @param {string}   [cfg.startupBottomDock]                  - the panel opened at startup in the bottom panel, empty to keep it closed
+     * @param {string}   [cfg.startupMainDock]                    - the panel displayed at startup in place of the map, empty to display the map
      */
     constructor(cfg) {
         if (!cfg || typeof cfg !== "object") {
@@ -279,6 +281,15 @@ export class OptionsConfig  extends BaseObjectConfig {
      */
     get startupBottomDock() {
         return this._startupBottomDock;
+    }
+
+    /**
+     * The ID of the panel displayed at startup in place of the map,
+     * an empty string or null to display the map
+     * @type {?string}
+     */
+    get startupMainDock() {
+        return this._startupMainDock;
     }
 
     /**
