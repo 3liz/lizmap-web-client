@@ -29,7 +29,7 @@ test.describe('QGIS Requests @requests @readonly', () => {
         expect(headers).toHaveProperty('etag');
         const etag = headers['etag'];
         expect(etag).not.toBe('');
-        expect(etag).toHaveLength(43);
+        expect(etag).toMatch(/^(W\/)?"[0-9a-f]+-[0-9a-f]{40}"$/);
         // check body
         const single = await response.json()
         // check root
@@ -67,7 +67,7 @@ test.describe('QGIS Requests @requests @readonly', () => {
         expect(headers['cache-control']).toBe('no-cache');
         expect(headers).toHaveProperty('etag');
         expect(headers['etag']).not.toBe('');
-        expect(headers['etag']).toHaveLength(43);
+        expect(headers['etag']).toMatch(/^(W\/)?"[0-9a-f]+-[0-9a-f]{40}"$/);
         expect(headers['etag']).not.toBe(etag);
         // check body
         const categorized = await response.json();
@@ -107,7 +107,7 @@ test.describe('QGIS Requests @requests @readonly', () => {
         expect(headers['cache-control']).toBe('no-cache');
         expect(headers).toHaveProperty('etag');
         expect(headers['etag']).not.toBe('');
-        expect(headers['etag']).toHaveLength(43);
+        expect(headers['etag']).toMatch(/^(W\/)?"[0-9a-f]+-[0-9a-f]{40}"$/);
         expect(headers['etag']).not.toBe(etag);
         // check body
         const group = await response.json();
@@ -151,7 +151,7 @@ test.describe('QGIS Requests @requests @readonly', () => {
         expect(headers['cache-control']).toBe('no-cache');
         expect(headers).toHaveProperty('etag');
         expect(headers['etag']).not.toBe('');
-        expect(headers['etag']).toHaveLength(43);
+        expect(headers['etag']).toMatch(/^(W\/)?"[0-9a-f]+-[0-9a-f]{40}"$/);
         expect(headers['etag']).not.toBe(etag);
         // check body
         const combined = await response.json();
@@ -239,7 +239,7 @@ test.describe('QGIS Requests @requests @readonly', () => {
         expect(headers['cache-control']).toBe('no-cache');
         expect(headers).toHaveProperty('etag');
         expect(headers['etag']).not.toBe('');
-        expect(headers['etag']).toHaveLength(43);
+        expect(headers['etag']).toMatch(/^(W\/)?"[0-9a-f]+-[0-9a-f]{40}"$/);
         expect(headers['etag']).not.toBe(etag);
         // check body
         const groupAsLayer = await response.json();
