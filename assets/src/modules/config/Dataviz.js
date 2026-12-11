@@ -56,6 +56,13 @@ const traceRequiredProperties = {
 
 const traceOptionalProperties = {
     'z_field': {type: 'string'},
+    // Since Lizmap 3.11, each trace can have its own name, type, aggregation, unit and axis
+    'trace_name': {type: 'string'},
+    'trace_unit': {type: 'string'},
+    'trace_axis': {type: 'string'},
+    'trace_axis_reversed': {type: 'boolean'},
+    'trace_type': {type: 'string'},
+    'trace_aggregation': {type: 'string'},
 }
 
 /**
@@ -97,11 +104,59 @@ export class DatavizTraceConfig extends BaseObjectConfig {
     }
 
     /**
-     * The x field
+     * The z field
      * @type {string}
      */
     get zField() {
         return this._z_field;
+    }
+
+    /**
+     * The trace name: an empty string or null means the alias of the y field
+     * @type {?string}
+     */
+    get name() {
+        return this._trace_name;
+    }
+
+    /**
+     * The trace type: an empty string or null means the type of the plot
+     * @type {?string}
+     */
+    get type() {
+        return this._trace_type;
+    }
+
+    /**
+     * The unit of the trace values: an empty string or null means no unit
+     * @type {?string}
+     */
+    get unit() {
+        return this._trace_unit;
+    }
+
+    /**
+     * The value axis of the trace: 'secondary', or an empty string or null for the primary axis
+     * @type {?string}
+     */
+    get axis() {
+        return this._trace_axis;
+    }
+
+    /**
+     * The value axis of the trace is reversed
+     * @type {?boolean}
+     */
+    get axisReversed() {
+        return this._trace_axis_reversed;
+    }
+
+    /**
+     * The trace aggregation: an empty string or null means the aggregation of the plot
+     * @type {?string}
+     */
+    get aggregation() {
+        return this._trace_aggregation;
     }
 }
 
