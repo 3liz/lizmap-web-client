@@ -396,7 +396,7 @@ class ProxyTest extends TestCase
         // Only one Content-Type header, with the expected value
         $contentTypes = array_filter(
             $result['headers'],
-            fn ($name) => strcasecmp($name, 'Content-Type') === 0,
+            fn ($name): bool => strcasecmp($name, 'Content-Type') === 0,
             ARRAY_FILTER_USE_KEY
         );
         $this->assertCount(1, $contentTypes);
