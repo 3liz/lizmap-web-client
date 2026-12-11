@@ -1,6 +1,7 @@
 <?php
 
 use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -303,5 +304,49 @@ class qgisExpressionUtilsTest extends TestCase
             'view~edition.form.error.text.widget: Widget',
             qgisExpressionUtils::expressionErrorMessage($appContext, 'view~edition.form.error.text.widget', 'Widget', 'The error')
         );
+    }
+
+    /**
+     * Provide results of visibility expressions and the expected group visibility.
+     *
+     * @return array the results, decoded from JSON, and the expected visibilities
+     */
+    public static function getGroupVisibleData()
+    {
+        return array(
+            // Booleans, e.g. array_contains(@lizmap_user_groups, 'group')
+            array(true, true),
+            array(false, false),
+            // Numbers, e.g. "id" IS NULL AND "id" IS NOT NULL
+            array(1, true),
+            array(0, false),
+            array(2.5, true),
+            array(0.0, false),
+            // NULL, e.g. an evaluation error
+            array(null, false),
+            // Strings, as QGIS converts them
+            array('1', true),
+            array('true', true),
+            array('abc', true),
+            array('0', false),
+            array('false', false),
+            array('FALSE', false),
+            array('', false),
+            // Arrays
+            array(array(1), false),
+            array(array(), false),
+        );
+    }
+
+    /**
+     * The group visibility is the result of its expression, converted to a boolean as QGIS does.
+     *
+     * @param mixed $result   The result of the visibility expression
+     * @param bool  $expected The expected visibility
+     */
+    #[DataProvider('getGroupVisibleData')]
+    public function testIsGroupVisible($result, $expected): void
+    {
+        $this->assertSame($expected, qgisExpressionUtils::isGroupVisible($result));
     }
 }
