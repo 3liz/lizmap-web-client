@@ -18,7 +18,7 @@ test.describe('Request Service - anonymous - @requests @readonly', () => {
         expect(response.headers()).toHaveProperty('etag');
         const etag = response.headers()['etag'];
         expect(etag).not.toBe('');
-        expect(etag).toHaveLength(43);
+        expect(etag).toMatch(/^(W\/)?"[0-9a-f]+-[0-9a-f]{40}"$/);
 
         // GET request with the etag
         response = await request.get(url, {
@@ -49,7 +49,7 @@ test.describe('Request Service - anonymous - @requests @readonly', () => {
         expect(response.headers()).toHaveProperty('etag');
         const etag = response.headers()['etag'];
         expect(etag).not.toBe('');
-        expect(etag).toHaveLength(43);
+        expect(etag).toMatch(/^(W\/)?"[0-9a-f]+-[0-9a-f]{40}"$/);
 
         // check body
         const body = await response.body();
@@ -98,11 +98,13 @@ test.describe('Request Service - anonymous - @requests @readonly', () => {
         expect(response.headers()).toHaveProperty('etag');
         const etag = response.headers()['etag'];
         expect(etag).not.toBe('');
-        expect(etag).toHaveLength(32);
+        // Quoted entity-tag, weak when the web server compresses the response
+        expect(etag).toMatch(/^(W\/)?"[0-9a-f]{32}"$/);
 
         // check body
         let body = await response.json();
-        expect(body).toHaveProperty('token', etag);
+        // The token is the entity-tag without the weak prefix and the double quotes
+        expect(etag).toContain(`"${body.token}"`);
 
         // re-run the request with the same parameters
         response = await request.get(url, {});
@@ -116,7 +118,8 @@ test.describe('Request Service - anonymous - @requests @readonly', () => {
 
         // check body
         body = await response.json();
-        expect(body).toHaveProperty('token', etag);
+        // The token is the entity-tag without the weak prefix and the double quotes
+        expect(etag).toContain(`"${body.token}"`);
 
         // GET request with the etag
         response = await request.get(url, {
@@ -147,11 +150,13 @@ test.describe('Request Service - anonymous - @requests @readonly', () => {
         expect(response.headers()).toHaveProperty('etag');
         const etag = response.headers()['etag'];
         expect(etag).not.toBe('');
-        expect(etag).toHaveLength(32);
+        // Quoted entity-tag, weak when the web server compresses the response
+        expect(etag).toMatch(/^(W\/)?"[0-9a-f]{32}"$/);
 
         // check body
         let body = await response.json();
-        expect(body).toHaveProperty('token', etag);
+        // The token is the entity-tag without the weak prefix and the double quotes
+        expect(etag).toContain(`"${body.token}"`);
 
         // re-run the request with the same parameters
         response = await request.get(url, {});
@@ -165,7 +170,8 @@ test.describe('Request Service - anonymous - @requests @readonly', () => {
 
         // check body
         body = await response.json();
-        expect(body).toHaveProperty('token', etag);
+        // The token is the entity-tag without the weak prefix and the double quotes
+        expect(etag).toContain(`"${body.token}"`);
 
         // GET request with the etag
         response = await request.get(url, {
