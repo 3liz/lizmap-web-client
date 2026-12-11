@@ -390,7 +390,7 @@ class lizMapCtrl extends jController
         $assign = array_merge($assign, $this->getProjectDockables());
 
         // Add dockable js
-        foreach (array_merge($assign['dockable'], $assign['minidockable'], $assign['bottomdockable'], $assign['rightdockable']) as $d) {
+        foreach (array_merge($assign['dockable'], $assign['minidockable'], $assign['bottomdockable'], $assign['rightdockable'], $assign['maindockable']) as $d) {
             if ($d->js != '') {
                 if (is_array($d->jsParams)) {
                     $d->jsParams['defer'] = '';
@@ -403,7 +403,7 @@ class lizMapCtrl extends jController
         $rep->addAssets('maptheme');
 
         // Add dockable css
-        foreach (array_merge($assign['dockable'], $assign['minidockable'], $assign['bottomdockable'], $assign['rightdockable']) as $d) {
+        foreach (array_merge($assign['dockable'], $assign['minidockable'], $assign['bottomdockable'], $assign['rightdockable'], $assign['maindockable']) as $d) {
             if ($d->css != '') {
                 $rep->addCssLink($d->css);
             }
@@ -698,6 +698,10 @@ class lizMapCtrl extends jController
         $assign['rightdockable'] = $lproj->getDefaultRightDockable();
         $items = jEvent::notify('mapRightDockable', array('repository' => $repository, 'project' => $project))->getResponse();
         $assign['rightdockable'] = mapDockItemsMerge($assign['rightdockable'], $items);
+
+        // Panels displayed in place of the map, added by the modules only
+        $items = jEvent::notify('mapMainDockable', array('repository' => $repository, 'project' => $project))->getResponse();
+        $assign['maindockable'] = mapDockItemsMerge(array(), $items);
 
         return $assign;
     }

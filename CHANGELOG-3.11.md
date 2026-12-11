@@ -23,6 +23,8 @@ with some extra keywords: backend, tests, test, translation, funders, important
 * **Panels**: choose the panel opened at startup in the left, mini, right and bottom panels, or keep them closed
 * **JavaScript**: new `lizMap.mainLizmap.docks` API to open and close the panels from a script,
   and `lizMap.mainLizmap.state.docks` to know their state and listen to their events
+* **Panels**: a new location in place of the map, `main`, for the panels of the modules and scripts,
+  with the `startupMainDock` option
 
 ### Changed
 

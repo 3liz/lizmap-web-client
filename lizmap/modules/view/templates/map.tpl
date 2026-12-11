@@ -25,7 +25,7 @@
   </div>
 
   <div id="mapmenu">
-    {zone 'view~map_menu', array('repository'=>$repository,'project'=>$project,'dockable'=>$dockable,'minidockable'=>$minidockable, 'bottomdockable'=>$bottomdockable, 'rightdockable'=>$rightdockable, 'openedDock'=>$openedDock)}
+    {zone 'view~map_menu', array('repository'=>$repository,'project'=>$project,'dockable'=>$dockable,'minidockable'=>$minidockable, 'bottomdockable'=>$bottomdockable, 'rightdockable'=>$rightdockable, 'maindockable'=>$maindockable, 'openedDock'=>$openedDock)}
   </div>
 
   <div id="docks-wrapper">
@@ -36,8 +36,14 @@
     <div id="sub-dock">
     </div>
 
-    <div id="bottom-dock">
-      {zone 'view~map_bottomdock', array('repository'=>$repository,'project'=>$project,'dockable'=>$bottomdockable)}
+    <div id="docks-center">
+      <div id="main-dock">
+        {zone 'view~map_maindock', array('repository'=>$repository,'project'=>$project,'dockable'=>$maindockable)}
+      </div>
+
+      <div id="bottom-dock">
+        {zone 'view~map_bottomdock', array('repository'=>$repository,'project'=>$project,'dockable'=>$bottomdockable)}
+      </div>
     </div>
 
     <div id="right-dock">

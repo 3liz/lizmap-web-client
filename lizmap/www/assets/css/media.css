@@ -515,6 +515,11 @@ only screen and (                   device-height <= 640px) {
     flex-direction: column;
   }
 
+  /* The bottom panel fills the height left by the other panels */
+  #bottom-dock{
+    flex-grow: 1;
+  }
+
   #sub-dock{
     width: 100%;
   }

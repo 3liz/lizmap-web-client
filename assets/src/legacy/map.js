@@ -2652,6 +2652,7 @@ window.lizMap = function() {
 
     // Create new dock or minidock
     // Example : lizMap.addDock('mydock', 'My dock title', 'dock', 'Some content', 'icon-pencil');
+    // The type is the location: dock, minidock, right-dock, bottomdock, or main to display the panel in place of the map
     // see icon list here : http://getbootstrap.com/2.3.2/base-css.html#icons
     /**
      *
@@ -2722,6 +2723,8 @@ window.lizMap = function() {
             $('#dock-content').append(docktab);
         else if( dtype == 'bottomdock' )
             $('#bottom-dock-content').append(docktab);
+        else if( dtype == 'main' )
+            $('#main-dock-content').append(docktab);
 
         // Add the panel to the panels state, which dispatches the dock.added event
         lizMap.mainLizmap.state.docks.add(dname, dtype);
@@ -3148,11 +3151,13 @@ window.lizMap = function() {
 
         /**
          * Method: addDock
-         * @param dname
-         * @param dlabel
-         * @param dtype
-         * @param dcontent
-         * @param dicon
+         * Add a panel to the menu and the user interface.
+         * @param {string} dname - The panel ID
+         * @param {string} dlabel - The panel title
+         * @param {string} dtype - The panel location: dock, minidock, right-dock, bottomdock,
+         *                         or main to display the panel in place of the map
+         * @param {string} dcontent - The panel HTML content
+         * @param {string} dicon - The class of the icon of the menu item
          */
         addDock: function( dname, dlabel, dtype, dcontent, dicon){
             return addDock(dname, dlabel, dtype, dcontent, dicon);
