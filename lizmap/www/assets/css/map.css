@@ -1288,17 +1288,21 @@ SubDock
   background-position: center;
 }
 
-/* The bottom panel is opaque over the panel displayed in place of the map, to be readable.
-   The background image is an opaque copy of its background color, which some themes set with transparency. */
+/* Over the panel displayed in place of the map, the bottom panel stays half transparent like over the map,
+   but its background is opaque, to be readable with the mouse over it */
 #mapmenu:has(.nav-main.active) ~ #docks-wrapper #bottom-dock {
-  opacity: 1;
-  background-image: linear-gradient(#4A4A4A, #4A4A4A);
+  background-color: #4A4A4A;
 }
 
 /* The map is hidden while a panel is displayed in place of it.
    It stays initialized, for the tools and filters using it. */
 #mapmenu:has(.nav-main.active) ~ #map-content {
   visibility: hidden;
+}
+
+/* The messages (errors, print in progress...) stay visible over the panel displayed in place of the map */
+#mapmenu:has(.nav-main.active) ~ #map-content #message {
+  visibility: visible;
 }
 
 #bottom-dock-window-buttons {

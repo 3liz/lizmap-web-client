@@ -117,8 +117,10 @@ test.describe('Panels displayed in place of the map @readonly', () => {
         });
         expect(centerOfBottomDock).toBe(true);
 
-        // It is opaque, even without the mouse over it, to be readable over the panel
+        // It is half transparent without the mouse over it, like over the map, and opaque with the mouse over it
         await page.mouse.move(mainDock.x + 10, mainDock.y + 10);
+        await expect(page.locator('#bottom-dock')).toHaveCSS('opacity', '0.5');
+        await page.mouse.move(bottomDock.x + bottomDock.width / 2, bottomDock.y + bottomDock.height / 2);
         await expect(page.locator('#bottom-dock')).toHaveCSS('opacity', '1');
     });
 
@@ -132,6 +134,11 @@ test.describe('Panels displayed in place of the map @readonly', () => {
         await page.locator('#button-my-report').click();
         await expect(page.locator('#my-report')).toBeVisible();
         await expect(page.locator('#map-content')).not.toBeVisible();
+
+        // The messages stay visible over it, although they are in the hidden map container
+        await page.evaluate(`lizMap.addMessage('Message over the panel', 'info', true)`);
+        await expect(page.locator('#message')).toContainText('Message over the panel');
+        await expect(page.locator('#message .alert')).toBeVisible();
 
         // Closed with its close button
         await page.locator('#main-dock-close').click();
@@ -177,5 +184,35 @@ test.describe('Panels displayed in place of the map on a mobile device @readonly
         await expect(page.locator('#my-report')).toBeVisible();
         await expect(page.locator('#map-content')).not.toBeVisible();
         await expect(page.locator('#mapmenu .nav-dock.active')).toHaveCount(0);
+    });
+});
+
+test.describe('Panels displayed in place of the map on a touch screen in portrait @readonly', () => {
+    test.use({ viewport: { width: 400, height: 800 }, hasTouch: true, isMobile: true });
+
+    test('The bottom panel covers the lower half of the panel', async ({ page }) => {
+        const project = new ProjectPage(page, 'startup_panels');
+        await project.open();
+        await addReportPanel(page);
+        await page.evaluate(`
+            lizMap.mainLizmap.docks.open('my-report');
+            lizMap.mainLizmap.docks.open('attributeLayers');
+        `);
+        await expect(page.locator('#my-report')).toBeVisible();
+        await expect(page.locator('#bottom-dock')).toBeVisible();
+
+        // The bottom panel does not fill the height: the upper half of the panel stays visible
+        const mainDock = await box(page.locator('#main-dock'));
+        const bottomDock = await box(page.locator('#bottom-dock'));
+        expect(bottomDock.y + bottomDock.height).toBeCloseTo(mainDock.y + mainDock.height, 0);
+        expect(bottomDock.height).toBeCloseTo(mainDock.height * 0.48, 0);
+
+        // It is opaque: there is no mouse over a touch screen
+        await expect(page.locator('#bottom-dock')).toHaveCSS('opacity', '1');
+
+        // The content of the panel starts below the menu button
+        const menuToggle = await box(page.locator('#menuToggle'));
+        const content = await box(page.locator('#my-report'));
+        expect(content.y).toBeGreaterThanOrEqual(menuToggle.y + menuToggle.height);
     });
 });
