@@ -6,4 +6,4 @@
 {/foreach}
 </div>
 
-<button id="main-dock-close" class="btn" title="{@view~map.maindock.close@}"></button>
+<button id="main-dock-close" class="btn" title="{@view~map.maindock.close@}" aria-label="{@view~map.maindock.close@}"></button>
