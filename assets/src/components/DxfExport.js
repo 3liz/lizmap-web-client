@@ -32,7 +32,7 @@ export default class DxfExport extends HTMLElement {
     }
 
     connectedCallback() {
-        this._clearHandler = () => document.querySelector('#button-dxfexport')?.click();
+        this._clearHandler = () => mainLizmap.docks.close('dxfexport');
         document.querySelector('.btn-dxfexport-clear')?.addEventListener('click', this._clearHandler);
 
         this._dockHandler = (e) => {

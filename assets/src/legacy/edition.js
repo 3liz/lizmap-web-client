@@ -708,7 +708,7 @@ var lizEdition = function() {
             $('#edition-creation').show();
         }else{
             $('#edition-modification-msg').show();
-            $('#dock-close').click();
+            lizMap.mainLizmap.docks.closeLocation('dock');
         }
 
         // Hide edition tabs
@@ -950,7 +950,7 @@ var lizEdition = function() {
                 // Deactivate previous edition
                 if( lizMap.editionPending){
                     // Show editing dock
-                    document.querySelector('li.edition:not(.active) #button-edition')?.click();
+                    lizMap.mainLizmap.docks.open('edition');
 
                     // Display a confirmation message
                     // We need to add a delay in order to show the editing dock
@@ -1395,7 +1395,7 @@ var lizEdition = function() {
         // relation to the current edited feature
         if (lizMap.editionPending) {
             // Show editing dock
-            document.querySelector('li.edition:not(.active) #button-edition')?.click();
+            lizMap.mainLizmap.docks.open('edition');
 
             // Display a confirmation message
             // We need to add a delay in order to show the editing dock
@@ -1923,14 +1923,13 @@ var lizEdition = function() {
         $('#edition-waiter').hide();
 
         // Activate edition dock if not yet
-        document.querySelector('li.edition:not(.active) #button-edition')?.click();
+        lizMap.mainLizmap.docks.open('edition');
 
         // Hide popup
         if( $('#liz_layer_popup_close').length )
             $('#liz_layer_popup_close').click();
         if( $('#mapmenu .nav-list > li.popupcontent > a').length ){
-            if( $('#mapmenu .nav-list > li.popupcontent').hasClass('active') ){
-                $('#button-popupcontent').click();
+            if( lizMap.mainLizmap.docks.close('popupcontent') ){
                 $('div.lizmapPopupContent').remove();
             }
         }

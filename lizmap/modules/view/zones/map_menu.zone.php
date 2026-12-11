@@ -64,6 +64,9 @@ class map_menuZone extends jZone
             jLog::logEx($e, 'error');
         }
 
+        // ID of the left panel rendered opened, the layers panel by default
+        $assign['openedDock'] = $this->param('openedDock') ?? 'switcher';
+
         $this->_tpl->assign($assign);
     }
 }

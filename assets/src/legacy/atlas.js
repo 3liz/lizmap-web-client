@@ -385,15 +385,23 @@ import { getCenter } from 'ol/extent.js';
                     $('button.liz-atlas-run').click();
                 }
 
-                // Show dock
-                if (lizAtlasGlobalConfig['showAtStartup'] && !lizMap.checkMobile()) {
-                    $('#mapmenu li.atlas:not(.active) a').click();
-                    // Hide legend
-                    $('#mapmenu li.switcher.active a').click();
-                }
-
-                // Limit dock size
+                // Limit dock size, before showing the dock
                 adaptAtlasSize();
+
+                // Show dock, unless the panels opened at startup are configured
+                // in the project options for these locations
+                const startupPanels = lizMap.mainLizmap.startupPanels;
+                if (lizAtlasGlobalConfig['showAtStartup']
+                    && !lizMap.checkMobile()
+                    && startupPanels.getStartupPanel('right-dock') === null
+                ) {
+                    const docks = lizMap.mainLizmap.docks;
+                    docks.open('atlas');
+                    // Hide legend
+                    if (startupPanels.getStartupPanel('dock') === null) {
+                        docks.close('switcher');
+                    }
+                }
             }
 
             /**

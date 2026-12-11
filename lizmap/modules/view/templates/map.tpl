@@ -25,12 +25,12 @@
   </div>
 
   <div id="mapmenu">
-    {zone 'view~map_menu', array('repository'=>$repository,'project'=>$project,'dockable'=>$dockable,'minidockable'=>$minidockable, 'bottomdockable'=>$bottomdockable, 'rightdockable'=>$rightdockable)}
+    {zone 'view~map_menu', array('repository'=>$repository,'project'=>$project,'dockable'=>$dockable,'minidockable'=>$minidockable, 'bottomdockable'=>$bottomdockable, 'rightdockable'=>$rightdockable, 'openedDock'=>$openedDock)}
   </div>
 
   <div id="docks-wrapper">
     <div id="dock">
-      {zone 'view~map_dock', array('repository'=>$repository,'project'=>$project,'dockable'=>$dockable)}
+      {zone 'view~map_dock', array('repository'=>$repository,'project'=>$project,'dockable'=>$dockable,'openedDock'=>$openedDock)}
     </div>
 
     <div id="sub-dock">

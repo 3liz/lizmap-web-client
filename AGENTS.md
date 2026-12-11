@@ -126,6 +126,27 @@ Legacy and modern JS coexist during an ongoing migration:
 When touching JS, prefer the `modules/`/`components/` architecture over `legacy/`, and route cross-module
 communication through `mainEventDispatcher` rather than ad hoc globals.
 
+#### Config, State and modules
+New JS code follows this split, even where older code does not:
+- `modules/config/` (`Config.js`, `mainLizmap.initialConfig`): classes wrapping the project config. All values
+  are read-only. The default value of an option belongs here (`default` in the properties of the config class),
+  not in a constant of the module using it.
+- `modules/state/` (`State.js`, `mainLizmap.state`): the mutable counterpart of the config. It holds the state of
+  the map, layers and base layers, and of the user interface: for example `state/Docks.js` for the panels.
+  - A state extends `EventDispatcher` and validates its inputs (`TypeError`, `RangeError`).
+  - It dispatches an event on each change, for example `layer.visibility.changed` or `dock.opened`.
+  - `State.js` creates the sub-states in lazy getters and re-dispatches their events.
+  - To know the state of a layer or an interface element, query a state, not the DOM.
+- `modules/` and `components/`: functions, methods and representations (DOM, OpenLayers) of the states.
+  - They change a state and listen to its events to update their view; they do not keep their own copy of it.
+  - They get the states and the other modules they need as constructor parameters, for example
+    `new Legend(this.state.layerTree)` or `new SelectionTool(..., this.docks, this.lizmap3)`.
+  - A module does not import `mainLizmap` (`Globals.js`) to reach another module: `Lizmap.js` imports and creates
+    all the modules, and passes them. Only web components, created by the DOM, use `mainLizmap`.
+- Build enums and constant lookup tables (for example a value per panel location) with `createEnum`
+  (`modules/utils/Enums.js`), never as plain mutable objects.
+- Unit-test the states in `tests/js-units/node/state/`; they need no DOM.
+
 ### Tests directory structure
 - `tests/units/` — PHPUnit tests, mirroring module structure; `testslib/` holds helper/`*ForTests` classes
   (autoloaded, no manual `require` needed); `tmp/` is scratch space for test runs.
