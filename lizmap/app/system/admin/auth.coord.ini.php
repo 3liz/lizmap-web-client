@@ -104,11 +104,6 @@ password_crypt_function = sha1
 form = "lizmap~account_admin"
 ; name of the form for the user to modify its account data
 userform = "lizmap~account"
-; properties of the user displayed in the users list of the administration (jauthdb_admin module),
-; the list can be sorted on them
-listProperties = "login, firstname, lastname, organization, email, phonenumber, status"
-; properties used by the search field of the users list
-filteredProperties = "login, firstname, lastname, organization, email, phonenumber"
 
 ; path of the directory where to store files uploaded by the form (jauthdb_admin module)
 ; should be related to the var directory of the application
@@ -127,11 +122,6 @@ profile = "jauth"
 form = "lizmap~account_admin"
 ; name of the form for the user to modify its account data
 userform = "lizmap~account"
-; properties of the user displayed in the users list of the administration (jauthdb_admin module),
-; the list can be sorted on them
-listProperties = "login, firstname, lastname, organization, email, phonenumber, status"
-; properties used by the search field of the users list
-filteredProperties = "login, firstname, lastname, organization, email, phonenumber"
 
 ; path of the directory where to store files uploaded by the form (jauthdb_admin module)
 ; should be related to the var directory of the application
@@ -163,11 +153,6 @@ password_crypt_function = sha1
 form = "lizmap~account_admin"
 ; name of the form for the user to modify its account data
 userform = "lizmap~account"
-; properties of the user displayed in the users list of the administration (jauthdb_admin module),
-; the list can be sorted on them
-listProperties = "login, firstname, lastname, organization, email, phonenumber, status"
-; properties used by the search field of the users list
-filteredProperties = "login, firstname, lastname, organization, email, phonenumber"
 
 ; path of the directory where to store files uploaded by the form (jauthdb_admin module)
 ; should be related to the var directory of the application

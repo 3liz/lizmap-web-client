@@ -1,11 +1,9 @@
-<form action="{formurl 'admin~users:index'}" method="get" class="users-filters-form" role="search">
-    {formurlparam 'admin~users:index'}
-    {if $showKeyword}
+<form action="{formurl 'jauthdb_admin~default:index'}" method="get" class="users-filters-form" role="search">
+    {formurlparam 'jauthdb_admin~default:index'}
     <div class="users-filter">
         <label for="users-filter-keyword" class="form-label">{@jauthdb_admin~crud.search.form.keyword.label@}</label>
         <input type="search" class="form-control" name="filter" id="users-filter-keyword" value="{$filters['filter']|eschtml}" />
     </div>
-    {/if}
     <div class="users-filter">
         <label for="users-filter-name" class="form-label">{@admin~user.list.filter.name@}</label>
         <input type="search" class="form-control" name="name" id="users-filter-name" value="{$filters['name']|eschtml}" />
@@ -31,7 +29,7 @@
     <div class="users-filter users-filter-actions">
         <button type="submit" class="btn btn-primary">{@admin~user.list.filter.submit@}</button>
         {if $hasFilters}
-        <a href="{jurl 'admin~users:index'}" class="btn">{@admin~user.list.filter.reset@}</a>
+        <a href="{jurl 'jauthdb_admin~default:index'}" class="btn">{@admin~user.list.filter.reset@}</a>
         {/if}
     </div>
 </form>

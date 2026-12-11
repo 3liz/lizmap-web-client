@@ -3,9 +3,8 @@
 /**
  * Filters of the users list: text search, first and last name, status and group.
  *
- * It is displayed by the template of the users list (jauthdb_admin~crud_list),
- * whether the list comes from jauthdb_admin or from admin~users:index,
- * and the form is always sent to admin~users:index, which applies all the filters.
+ * It is displayed by the admin~users_list zone, and the form is sent to
+ * jauthdb_admin~default:index, which displays this zone.
  *
  * @author    3liz
  * @copyright 2026 3liz
@@ -38,7 +37,6 @@ class users_filtersZone extends jZone
         }
 
         $this->_tpl->assign('filters', $filters);
-        $this->_tpl->assign('showKeyword', (bool) $this->param('showKeyword', true));
         $this->_tpl->assign('statuses', $statuses);
         $this->_tpl->assign('groups', $groups);
         $this->_tpl->assign('hasFilters', count(array_filter($filters, 'strlen')) > 0);
