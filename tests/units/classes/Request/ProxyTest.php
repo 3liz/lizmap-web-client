@@ -351,6 +351,59 @@ class ProxyTest extends TestCase
         }
     }
 
+    /**
+     * Provide POST options with a Content-Type header, whatever its case, and the expected Content-Type.
+     *
+     * @return array the options, the expected Content-Type and the expected body
+     */
+    public static function getBuildHeadersContentTypeData()
+    {
+        return array(
+            // OGC XML request: the Content-Type is kept
+            array(
+                array('method' => 'post', 'headers' => array('Content-Type' => 'text/xml'), 'body' => '<xml/>'),
+                'text/xml',
+                '<xml/>',
+            ),
+            array(
+                array('method' => 'post', 'headers' => array('content-type' => 'text/xml'), 'body' => '<xml/>'),
+                'text/xml',
+                '<xml/>',
+            ),
+            // Without body, the parameters of the URL are sent as a form
+            array(
+                array('method' => 'post', 'headers' => array('Content-Type' => 'text/xml'), 'body' => ''),
+                'application/x-www-form-urlencoded',
+                'test=test',
+            ),
+        );
+    }
+
+    /**
+     * The Content-Type header is never sent twice, whatever the case of its name.
+     *
+     * @param array  $options             The request options
+     * @param string $expectedContentType The expected Content-Type
+     * @param string $expectedBody        The expected body
+     */
+    #[DataProvider('getBuildHeadersContentTypeData')]
+    public function testBuildHeadersContentType($options, $expectedContentType, $expectedBody): void
+    {
+        $url = 'http://localhost?test=test';
+        ProxyForTests::setServices((object) array('wmsServerURL' => 'http://localhost', 'wmsServerHeaders' => array()));
+        list($url, $result) = ProxyForTests::buildHeadersForTests($url, $options);
+
+        // Only one Content-Type header, with the expected value
+        $contentTypes = array_filter(
+            $result['headers'],
+            fn ($name) => strcasecmp($name, 'Content-Type') === 0,
+            ARRAY_FILTER_USE_KEY
+        );
+        $this->assertCount(1, $contentTypes);
+        $this->assertEquals($expectedContentType, reset($contentTypes));
+        $this->assertEquals($expectedBody, $result['body']);
+    }
+
     public static function getUserHttpHeadersData()
     {
         return array(
