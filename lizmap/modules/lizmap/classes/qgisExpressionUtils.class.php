@@ -485,6 +485,10 @@ class qgisExpressionUtils
     /**
      * Return form group visibilities.
      *
+     * Every visibility expression is evaluated by QGIS Server, with the values
+     * of the form, its geometry and the Lizmap user variables, e.g. @lizmap_user_groups.
+     * A group is hidden as in QGIS: when its expression is false, see isGroupVisible().
+     *
      * @param qgisAttributeEditorElement $attributeEditorForm
      * @param jFormsBase                 $form
      *
@@ -496,72 +500,51 @@ class qgisExpressionUtils
         if ($attributeEditorForm === null || $form === null) {
             return array();
         }
-        // Get criteria and expressions to evaluate
-        // and prepare visibilities
-        $criteriaFrom = array();
+
+        // Expressions to evaluate, the groups are visible by default
         $expressions = array();
         $visibilities = array();
         $visibilityExpressions = $attributeEditorForm->getGroupVisibilityExpressions();
         foreach ($visibilityExpressions as $id => $exp) {
             $visibilities[$id] = true;
 
+            // An empty expression keeps the group visible.
+            // An expression without field, e.g. using only @lizmap_user_groups, is evaluated too.
             if ($exp === null || trim($exp) === '') {
-                // Expression is empty
                 continue;
             }
-
-            $crit = self::getCriteriaFromExpression($exp);
-            if (count($crit) === 0) {
-                // No criteria dependencies found
-                continue;
-            }
-
             $expressions[$id] = $exp;
-            $criteriaFrom = array_merge($criteriaFrom, $crit);
         }
-        $criteriaFrom = array_values(array_unique($criteriaFrom));
 
-        // No expressions to evaluate or no criteria dependencies.
-        if (count($expressions) === 0 || count($criteriaFrom) === 0) {
+        // No expression to evaluate
+        if (count($expressions) === 0) {
             return $visibilities;
         }
 
-        // build feature's form
+        // The geometry of the form, if any
         $geom = null;
-        $values = array();
-        foreach ($criteriaFrom as $ref) {
-            if ($ref == $form->getData('liz_geometryColumn')) {
-                // from wkt to geom
-                $wkt = trim($form->getData($ref));
-                if ($wkt && WktTools::check($wkt)) {
-                    $geom = WktTools::parse($wkt);
-                    if ($geom === null) {
-                        jLog::log('Parsing WKT failed! '.$wkt, 'error');
-                    }
+        $geometryColumn = $form->getData('liz_geometryColumn');
+        if ($geometryColumn) {
+            $wkt = trim((string) $form->getData($geometryColumn));
+            if ($wkt && WktTools::check($wkt)) {
+                $geom = WktTools::parse($wkt);
+                if ($geom === null) {
+                    jLog::log('Parsing WKT failed! '.$wkt, 'error');
                 }
-            } else {
-                // properties
-                $values[$ref] = $form->getData($ref);
             }
         }
+
+        // The feature of the form, with all its values, as for the text widgets
+        $form_feature = array(
+            'type' => 'Feature',
+            'geometry' => $geom,
+            'properties' => (object) $form->getAllData(),
+        );
 
         $repository = $form->getData('liz_repository');
         $project = $form->getData('liz_project');
         $lproj = lizmap::getProject($repository.'~'.$project);
-
         $layer = $lproj->getLayer($form->getData('liz_layerId'));
-
-        // Update expressions with filter by user
-        $updatedExp = array();
-        foreach ($expressions as $k => $exp) {
-            $updatedExp[$k] = self::updateExpressionByUser($layer, $exp);
-        }
-
-        $form_feature = array(
-            'type' => 'Feature',
-            'geometry' => $geom,
-            'properties' => $values,
-        );
 
         $params = array(
             'service' => 'EXPRESSION',
@@ -573,35 +556,60 @@ class qgisExpressionUtils
             'form_scope' => 'true',
         );
 
-        // Request evaluate constraint expressions
-        $url = Proxy::constructUrl($params, lizmap::getServices());
-        $options = array('method' => 'POST');
-        list($data, $mime, $code) = Proxy::getRemoteData($url, $options);
+        // Request evaluate visibility expressions, with the user and the groups
+        $json = self::request($params, $lproj);
+        if (!$json) {
+            return $visibilities;
+        }
 
-        // Check data from request
-        if (strpos($mime, 'text/json') === 0 || strpos($mime, 'application/json') === 0) {
-            $json = json_decode($data);
-            if (property_exists($json, 'status') && $json->status != 'success') {
-                // TODO parse errors
-                // if (property_exists($json, 'errors')) {
-                // }
-                jLog::log($data, 'error');
-            } elseif (property_exists($json, 'results')
-                && array_key_exists(0, $json->results)) {
-                // Get results
-                $results = (array) $json->results[0];
-                foreach ($results as $id => $result) {
-                    if ($result === 0) {
-                        $visibilities[$id] = false;
-                    }
+        if (property_exists($json, 'status') && $json->status != 'success') {
+            jLog::log(json_encode($json), 'error');
+        } elseif (property_exists($json, 'results')
+            && array_key_exists(0, $json->results)) {
+            // Hide the groups whose expression is false
+            $results = (array) $json->results[0];
+            foreach ($results as $id => $result) {
+                if (array_key_exists($id, $visibilities)) {
+                    $visibilities[$id] = self::isGroupVisible($result);
                 }
-            } else {
-                // Data not well formed
-                jLog::log($data, 'error');
             }
+        } else {
+            // Data not well formed
+            jLog::log(json_encode($json), 'error');
         }
 
         return $visibilities;
+    }
+
+    /**
+     * Get the visibility of a form group from the result of its expression.
+     *
+     * The result is converted to a boolean as QGIS does, e.g. in the popups:
+     * false, 0, NULL, an array, an empty string, '0' and 'false' hide the group.
+     *
+     * @param mixed $result the result of the visibility expression, decoded from JSON
+     *
+     * @return bool true if the group is visible
+     */
+    public static function isGroupVisible($result)
+    {
+        // Booleans, e.g. the result of array_contains()
+        if (is_bool($result)) {
+            return $result;
+        }
+
+        // Numbers, e.g. the result of a comparison
+        if (is_int($result) || is_float($result)) {
+            return $result != 0;
+        }
+
+        // Strings
+        if (is_string($result)) {
+            return !in_array(strtolower($result), array('', '0', 'false'), true);
+        }
+
+        // NULL, e.g. an evaluation error, and the other values, e.g. an array
+        return false;
     }
 
     /**
