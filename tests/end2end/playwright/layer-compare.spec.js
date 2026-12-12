@@ -86,6 +86,32 @@ test.describe('Layer compare @readonly', () => {
         await expect(tool.locator('select.layercompare-left')).toBeVisible();
     });
 
+    test('Compare a layer with the current map', async ({ page }) => {
+        const project = new ProjectPage(page, 'base_layers');
+        await project.open();
+
+        await page.locator('#mapmenu li.layercompare a').click();
+        const tool = page.locator('lizmap-layercompare');
+
+        // The current map is the first choice, and the default one on the right side
+        await expect(tool.locator('select.layercompare-right option:checked')).toHaveText(/Current map/);
+        await expect(tool.locator('select.layercompare-left option').first()).toHaveText(/Current map/);
+        await expect(tool.locator('select.layercompare-left optgroup[label="Base layers"]')).toHaveCount(1);
+
+        // Only the layer of the left side is added to the map
+        await tool.locator('.layercompare-toggle').click();
+        await expect(page.locator('.lizmap-layercompare-divider')).toBeVisible();
+        const compareLayers = () => page.evaluate(() => lizMap.mainLizmap.map.toolsGroup.getLayers().getArray()
+            .map(layer => layer.get('name'))
+            .filter(name => name?.startsWith('layercompare-')));
+        expect(await compareLayers()).toEqual(['layercompare-left']);
+
+        // The current map on both sides: nothing to compare
+        await tool.locator('select.layercompare-left').selectOption({ index: 0 });
+        await expect(tool.locator('.layercompare-toggle')).toBeDisabled();
+        expect(await compareLayers()).toEqual([]);
+    });
+
     test('The tool is not available without the layerCompare option', async ({ page }) => {
         const project = new ProjectPage(page, 'world-3857');
         await project.open();
