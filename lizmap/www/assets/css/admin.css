@@ -7,10 +7,16 @@
     --color-admin-body: #404040;
     --color-admin-sub-heading: #505050;
 
-    /* Left menu. The link and active text colors must stay consistent with each other */
-    --color-admin-menu-link: #08c;
-    --color-admin-menu-link-active-text: #fff;
-    --color-admin-menu-link-hover-background: #f5f5f5;
+    /* Left menu */
+    --color-admin-menu-background: #f6f7f9;
+    --color-admin-menu-link: #343a40;
+    --color-admin-menu-link-hover-background: #e9ecef;
+
+    /* Shared look of the admin pages: follows the colours set in Admin > Theme */
+    --color-admin-accent: var(--color-contrasted-elements, #43718c);
+    --color-admin-accent-light: var(--color-contrasted-elements-light, #c3dceb);
+    --color-admin-border: #dee2e6;
+    --color-admin-muted: #6c757d;
 }
 
 body {
@@ -50,31 +56,98 @@ h4 {
 }
 
 #content {
-  padding-top: 30px;
+    padding-top: 0;
 }
 
-/* Adapt the left menu sidebar to look more like Lizmap Web Client <= 3.9 */
+/* Main column, next to the left menu */
+#content > .row > #menu + div {
+    padding-top: 30px;
+    padding-left: 2rem;
+    padding-right: 2rem;
+}
+
+/*
+Left menu: a full height column, separated from the page content
+The active item uses the colour of the theme (Admin > Theme)
+*/
+#menu {
+    min-height: calc(100vh - 75px);
+    padding: 1.5rem 0;
+    background-color: var(--color-admin-menu-background);
+    border-right: 1px solid var(--color-admin-border);
+}
+
+#menu nav.sidebar-nav {
+    position: sticky;
+    top: calc(75px + 1.5rem);
+}
+
 #menu nav.sidebar-nav > ul.nav li.nav-header {
-    color: var(--color-contrasted-elements);
-    font-size: 1em;
+    margin: 1.25rem 0 0.25rem;
+    padding: 0 1.25rem;
+    font-size: 0.7rem;
     font-weight: bold;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-admin-muted);
 }
 
 #menu nav.sidebar-nav > ul.nav a.nav-link {
     /* Bootstrap applies these as `padding: <y> <x>` */
-    --bs-nav-link-padding-x: 10px;
-    --bs-nav-link-padding-y: 3px;
+    --bs-nav-link-padding-x: 1.25rem;
+    --bs-nav-link-padding-y: 0.45rem;
 
     color: var(--color-admin-menu-link);
+    border-left: 3px solid transparent;
+    line-height: 1.35;
 }
 
 #menu nav.sidebar-nav ul.nav li.nav-item a.nav-link:not(.active):hover {
     background-color: var(--color-admin-menu-link-hover-background);
+    color: var(--color-admin-accent);
 }
 
 #menu nav.sidebar-nav ul.nav li.nav-item a.nav-link.active {
-    background-color: var(--color-admin-menu-link);
-    color: var(--color-admin-menu-link-active-text);
+    border-left-color: var(--color-admin-accent);
+    background-color: #fff;
+    color: var(--color-admin-accent);
+    font-weight: bold;
+}
+
+/* Small screens: the menu is displayed above the page */
+@media (width < 576px) {
+    #menu {
+        min-height: 0;
+        padding: 0.75rem 0;
+        border-right: 0;
+        border-bottom: 1px solid var(--color-admin-border);
+    }
+
+    #menu nav.sidebar-nav {
+        position: static;
+    }
+
+    /* the menu is collapsed behind a button */
+    #menu .admin-menu-toggle {
+        display: block;
+        width: calc(100% - 2rem);
+        margin: 0 1rem;
+    }
+
+    #menu nav.sidebar-nav.show {
+        margin-top: 0.5rem;
+    }
+
+    #content > .row > #menu + div {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+
+    /* the login is already a link to the user page */
+    table.users-list th:last-child,
+    table.users-list td:last-child {
+        display: none;
+    }
 }
 
 #menu .list-group-item > a {
@@ -333,4 +406,264 @@ table.lizmap_project_list tr td.lizmap-project-qgis-log pre {
 
 #jforms_jcommunity_login_auth_password {
     flex: 3 3;
+}
+
+
+/*
+======
+Admin pages layout
+======
+*/
+
+/* Page title and its main action on the same line */
+.admin-page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-bottom: 1rem;
+}
+
+.admin-page-header h1 {
+    margin: 0;
+}
+
+/* Sections displayed as cards (configuration, repositories, user) */
+.admin-section.card {
+    margin-bottom: 1rem;
+}
+
+.admin-section > .card-header {
+    background-color: transparent;
+    font-size: 1.25rem;
+    color: var(--color-admin-accent);
+}
+
+.admin-section > .card-header .badge {
+    font-size: 0.75rem;
+    vertical-align: middle;
+}
+
+.admin-section > .table {
+    margin-bottom: 0;
+}
+
+.admin-section > .table th,
+.admin-section > .table td {
+    padding-left: 1rem;
+    padding-right: 1rem;
+}
+
+.admin-section > .table tr:last-child > * {
+    border-bottom-width: 0;
+}
+
+/* Label / value tables: same column width everywhere */
+.services-table,
+.admin_repository .table {
+    table-layout: fixed;
+}
+
+.services-table th,
+.admin_repository .table th {
+    width: 40%;
+    font-weight: normal;
+    color: var(--color-admin-muted);
+}
+
+.admin_repository dl > dt {
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--color-admin-muted);
+}
+
+/* Buttons at the bottom of a card or a page */
+.admin-actions,
+.admin_repository .form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1rem;
+}
+
+/*
+======
+Users
+======
+*/
+.users-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem 2rem;
+    margin-bottom: 1rem;
+}
+
+.users-filters .input-group {
+    max-width: 26rem;
+}
+
+/* Filters of the users list: one line of fields, wrapped on small screens */
+.users-filters-form {
+    display: flex;
+    flex: 1 1 40rem;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem 1rem;
+}
+
+.users-filters-form .users-filter {
+    flex: 1 1 10rem;
+    max-width: 16rem;
+}
+
+.users-filters-form .users-filter-actions {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 0.5rem;
+}
+
+.users-filters-form .form-label,
+.users-view-form .form-label {
+    margin-bottom: 0.25rem;
+    font-size: 0.8125rem;
+    color: var(--color-admin-muted);
+}
+
+.users-view-form {
+    flex: 0 1 20rem;
+    align-self: flex-end;
+}
+
+table.users-list td.users-list-empty {
+    padding: 1.5rem;
+    text-align: center;
+    color: var(--color-admin-muted);
+}
+
+.users-list-count {
+    margin-bottom: 0.5rem;
+    color: var(--color-admin-muted);
+}
+
+table.users-list {
+    margin-bottom: 0;
+}
+
+table.users-list td,
+table.user-groups-list td {
+    vertical-align: middle;
+}
+
+table.users-list .users-list-login,
+table.users-list .users-list-phonenumber,
+table.users-list .users-list-status {
+    white-space: nowrap;
+}
+
+table.users-list a.users-list-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-weight: bold;
+    color: var(--color-admin-accent);
+    text-decoration: none;
+}
+
+table.users-list a.users-list-name:hover > span:last-child {
+    text-decoration: underline;
+}
+
+/* Round badge with the initials of the user */
+.user-initials {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background-color: var(--color-admin-accent-light);
+    color: var(--color-admin-accent);
+    font-size: 0.8rem;
+    font-weight: bold;
+    line-height: 1;
+}
+
+.user-initials.user-initials-lg {
+    width: 4rem;
+    height: 4rem;
+    background-color: var(--color-admin-accent);
+    color: #fff;
+    font-size: 1.5rem;
+}
+
+table.users-list .sort-link {
+    color: inherit;
+    text-decoration: none;
+}
+
+table.users-list .sort-link.sorted-asc::after {
+    content: " \25B2";
+    font-size: 0.7em;
+}
+
+table.users-list .sort-link.sorted-desc::after {
+    content: " \25BC";
+    font-size: 0.7em;
+}
+
+/* User detail page */
+.user-view-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.user-view-header h1 {
+    margin: 0;
+}
+
+.user-view-header .user-view-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.5rem;
+    margin: 0.25rem 0 0;
+    color: var(--color-admin-muted);
+}
+
+.user-view-header .admin-actions {
+    margin-top: 0;
+    margin-left: auto;
+}
+
+.user-view-fields {
+    margin: 0;
+}
+
+.user-view-fields dt {
+    font-weight: normal;
+    font-size: 0.8125rem;
+    color: var(--color-admin-muted);
+}
+
+.user-view-fields dd {
+    margin-bottom: 0.75rem;
+    overflow-wrap: anywhere;
+}
+
+.user-view-fields dd:last-child {
+    margin-bottom: 0;
+}
+
+.user-view-fields .jforms-value:empty::before {
+    content: "-";
+    color: var(--color-admin-muted);
+}
+
+.user-groups-list {
+    margin-bottom: 1rem;
 }

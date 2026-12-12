@@ -1,31 +1,29 @@
 {jmessage_bootstrap}
 
+<div class="admin-page-header">
 <h1>{@admin~admin.configuration.repository.label@}</h1>
+{ifacl2 'lizmap.admin.repositories.create'}
+    <a class="btn btn-primary" href="{jurl 'admin~maps:createSection'}">{@admin~admin.configuration.button.add.repository.label@}</a>
+{/ifacl2}
+</div>
 
 {ifacl2 'lizmap.admin.repositories.view'}
     <!--Repositories-->
-    <div class="admin_repositories container">
-
-        <!--Add a repository-->
-        {ifacl2 'lizmap.admin.repositories.create'}
-            <div class="mb-3">
-                <a class="btn btn-sm" href="{jurl 'admin~maps:createSection'}">{@admin~admin.configuration.button.add.repository.label@}</a>
-            </div>
-        {/ifacl2}
+    <div class="admin_repositories">
 
         <!--Loop on repositories-->
         {foreach $repositories as $repo}
 
-        <div id="{$repo->getKey()}" class="admin_repository card mb-3">
-            <legend class="card-header">{$repo->getKey()}
+        <div id="{$repo->getKey()}" class="admin_repository admin-section card">
+            <h2 class="card-header">{$repo->getKey()}
             {if !$repo->hasValidPath() }
-                <span class='badge bg-warning'>{@admin~admin.form.admin_section.repository.path.invalid@}</span>
+                <span class='badge text-bg-warning'>{@admin~admin.form.admin_section.repository.path.invalid@}</span>
             {/if}
-            </legend>
+            </h2>
             <div class="card-body">
             <dl><dt>{@admin~admin.form.admin_section.data.label@}</dt>
                 <dd>
-                    <table class="table">
+                    <table class="table table-sm">
                         {assign $section = 'repository:'.$repo->getKey()}
                         {assign $properties = $repo->getProperties()}
                         {foreach $properties as $prop}
@@ -55,7 +53,7 @@
 
             <dl><dt>{@admin~admin.form.admin_section.groups.label@}</dt>
                 <dd>
-                    <table class="table">
+                    <table class="table table-sm">
                         {foreach $subjects as $s}
                             {if property_exists($data[$repo->getKey()], $s)}
                                 <tr>
@@ -80,7 +78,7 @@
                 <!-- Modify -->
                 {ifacl2 'lizmap.admin.repositories.update'}
                     <a
-                        class="btn btn-sm"
+                        class="btn btn-sm btn-primary"
                         href="{jurl 'admin~maps:modifySection', array('repository'=>$repo->getKey())}"
                         title="{@admin~admin.configuration.button.modify.repository.tooltip@}"
                     >{@admin~admin.configuration.button.modify.repository.label@}</a>
@@ -88,7 +86,7 @@
                 <!-- Remove -->
                 {ifacl2 'lizmap.admin.repositories.delete'}
                     <a
-                        class="btn btn-sm"
+                        class="btn btn-sm btn-danger"
                         href="{jurl 'admin~maps:removeSection', array('repository'=>$repo->getKey())}"
                         onclick="return confirm(`{@admin~admin.configuration.button.remove.repository.confirm.label@}`)"
                         title="{@admin~admin.configuration.button.remove.repository.tooltip@}"

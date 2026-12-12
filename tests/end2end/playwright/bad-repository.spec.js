@@ -15,7 +15,7 @@ test.describe('Bad repository in conf', () => {
     });
 
     test('Badge displayed for bad repository', async ({ page }) => {
-        await expect(page.locator('legend').filter({ hasText: 'badrepository' })).toBeVisible();
-        await expect(page.locator('legend').filter({ hasText: 'badrepository' }).getByText('Path not found')).toBeVisible();
+        await expect(page.locator('#badrepository .card-header')).toBeVisible();
+        await expect(page.locator('#badrepository .card-header').getByText('Path not found')).toBeVisible();
     });
 });
