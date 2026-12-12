@@ -54,33 +54,39 @@ export default class LayerCompare extends HTMLElement {
     }
 
     connectedCallback() {
-        this._dockHandler = (e) => {
-            if (e.id !== 'layercompare') {
-                return;
-            }
-            if (e.type === 'minidockopened') {
+        // Follow the panel state: render when the panel is opened, stop comparing when it is closed
+        this._dockOpenedHandler = (event) => {
+            if (event.id === LayerCompare.DOCK_ID) {
                 this._render();
-            } else {
+            }
+        };
+        this._dockClosedHandler = (event) => {
+            if (event.id === LayerCompare.DOCK_ID) {
                 this.deactivate();
             }
         };
-        lizMap.events.on({
-            minidockopened: this._dockHandler,
-            minidockclosed: this._dockHandler,
-        });
-        // Close button of the mini-dock title, like the other tools
-        this._stopHandler = () => document.getElementById('button-layercompare')?.click();
-        document.getElementById('layercompare-stop')?.addEventListener('click', this._stopHandler);
+        mainLizmap.state.docks.addListener(this._dockOpenedHandler, 'dock.opened');
+        mainLizmap.state.docks.addListener(this._dockClosedHandler, 'dock.closed');
+
+        // Close button of the panel title, like the other tools
+        this._closeHandler = () => mainLizmap.docks.close(LayerCompare.DOCK_ID);
+        document.getElementById('layercompare-stop')?.addEventListener('click', this._closeHandler);
         this._render();
     }
 
     disconnectedCallback() {
         this.deactivate();
-        lizMap.events.off({
-            minidockopened: this._dockHandler,
-            minidockclosed: this._dockHandler,
-        });
-        document.getElementById('layercompare-stop')?.removeEventListener('click', this._stopHandler);
+        mainLizmap.state.docks.removeListener(this._dockOpenedHandler, 'dock.opened');
+        mainLizmap.state.docks.removeListener(this._dockClosedHandler, 'dock.closed');
+        document.getElementById('layercompare-stop')?.removeEventListener('click', this._closeHandler);
+    }
+
+    /**
+     * The ID of the panel of the tool
+     * @type {string}
+     */
+    static get DOCK_ID() {
+        return 'layercompare';
     }
 
     /**
