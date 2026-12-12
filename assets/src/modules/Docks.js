@@ -22,11 +22,14 @@ const CONTENT_SELECTORS = createEnum({
     [DockLocations.MiniDock]: '#mini-dock-content > div',
     [DockLocations.RightDock]: '#right-dock-content > div',
     [DockLocations.BottomDock]: '#bottom-dock-content > div',
+    [DockLocations.Main]: '#main-dock-content > div',
 });
 
 /**
  * Enum for the prefix of the legacy events triggered when a panel is opened or closed, for each location:
  * dockopened, minidockclosed, rightdockopened, bottomdockclosed...
+ * The panels displayed in place of the map (main) trigger no legacy event:
+ * the tools listen to the events of the panels state.
  * @readonly
  * @enum {string}
  */
@@ -35,6 +38,7 @@ const EVENT_PREFIXES = createEnum({
     [DockLocations.MiniDock]: 'minidock',
     [DockLocations.RightDock]: 'rightdock',
     [DockLocations.BottomDock]: 'bottomdock',
+    [DockLocations.Main]: undefined,
 });
 
 /**
@@ -44,7 +48,8 @@ const EVENT_PREFIXES = createEnum({
  * Open and close the panels of the user interface (docks), like the menu does.
  *
  * Each panel has an ID (switcher, metadata, filter, dataviz, locate, print...)
- * and a location: the left panel, the mini panel, the right panel or the bottom panel.
+ * and a location: the left panel, the mini panel, the right panel, the bottom panel,
+ * or in place of the map (main): the map is hidden while this panel is opened.
  * Only one panel can be opened at each location.
  *
  * The panels and the opened ones are stored in the panels state, `lizMap.mainLizmap.state.docks`,
@@ -57,6 +62,7 @@ const EVENT_PREFIXES = createEnum({
  * It also triggers the legacy events listened by the tools:
  * dockopened, dockclosed, minidockopened, minidockclosed, rightdockopened,
  * rightdockclosed, bottomdockopened and bottomdockclosed, with the panel ID.
+ * The panels displayed in place of the map trigger no legacy event.
  *
  * It is available as `lizMap.mainLizmap.docks`, for instance in the JavaScript scripts of a project:
  * `lizMap.mainLizmap.docks.open('filter')`.
@@ -80,6 +86,12 @@ export default class Docks {
                 this._state.open(dockId);
             }
         }
+
+        // The close button of the panels displayed in place of the map
+        document.getElementById('main-dock-close')?.addEventListener(
+            'click',
+            () => this.closeLocation(DockLocations.Main)
+        );
 
         // Update the user interface when the state changes
         this._state.addListener(event => this._onDockClosed(event), 'dock.closed');
@@ -231,7 +243,22 @@ export default class Docks {
     _onDockClosed(event) {
         this.getMenuItem(event.id)?.classList.remove('active');
         document.getElementById(event.id)?.classList.add('hide');
-        this._lizmap3.events.triggerEvent(EVENT_PREFIXES[event.location] + 'closed', { 'id': event.id });
+        this._triggerLegacyEvent(event.location, 'closed', event.id);
+    }
+
+    /**
+     * Trigger the legacy event of a panel opened or closed, like minidockopened,
+     * except for the panels displayed in place of the map.
+     * @param {string} location - The panel location, one of DockLocations
+     * @param {string} action   - opened or closed
+     * @param {string} dockId   - The panel ID
+     */
+    _triggerLegacyEvent(location, action, dockId) {
+        const eventPrefix = EVENT_PREFIXES[location];
+        if (eventPrefix === undefined) {
+            return;
+        }
+        this._lizmap3.events.triggerEvent(eventPrefix + action, { 'id': dockId });
     }
 
     /**
@@ -243,7 +270,6 @@ export default class Docks {
      */
     _onDockOpened(event) {
         const location = event.location;
-        const eventPrefix = EVENT_PREFIXES[location];
 
         // Hide the contents of the panels at this location
         document.querySelectorAll(CONTENT_SELECTORS[location]).forEach(element => element.classList.add('hide'));
@@ -255,12 +281,12 @@ export default class Docks {
                 return;
             }
             link.parentElement.classList.remove('active');
-            this._lizmap3.events.triggerEvent(eventPrefix + 'closed', { 'id': link.dataset.dockid });
+            this._triggerLegacyEvent(location, 'closed', link.dataset.dockid);
         });
 
         // Activate the menu item and show the panel content
         this.getMenuItem(event.id)?.classList.add('active');
         document.getElementById(event.id)?.classList.remove('hide');
-        this._lizmap3.events.triggerEvent(eventPrefix + 'opened', { 'id': event.id });
+        this._triggerLegacyEvent(location, 'opened', event.id);
     }
 }

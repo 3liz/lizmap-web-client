@@ -359,6 +359,16 @@ only screen and (                   device-height <= 640px) {
     border-left: 0;
   }
 
+  /* The content of the panel displayed in place of the map starts below the menu button */
+  #main-dock-content{
+    padding-top: 55px;
+  }
+
+  /* No mouse over a touch screen: the bottom panel is opaque over the panel displayed in place of the map */
+  #mapmenu:has(.nav-main.active) ~ #docks-wrapper #bottom-dock{
+    opacity: 1;
+  }
+
   #menuToggle.opened ~ #mapmenu{
     transform: translateX(0);
   }
@@ -513,6 +523,12 @@ only screen and (                   device-height <= 640px) {
 @media (pointer: coarse) and (orientation: portrait){
   #docks-wrapper{
     flex-direction: column;
+  }
+
+  /* The bottom panel fills the height left by the other panels,
+     except over a panel displayed in place of the map, which it would cover */
+  #mapmenu:not(:has(.nav-main.active)) ~ #docks-wrapper #bottom-dock{
+    flex-grow: 1;
   }
 
   #sub-dock{

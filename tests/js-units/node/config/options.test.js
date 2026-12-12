@@ -252,6 +252,7 @@ describe('OptionsConfig', function () {
         expect(opt.startupMiniDock).to.be.eq('locate')
         expect(opt.startupRightDock).to.be.null
         expect(opt.startupBottomDock).to.be.null
+        expect(opt.startupMainDock).to.be.null
 
         // A panel ID, or an empty string to keep the location closed
         opt = new OptionsConfig({
@@ -260,11 +261,13 @@ describe('OptionsConfig', function () {
             "startupMiniDock": "",
             "startupRightDock": "dataviz",
             "startupBottomDock": null,
+            "startupMainDock": "myreport",
         });
         expect(opt.startupDock).to.be.eq('filter')
         expect(opt.startupMiniDock).to.be.eq('')
         expect(opt.startupRightDock).to.be.eq('dataviz')
         expect(opt.startupBottomDock).to.be.null
+        expect(opt.startupMainDock).to.be.eq('myreport')
     })
 
     it('ValidationError', function () {

@@ -210,6 +210,12 @@
   background-color: var(--color-background-primary) !important;
 }
 
+/* Opaque bottom panel over the panel displayed in place of the map:
+   the theme background color without its transparency */
+#mapmenu:has(.nav-main.active) ~ #docks-wrapper #bottom-dock {
+  background-color: rgb(from var(--color-background-primary) r g b / 100%) !important;
+}
+
 /* Metadata panel */
 #metadata {
   background-color: var(--color-background-primary-content) !important;

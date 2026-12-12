@@ -47,6 +47,7 @@ const PROJECT_PANELS = {
     'print': 'minidock',
     'dataviz': 'right-dock',
     'attributeLayers': 'bottomdock',
+    'dashboard': 'main',
 };
 
 /**
@@ -258,6 +259,34 @@ describe('StartupPanels', function () {
         expect(events).to.be.deep.eq(['dock.opened print']);
     });
 
+    it('Panel displayed in place of the map', function () {
+        const { startupPanels, state, dispatcher, events } = createStartupPanels({ startupMainDock: 'dashboard' });
+        expect(startupPanels.getStartupPanel('main')).to.be.eq('dashboard');
+
+        // Opened with the left, right and bottom panels, once the interface is created
+        dispatcher.dispatch('lizmap.ol2.uicreated');
+        expect(events).to.be.deep.eq(['dock.opened dashboard']);
+        expect(state.getOpened('main')).to.be.eq('dashboard');
+
+        // The layers panel is still opened
+        expect(state.getOpened('dock')).to.be.eq('switcher');
+    });
+
+    it('Panel displayed in place of the map on a mobile device', function () {
+        const { startupPanels, dispatcher, events } = createStartupPanels({
+            startupDock: 'filter',
+            startupMainDock: 'dashboard',
+        }, { isMobile: true });
+
+        // It is the main view of the project: opened, unlike the left panel
+        expect(startupPanels.getStartupPanel('dock')).to.be.null;
+        expect(startupPanels.getStartupPanel('main')).to.be.eq('dashboard');
+
+        dispatcher.dispatch('lizmap.ol2.uicreated');
+        dispatcher.dispatch('lizmap.uicreated');
+        expect(events).to.be.deep.eq(['dock.opened dashboard', 'dock.opened locate']);
+    });
+
     it('Default behaviour on a mobile device', function () {
         const { dispatcher, events } = createStartupPanels({}, { isMobile: true });
 
@@ -301,6 +330,19 @@ describe('StartupPanels', function () {
         await runQueuedMicrotasks();
         expect(events).to.be.deep.eq(['dock.opened locate', 'dock.opened atlas']);
         expect(state.getOpened('right-dock')).to.be.eq('atlas');
+    });
+
+    it('Panel displayed in place of the map added later by JavaScript', async function () {
+        const { state, dispatcher, events } = createStartupPanels({ startupMainDock: 'myreport' });
+        dispatcher.dispatch('lizmap.ol2.uicreated');
+        dispatcher.dispatch('lizmap.uicreated');
+        expect(events).to.be.deep.eq(['dock.opened locate']);
+
+        // Added by lizMap.addDock with the main location
+        state.add('myreport', 'main');
+        await runQueuedMicrotasks();
+        expect(events).to.be.deep.eq(['dock.opened locate', 'dock.opened myreport']);
+        expect(state.getOpened('main')).to.be.eq('myreport');
     });
 
     it('Panel added later, after the user has opened another one', async function () {

@@ -28,7 +28,7 @@ function createState() {
 describe('DocksState', function () {
 
     it('Locations', function () {
-        expect(Object.values(DockLocations)).to.deep.equal(['dock', 'minidock', 'right-dock', 'bottomdock']);
+        expect(Object.values(DockLocations)).to.deep.equal(['dock', 'minidock', 'right-dock', 'bottomdock', 'main']);
         // The enum is read only
         expect(() => { DockLocations.Dock = 'left'; }).to.throw(TypeError);
     });

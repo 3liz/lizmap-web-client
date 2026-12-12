@@ -21,6 +21,7 @@ const STARTUP_OPTIONS = createEnum({
     [DockLocations.MiniDock]: 'startupMiniDock',
     [DockLocations.RightDock]: 'startupRightDock',
     [DockLocations.BottomDock]: 'startupBottomDock',
+    [DockLocations.Main]: 'startupMainDock',
 });
 
 /**
@@ -28,7 +29,8 @@ const STARTUP_OPTIONS = createEnum({
  * @name StartupPanels
  * @classdesc
  * Open the panels configured in the project options to be opened at startup,
- * one per location: startupDock, startupMiniDock, startupRightDock and startupBottomDock.
+ * one per location: startupDock, startupMiniDock, startupRightDock, startupBottomDock
+ * and startupMainDock (the panel displayed in place of the map).
  *
  * For each option:
  * - not set: default value of the option, the layers panel in the left panel (rendered by the server),
@@ -38,10 +40,11 @@ const STARTUP_OPTIONS = createEnum({
  *   if it is available for the project and the user.
  *
  * On a mobile device, the options of the left, right and bottom panels are ignored:
- * these panels would cover the map.
+ * these panels would cover the map. The mini panel and the panel displayed in place of the map
+ * are opened, the latter being the main view of the project.
  *
  * The panels are opened as soon as the tools listening to their events are ready:
- * - the left, right and bottom panels when the interface is created,
+ * - the left, right, bottom and main panels when the interface is created,
  * - the mini panel when the interface is fully loaded, because its tools
  *   (print, draw, selection...) are initialized after the first map layers are loaded,
  * - a panel added later by JavaScript (atlas, project scripts) when it is added.
@@ -71,11 +74,14 @@ export default class StartupPanels {
          */
         this._pending = new Map();
 
-        // The tools of the left, right and bottom panels listen to their events
+        // The tools of the left, right, bottom and main panels listen to their events
         // once the interface is created
         eventDispatcher.addListener(
             () => {
-                for (const location of [DockLocations.Dock, DockLocations.RightDock, DockLocations.BottomDock]) {
+                const locations = [
+                    DockLocations.Dock, DockLocations.RightDock, DockLocations.BottomDock, DockLocations.Main,
+                ];
+                for (const location of locations) {
                     this._applyAt(location);
                 }
             },
@@ -103,6 +109,7 @@ export default class StartupPanels {
      * Get the panel configured to be opened at startup at a location.
      *
      * On a mobile device, the options of the left, right and bottom panels are ignored.
+     * The mini panel and the panel displayed in place of the map are opened.
      * Tools opening their panel at startup with their own option (the atlas)
      * must not do it when a panel is configured at this location.
      * @param {string} location - The location, one of DockLocations
@@ -110,8 +117,10 @@ export default class StartupPanels {
      * or null if nothing is configured (default behaviour)
      */
     getStartupPanel(location) {
-        // The left, right and bottom panels would cover the map of a mobile device
-        if (location !== DockLocations.MiniDock && this._lizmap3.checkMobile()) {
+        // The left, right and bottom panels would cover the map of a mobile device.
+        // The panel displayed in place of the map is the main view of the project.
+        const alwaysApplied = [DockLocations.MiniDock, DockLocations.Main];
+        if (!alwaysApplied.includes(location) && this._lizmap3.checkMobile()) {
             return null;
         }
         const value = this._options[STARTUP_OPTIONS[location]];
