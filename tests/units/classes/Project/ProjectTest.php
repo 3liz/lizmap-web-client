@@ -582,6 +582,36 @@ class ProjectTest extends TestCase
         $this->assertSame($expected, $proj->isLayersPanelOpenedAtStartup());
     }
 
+    /**
+     * Options of the layer comparator tool, and the expected state.
+     *
+     * @return array the project options and whether the tool is enabled
+     */
+    public static function getLayerCompareData()
+    {
+        return array(
+            'default' => array(array(), false),
+            'True' => array(array('layerCompare' => 'True'), true),
+            'true' => array(array('layerCompare' => true), true),
+            'False' => array(array('layerCompare' => 'False'), false),
+        );
+    }
+
+    /**
+     * Check if the layer comparator tool is enabled, according to the layerCompare option.
+     *
+     * @param array $options  the project options
+     * @param bool  $expected true if the tool must be displayed
+     */
+    #[DataProvider('getLayerCompareData')]
+    public function testHasLayerCompareEnabled(array $options, bool $expected): void
+    {
+        $config = new Project\ProjectConfig((object) array('options' => (object) $options));
+        $proj = new ProjectForTests();
+        $proj->setCfg($config);
+        $this->assertSame($expected, $proj->hasLayerCompareEnabled());
+    }
+
     public static function getCheckAclData()
     {
         $result1 = array('lizmap.repositories.view' => false);
