@@ -537,6 +537,45 @@ test.describe('Print @readonly', () => {
         // Stop listening to WMS requests
         await page.unroute('**/service*');
     });
+
+    test('Print requests with map highlight', async ({ page }) => {
+        const printPage = new PrintPage(page, 'print');
+
+        await page.route('**/service*', async route => {
+            if (route.request()?.postData()?.includes('GetPrint')) {
+                await route.fulfill({
+                    headers: { 'Content-Type': 'application/pdf' },
+                    path: playwrightTestFile('mock', 'print', 'print_print_labels-100000.pdf'),
+                });
+                return;
+            }
+            await route.continue();
+        });
+
+        await page.evaluate(() => {
+            window.lizMap.mainLizmap.map.setHighlightFeatures(
+                'POINT(770000 6280000)',
+                'wkt',
+                'EPSG:2154'
+            );
+        });
+        
+        await page.locator('.print-advanced summary').click();
+        
+        const highlightCheckbox = page.locator('#print-map-highlight');
+        await expect(highlightCheckbox).not.toBeChecked();
+        await highlightCheckbox.check();
+
+        const getPrintPromise = printPage.waitForGetPrintRequest();
+        await printPage.launchPrint();
+        const getPrintRequest = await getPrintPromise;
+        const params = new URLSearchParams(getPrintRequest.postData() ?? '');
+        expect(params.get('map0:HIGHLIGHT_GEOM')).toBe('POINT(770000 6280000)');
+        expect(params.get('map0:HIGHLIGHT_SYMBOL')).toContain('version="1.1.0"');
+        expect(params.get('map0:HIGHLIGHT_SYMBOL')).toContain('<PointSymbolizer>');
+
+        await page.unroute('**/service*');
+    });
 });
 
 test.describe(

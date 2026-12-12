@@ -21,6 +21,67 @@ const INCHES_PER_METER = 39.37;
 const DOTS_PER_INCH = 72;
 
 /**
+ * Build an SLD 1.1.0 symbolizer matching the map highlight layer style.
+ * @param {string} geomType - OpenLayers geometry type
+ * @returns {string} SLD XML string
+ */
+export function getHighlightFeatureSLD(geomType) {
+    const stroke = '#ffff00';
+    const strokeOpacity = '0.8';
+    const strokeWidth = '3';
+
+    let symbolizer;
+    if (geomType.includes('Point')) {
+        symbolizer = `
+            <PointSymbolizer>
+                <Graphic>
+                    <Mark>
+                        <WellKnownName>circle</WellKnownName>
+                        <Stroke>
+                            <SvgParameter name="stroke">${stroke}</SvgParameter>
+                            <SvgParameter name="stroke-opacity">${strokeOpacity}</SvgParameter>
+                            <SvgParameter name="stroke-width">${strokeWidth}</SvgParameter>
+                        </Stroke>
+                    </Mark>
+                    <Size>12</Size>
+                </Graphic>
+            </PointSymbolizer>`;
+    } else if (geomType.includes('LineString')) {
+        symbolizer = `
+            <LineSymbolizer>
+                <Stroke>
+                    <SvgParameter name="stroke">${stroke}</SvgParameter>
+                    <SvgParameter name="stroke-opacity">${strokeOpacity}</SvgParameter>
+                    <SvgParameter name="stroke-width">${strokeWidth}</SvgParameter>
+                </Stroke>
+            </LineSymbolizer>`;
+    } else {
+        symbolizer = `
+            <PolygonSymbolizer>
+                <Stroke>
+                    <SvgParameter name="stroke">${stroke}</SvgParameter>
+                    <SvgParameter name="stroke-opacity">${strokeOpacity}</SvgParameter>
+                    <SvgParameter name="stroke-width">${strokeWidth}</SvgParameter>
+                </Stroke>
+            </PolygonSymbolizer>`;
+    }
+
+    const ogcBase = 'http://' + 'www.' + 'opengis.net';
+    const w3Base = 'http://' + 'www.' + 'w3.org';
+    const sldNs = ogcBase + '/sld';
+    const sldSchema = 'http://' + 'schemas.' + 'opengis.net/sld/1.1.0/StyledLayerDescriptor.xsd';
+
+    return `<?xml version="1.0" encoding="UTF-8"?>
+    <StyledLayerDescriptor xmlns="${sldNs}" xmlns:ogc="${ogcBase}/ogc" xmlns:xsi="${w3Base}/2001/XMLSchema-instance" version="1.1.0" xmlns:xlink="${w3Base}/1999/xlink" xsi:schemaLocation="${sldNs} ${sldSchema}" xmlns:se="${ogcBase}/se">
+        <UserStyle>
+            <FeatureTypeStyle>
+                <Rule>${symbolizer}</Rule>
+            </FeatureTypeStyle>
+        </UserStyle>
+    </StyledLayerDescriptor>`;
+    }
+
+/**
  * @class
  * @name Print
  * @augments HTMLElement
@@ -28,6 +89,7 @@ const DOTS_PER_INCH = 72;
 export default class Print extends HTMLElement {
     constructor() {
         super();
+        this._includeMapHighlight = false;
     }
 
     connectedCallback() {
@@ -112,6 +174,13 @@ export default class Print extends HTMLElement {
                     mainLizmap.map.getView().on('change:resolution', this._onChangeResolution);
 
                     render(this._template(), this);
+
+                    const highlightTooltipEl = this.querySelector('#print-map-highlight')?.closest('[data-bs-toggle="tooltip"]');
+                    if (highlightTooltipEl && window.bootstrap?.Tooltip) {
+                        window.bootstrap.Tooltip.getOrCreateInstance(highlightTooltipEl, {
+                            trigger: 'hover'
+                        });
+                    }
                 } else {
                     mainLizmap.map.removeToolLayer(this._maskLayer);
                     mainLizmap.map.getView().un('change:resolution', this._onChangeResolution);
@@ -192,6 +261,25 @@ export default class Print extends HTMLElement {
                         <input type="number" class="form-control" @change=${(event) => { this._rotation = parseInt(event.target.value) }}>
                         <span class="input-group-text">°</span>
                     </div>
+                </div>
+                <div
+                    class="form-check mt-2"
+                    data-bs-toggle="tooltip"
+                    data-bs-placement="top"
+                    data-bs-title="${lizDict['print.highlight.include.tooltip'] || 'Temporary yellow features from search, Locate by Layer, tables, popups, or startup'}"
+                >
+                    <input
+                        class="form-check-input"
+                        type="checkbox"
+                        id="print-map-highlight"
+                        .checked=${this._includeMapHighlight}
+                        @change=${(e) => {
+                            this._includeMapHighlight = e.target.checked;
+                        }}
+                    >
+                    <label class="form-check-label" for="print-map-highlight">
+                        ${lizDict['print.highlight.include'] || 'Include map highlight'}
+                    </label>
                 </div>
             </details>
             <div class="flex">
@@ -313,6 +401,34 @@ export default class Print extends HTMLElement {
             highlightLabelHorizontal.push('center');
             highlightLabelVertical.push('half');
         });
+
+        if (this._includeMapHighlight) {
+            mainLizmap.map.highlightFeatures.forEach((feature) => {
+                const geom = feature.getGeometry();
+                if (!geom) {
+                    return;
+                }
+
+                const geomType = geom.getType();
+                if (geomType === 'GeometryCollection') {
+                    return;
+                }
+
+                highlightGeom.push(formatWKT.writeFeature(feature, {
+                    featureProjection: mainLizmap.projection,
+                    dataProjection: projectProjection
+                }));
+                highlightSymbol.push(getHighlightFeatureSLD(geomType));
+
+                highlightLabelString.push(' ');
+                highlightLabelSize.push(10);
+                highlightLabelBufferColor.push('#FFFFFF');
+                highlightLabelBufferSize.push(1.5);
+                highlightLabelRotation.push(0);
+                highlightLabelHorizontal.push('center');
+                highlightLabelVertical.push('half');
+            });
+        }
 
         if (highlightGeom.length && highlightSymbol.length) {
             wmsParams[this._mainMapID + ':HIGHLIGHT_GEOM'] = highlightGeom.join(';');
