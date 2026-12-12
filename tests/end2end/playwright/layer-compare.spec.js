@@ -72,5 +72,25 @@ test.describe('Layer compare @readonly', () => {
         // Stop comparing removes the divider
         await tool.locator('.layercompare-toggle').click();
         await expect(divider).toHaveCount(0);
+
+        // Closing the panel with the button of its title stops comparing
+        await tool.locator('.layercompare-toggle').click();
+        await expect(divider).toBeVisible();
+        await page.locator('#layercompare-stop').click();
+        await expect(divider).toHaveCount(0);
+        expect(await page.evaluate(() => lizMap.mainLizmap.docks.isOpen('layercompare'))).toBe(false);
+
+        // The panel can be opened with the panels API
+        expect(await page.evaluate(() => lizMap.mainLizmap.docks.open('layercompare'))).toBe(true);
+        await expect(page.locator('#mapmenu li.layercompare')).toHaveClass(/active/);
+        await expect(tool.locator('select.layercompare-left')).toBeVisible();
+    });
+
+    test('The tool is not available without the layerCompare option', async ({ page }) => {
+        const project = new ProjectPage(page, 'world-3857');
+        await project.open();
+
+        await expect(page.locator('#mapmenu li.layercompare')).toHaveCount(0);
+        expect(await page.evaluate(() => lizMap.mainLizmap.docks.isAvailable('layercompare'))).toBe(false);
     });
 });

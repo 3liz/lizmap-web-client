@@ -25,6 +25,9 @@ with some extra keywords: backend, tests, test, translation, funders, important
 * **Panels**: choose the panel opened at startup in the left, mini, right and bottom panels, or keep them closed
 * **JavaScript**: new `lizMap.mainLizmap.docks` API to open and close the panels from a script,
   and `lizMap.mainLizmap.state.docks` to know their state and listen to their events
+* **Layer comparator**: new mini panel to compare two layers with a draggable vertical divider (swipe),
+  with the base layers, the project layers or a layer of an external WMS service.
+  Enabled per project with the `layerCompare` option of the Lizmap plugin
 * **Panels**: a new location in place of the map, `main`, for the panels of the modules and scripts,
   with the `startupMainDock` option
 * Dataviz - Each trace can have its own name, unit, aggregation, value axis, and type to combine bars and lines in the same chart
