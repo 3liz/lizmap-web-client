@@ -51,7 +51,7 @@ export default class ExternalWms extends HTMLElement {
                 cfgProto.getLayerConfigByLayerName = function (name) {
                     try {
                         return cfgProto._origGetLayerCfg.call(this, name);
-                    } catch (_e) {
+                    } catch {
                         return window.lizMap.config.layers[name];
                     }
                 };
@@ -129,7 +129,7 @@ export default class ExternalWms extends HTMLElement {
 
         try {
             new URL(url);
-        } catch (_e) {
+        } catch {
             this._message = lizDict['externalWms.msg.invalidUrl'];
             this._messageType = 'error';
             this._renderAll();
