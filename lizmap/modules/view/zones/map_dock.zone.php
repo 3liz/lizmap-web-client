@@ -14,5 +14,9 @@ class map_dockZone extends jZone
 {
     protected $_tplname = 'map_dock';
 
-    protected function _prepareTpl() {}
+    protected function _prepareTpl()
+    {
+        // ID of the left panel rendered opened, the layers panel by default
+        $this->_tpl->assign('openedDock', $this->param('openedDock') ?? 'switcher');
+    }
 }

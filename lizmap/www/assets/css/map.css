@@ -1300,6 +1300,22 @@ SubDock
    `> li > a` / `> li.active > a` selectors no longer matched, so the active tab
    lost its styling. Target `.nav-link` and restore a filled active tab close to
    the Bootstrap 2 reference (used by the attribute-table "Data" tab). */
+
+#attributeLayers-tabs,
+.attribute-layer-child-content > ul.nav-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow: auto hidden;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+#attributeLayers-tabs > li.nav-item,
+.attribute-layer-child-content > ul.nav-tabs > li.nav-item {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
 #attributeLayers-tabs > li > .nav-link {
   border: 1px solid transparent;
   border-radius: 0.25rem 0.25rem 0 0;
@@ -2322,7 +2338,7 @@ lizmap-print .flex {
   height: 100%;
 }
 
-#switcher.active{
+#switcher:not(.hide) {
   display: flex;
   flex-direction: column;
 }
@@ -2505,6 +2521,23 @@ a.btn.btn-opacity-layer.active {
 lizmap-navbar {
   display: flex;
   flex-direction: column;
+}
+
+/* North needle button: shows the sprite-less needle, centered; see NavBar.js */
+#navbar .btn.rotate-north {
+  background-image: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#navbar .btn.rotate-north svg {
+  width: 20px;
+  height: 20px;
+}
+
+#navbar .btn.rotate-north.locked {
+  background-color: #3A3C3D; /* rotation locked */
 }
 
 .ol-zoomslider {

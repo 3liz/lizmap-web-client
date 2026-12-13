@@ -48,4 +48,9 @@ class WMSRequestForTests extends WMSRequest
     {
         return self::buildAllFeaturesTableData($allFeatureAttributes);
     }
+
+    public static function gmlFeatureInfoToAttributesForTests($gmlData)
+    {
+        return self::gmlFeatureInfoToAttributes($gmlData);
+    }
 }

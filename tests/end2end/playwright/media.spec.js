@@ -29,7 +29,7 @@ test.describe('Media', () => {
         expect(response.headers()).toHaveProperty('etag');
         let etag = response.headers()['etag'];
         expect(etag).not.toBe('');
-        expect(etag).toHaveLength(40);
+        expect(etag).toMatch(/^"[0-9a-f]{40}"$/);
         expect(response.headers()).toHaveProperty('content-disposition');
         expect(response.headers()['content-disposition']).toBe('inline; filename="raster.asc"');
         expect(response.headers()).toHaveProperty('content-length');
@@ -53,7 +53,7 @@ test.describe('Media', () => {
         expect(response.headers()['expires']).toBe('');
         expect(response.headers()).toHaveProperty('etag');
         expect(response.headers()['etag']).not.toBe('');
-        expect(response.headers()['etag']).toHaveLength(40);
+        expect(response.headers()['etag']).toMatch(/^"[0-9a-f]{40}"$/);
         expect(response.headers()['etag']).toBe(etag);
         expect(response.headers()).toHaveProperty('content-disposition');
         expect(response.headers()['content-disposition']).toBe('inline; filename="raster.asc"');
@@ -94,7 +94,7 @@ test.describe('Media', () => {
         expect(response.headers()['expires']).toBe('');
         expect(response.headers()).toHaveProperty('etag');
         expect(response.headers()['etag']).not.toBe('');
-        expect(response.headers()['etag']).toHaveLength(40);
+        expect(response.headers()['etag']).toMatch(/^"[0-9a-f]{40}"$/);
         expect(response.headers()['etag']).not.toBe(etag);
         expect(response.headers()).toHaveProperty('content-disposition');
         expect(response.headers()['content-disposition']).toBe('inline; filename="random-1.jpg"');
@@ -123,7 +123,7 @@ test.describe('Media', () => {
         expect(response.headers()['expires']).toBe('');
         expect(response.headers()).toHaveProperty('etag');
         expect(response.headers()['etag']).not.toBe('');
-        expect(response.headers()['etag']).toHaveLength(40);
+        expect(response.headers()['etag']).toMatch(/^"[0-9a-f]{40}"$/);
         expect(response.headers()['etag']).not.toBe(etag);
         expect(response.headers()).toHaveProperty('content-disposition');
         expect(response.headers()['content-disposition']).toBe('inline; filename="test.pdf"');
@@ -274,7 +274,7 @@ test.describe('Media', () => {
         expect(response.headers()).toHaveProperty('etag');
         let etag = response.headers()['etag'];
         expect(etag).not.toBe('');
-        expect(etag).toHaveLength(40);
+        expect(etag).toMatch(/^"[0-9a-f]{40}"$/);
         expect(response.headers()).toHaveProperty('content-disposition');
         expect(response.headers()['content-disposition']).toBe('inline; filename="testsrepository_world-3857.jpg"');
         expect(response.headers()).toHaveProperty('content-length');
@@ -298,7 +298,7 @@ test.describe('Media', () => {
         expect(response.headers()['expires']).toBe('');
         expect(response.headers()).toHaveProperty('etag');
         expect(response.headers()['etag']).not.toBe('');
-        expect(response.headers()['etag']).toHaveLength(40);
+        expect(response.headers()['etag']).toMatch(/^"[0-9a-f]{40}"$/);
         expect(response.headers()['etag']).toBe(etag);
         expect(response.headers()).toHaveProperty('content-disposition');
         expect(response.headers()['content-disposition']).toBe('inline; filename="testsrepository_world-3857.jpg"');
@@ -339,7 +339,7 @@ test.describe('Media', () => {
         expect(response.headers()['expires']).toBe('');
         expect(response.headers()).toHaveProperty('etag');
         expect(response.headers()['etag']).not.toBe('');
-        expect(response.headers()['etag']).toHaveLength(40);
+        expect(response.headers()['etag']).toMatch(/^"[0-9a-f]{40}"$/);
         expect(response.headers()['etag']).not.toBe(etag);
         expect(response.headers()).toHaveProperty('content-disposition');
         expect(response.headers()['content-disposition']).toBe('inline; filename="testsrepository_world-4326.jpg"');
@@ -427,7 +427,7 @@ test.describe('Media', () => {
         expect(response.headers()).toHaveProperty('etag');
         let etag = response.headers()['etag'];
         expect(etag).not.toBe('');
-        expect(etag).toHaveLength(40);
+        expect(etag).toMatch(/^"[0-9a-f]{40}"$/);
         expect(response.headers()).toHaveProperty('content-disposition');
         expect(response.headers()['content-disposition']).toBe('inline; filename="lizmap_mappemonde.jpg"');
         expect(response.headers()).toHaveProperty('content-length');
@@ -451,7 +451,7 @@ test.describe('Media', () => {
         expect(response.headers()['expires']).toBe('');
         expect(response.headers()).toHaveProperty('etag');
         expect(response.headers()['etag']).not.toBe('');
-        expect(response.headers()['etag']).toHaveLength(40);
+        expect(response.headers()['etag']).toMatch(/^"[0-9a-f]{40}"$/);
         expect(response.headers()['etag']).toBe(etag);
         expect(response.headers()).toHaveProperty('content-disposition');
         expect(response.headers()['content-disposition']).toBe('inline; filename="lizmap_mappemonde.jpg"');
@@ -486,7 +486,7 @@ test.describe('Media', () => {
         // check headers
         expect(response.headers()).toHaveProperty('etag');
         expect(response.headers()['etag']).not.toBe('');
-        expect(response.headers()['etag']).toHaveLength(40);
+        expect(response.headers()['etag']).toMatch(/^"[0-9a-f]{40}"$/);
         expect(response.headers()['etag']).toBe(etag);
         expect(response.headers()).toHaveProperty('content-disposition');
         expect(response.headers()['content-disposition']).toBe('inline; filename="lizmap_mappemonde.jpg"');
@@ -559,7 +559,7 @@ test.describe('Media', () => {
         expect(response.headers()).toHaveProperty('etag');
         let etag = response.headers()['etag'];
         expect(etag).not.toBe('');
-        expect(etag).toHaveLength(40);
+        expect(etag).toMatch(/^"[0-9a-f]{40}"$/);
         expect(response.headers()).toHaveProperty('content-disposition');
         expect(response.headers()['content-disposition']).toBe('inline; filename="raster.asc"');
         expect(response.headers()).toHaveProperty('content-length');
@@ -587,7 +587,7 @@ test.describe('Media', () => {
         expect(response.headers()['expires']).toBe('');
         expect(response.headers()).toHaveProperty('etag');
         expect(response.headers()['etag']).not.toBe('');
-        expect(response.headers()['etag']).toHaveLength(40);
+        expect(response.headers()['etag']).toMatch(/^"[0-9a-f]{40}"$/);
         expect(response.headers()['etag']).toBe(etag);
         expect(response.headers()).toHaveProperty('content-disposition');
         expect(response.headers()['content-disposition']).toBe('inline; filename="raster.asc"');
@@ -619,7 +619,7 @@ test.describe('Media', () => {
         expect(response.headers()['expires']).toBe('');
         expect(response.headers()).toHaveProperty('etag');
         expect(response.headers()['etag']).not.toBe('');
-        expect(response.headers()['etag']).toHaveLength(40);
+        expect(response.headers()['etag']).toMatch(/^"[0-9a-f]{40}"$/);
         expect(response.headers()['etag']).toBe(etag);
         expect(response.headers()).toHaveProperty('content-disposition');
         expect(response.headers()['content-disposition']).toBe('inline; filename="raster.asc"');
@@ -651,7 +651,7 @@ test.describe('Media', () => {
         expect(response.headers()['expires']).toBe('');
         expect(response.headers()).toHaveProperty('etag');
         expect(response.headers()['etag']).not.toBe('');
-        expect(response.headers()['etag']).toHaveLength(40);
+        expect(response.headers()['etag']).toMatch(/^"[0-9a-f]{40}"$/);
         expect(response.headers()['etag']).toBe(etag);
         expect(response.headers()).toHaveProperty('content-disposition');
         expect(response.headers()['content-disposition']).toBe('inline; filename="raster.asc"');
@@ -683,7 +683,7 @@ test.describe('Media', () => {
         expect(response.headers()['expires']).toBe('');
         expect(response.headers()).toHaveProperty('etag');
         expect(response.headers()['etag']).not.toBe('');
-        expect(response.headers()['etag']).toHaveLength(40);
+        expect(response.headers()['etag']).toMatch(/^"[0-9a-f]{40}"$/);
         expect(response.headers()['etag']).toBe(etag);
         expect(response.headers()).toHaveProperty('content-disposition');
         expect(response.headers()['content-disposition']).toBe('inline; filename="raster.asc"');
@@ -715,7 +715,7 @@ test.describe('Media', () => {
         expect(response.headers()['expires']).toBe('');
         expect(response.headers()).toHaveProperty('etag');
         expect(response.headers()['etag']).not.toBe('');
-        expect(response.headers()['etag']).toHaveLength(40);
+        expect(response.headers()['etag']).toMatch(/^"[0-9a-f]{40}"$/);
         expect(response.headers()['etag']).toBe(etag);
         expect(response.headers()).toHaveProperty('content-disposition');
         expect(response.headers()['content-disposition']).toBe('inline; filename="raster.asc"');
@@ -745,7 +745,7 @@ test.describe('Media', () => {
         expect(response.headers()).toHaveProperty('etag');
         let etag = response.headers()['etag'];
         expect(etag).not.toBe('');
-        expect(etag).toHaveLength(40);
+        expect(etag).toMatch(/^"[0-9a-f]{40}"$/);
         expect(response.headers()).toHaveProperty('content-disposition');
         expect(response.headers()['content-disposition']).toBe('inline; filename="raster.asc"');
         expect(response.headers()).toHaveProperty('content-length');
@@ -774,7 +774,7 @@ test.describe('Media', () => {
         expect(response.headers()['expires']).toBe('');
         expect(response.headers()).toHaveProperty('etag');
         expect(response.headers()['etag']).not.toBe('');
-        expect(response.headers()['etag']).toHaveLength(40);
+        expect(response.headers()['etag']).toMatch(/^"[0-9a-f]{40}"$/);
         expect(response.headers()['etag']).toBe(etag);
         expect(response.headers()).toHaveProperty('content-disposition');
         expect(response.headers()['content-disposition']).toBe('inline; filename="raster.asc"');
@@ -808,7 +808,7 @@ test.describe('Media', () => {
         expect(response.headers()['expires']).toBe('');
         expect(response.headers()).toHaveProperty('etag');
         expect(response.headers()['etag']).not.toBe('');
-        expect(response.headers()['etag']).toHaveLength(40);
+        expect(response.headers()['etag']).toMatch(/^"[0-9a-f]{40}"$/);
         expect(response.headers()['etag']).toBe(etag);
         expect(response.headers()).toHaveProperty('content-disposition');
         expect(response.headers()['content-disposition']).toBe('inline; filename="raster.asc"');
@@ -836,7 +836,7 @@ test.describe('Media', () => {
         expect(response.headers()).toHaveProperty('etag');
         let etag = response.headers()['etag'];
         expect(etag).not.toBe('');
-        expect(etag).toHaveLength(40);
+        expect(etag).toMatch(/^"[0-9a-f]{40}"$/);
         expect(response.headers()).toHaveProperty('content-disposition');
         expect(response.headers()['content-disposition']).toBe('inline; filename="raster.asc"');
         expect(response.headers()).toHaveProperty('content-length');
@@ -888,7 +888,7 @@ test.describe('Media', () => {
         expect(response.headers()['expires']).toBe('');
         expect(response.headers()).toHaveProperty('etag');
         expect(response.headers()['etag']).not.toBe('');
-        expect(response.headers()['etag']).toHaveLength(40);
+        expect(response.headers()['etag']).toMatch(/^"[0-9a-f]{40}"$/);
         expect(response.headers()['etag']).toBe(etag);
         expect(response.headers()).toHaveProperty('content-disposition');
         expect(response.headers()['content-disposition']).toBe('inline; filename="raster.asc"');

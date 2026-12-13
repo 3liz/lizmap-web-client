@@ -151,6 +151,12 @@ export default class Panoramax extends HTMLElement {
                 mainLizmap.panoramax?.setAccountFilter(exact ? exact.id : null);
             }, 300);
         };
+
+        // The dock can be opened before this element is defined, when it is opened at startup:
+        // open the tool now, because the dock event has already been triggered
+        if (mainLizmap.docks?.isOpen('panoramax')) {
+            this._open();
+        }
     }
 
     disconnectedCallback() {

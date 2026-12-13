@@ -12,6 +12,7 @@ import { LayersAndGroupsCollection } from './state/Layer.js';
 import { MapRootState } from './state/MapLayer.js';
 import { TreeRootState } from './state/LayerTree.js';
 import { PortfoliosState } from './state/Portfolios.js';
+import { DocksState } from './state/Docks.js';
 
 /**
  * @class
@@ -35,6 +36,7 @@ export class State extends EventDispatcher {
         this._layerTree = null;
 
         this._portfolios = null;
+        this._docks = null;
     }
 
     /**
@@ -124,5 +126,20 @@ export class State extends EventDispatcher {
             this._portfolios = new PortfoliosState(this._initialConfig.portfolios);
         }
         return this._portfolios;
+    }
+
+    /**
+     * The panels state: the panels of the user interface, and the panel opened at each location
+     * @type {DocksState}
+     */
+    get docks() {
+        if (this._docks == null) {
+            this._docks = new DocksState();
+            // Dispatch events from panels
+            this._docks.addListener(this.dispatch.bind(this), 'dock.added');
+            this._docks.addListener(this.dispatch.bind(this), 'dock.opened');
+            this._docks.addListener(this.dispatch.bind(this), 'dock.closed');
+        }
+        return this._docks;
     }
 }

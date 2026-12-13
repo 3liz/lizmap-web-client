@@ -228,15 +228,20 @@ class serviceCtrl extends jController
     }
 
     /**
+     * Add the ETag and Cache-Control headers to a response of a GET or HEAD request.
+     *
+     * The entity-tag is put between double quotes, otherwise web servers compressing
+     * the response drop the header.
+     *
      * @param jResponse $resp
-     * @param string    $etag
+     * @param string    $etag the entity-tag, with or without double quotes
      *
      * @return jResponse the response updated
      */
     protected function setEtagCacheHeaders($resp, $etag)
     {
         if ($this->canBeCached()) {
-            $resp->addHttpHeader('ETag', $etag);
+            $resp->addHttpHeader('ETag', ControllerTools::quoteEtag($etag));
             $resp->addHttpHeader('Cache-Control', 'no-cache');
         }
 
@@ -562,7 +567,7 @@ class serviceCtrl extends jController
 
         // Etag header and cache control
         $etag = $this->buildEtag('GetCapabilities~'.strtolower($service).($version ? '~'.$version : ''));
-        if ($this->canBeCached() && $rep->isValidCache(null, $etag)) {
+        if ($this->canBeCached() && ControllerTools::isValidCache($rep, $etag)) {
             $this->setACAOHeader($rep);
 
             return $rep;
@@ -718,7 +723,7 @@ class serviceCtrl extends jController
         $etag = 'GetLegendGraphic-'.$wmsRequest->param('layer', $wmsRequest->param('layers', ''));
         $etag = $this->buildEtag($etag);
         $respCanBeCached = $this->canBeCached();
-        if ($respCanBeCached && $rep->isValidCache(null, $etag)) {
+        if ($respCanBeCached && ControllerTools::isValidCache($rep, $etag)) {
             $this->setACAOHeader($rep);
 
             return $rep;
@@ -1093,7 +1098,7 @@ class serviceCtrl extends jController
 
         // Etag header and cache control
         $etag = $this->buildEtag('GetProjectConfig');
-        if ($this->canBeCached() && $rep->isValidCache(null, $etag)) {
+        if ($this->canBeCached() && ControllerTools::isValidCache($rep, $etag)) {
             $this->setACAOHeader($rep);
 
             return $rep;
@@ -1131,7 +1136,7 @@ class serviceCtrl extends jController
 
         // Etag header and cache control
         $etag = $this->buildEtag('GetKeyValueConfig');
-        if ($this->canBeCached() && $rep->isValidCache(null, $etag)) {
+        if ($this->canBeCached() && ControllerTools::isValidCache($rep, $etag)) {
             $this->setACAOHeader($rep);
 
             return $rep;
@@ -1248,7 +1253,7 @@ class serviceCtrl extends jController
 
         // Etag header and cache control
         $etag = $this->buildEtag('GetProj4-'.$authid, false);
-        if ($this->canBeCached() && $rep->isValidCache(null, $etag)) {
+        if ($this->canBeCached() && ControllerTools::isValidCache($rep, $etag)) {
             return $rep;
         }
 
@@ -1347,7 +1352,7 @@ class serviceCtrl extends jController
 
         // Token
         $data = $this->_getSelectionToken($this->iParam('repository'), $this->iParam('project'), $typename, $ids);
-        if ($this->canBeCached() && $rep->isValidCache(null, $data['token'])) {
+        if ($this->canBeCached() && ControllerTools::isValidCache($rep, $data['token'])) {
             return $rep;
         }
 
@@ -1399,7 +1404,7 @@ class serviceCtrl extends jController
 
         // Token
         $data = $this->_getFilterToken($this->iParam('repository'), $this->iParam('project'), $typename, $filter);
-        if ($this->canBeCached() && $rep->isValidCache(null, $data['token'])) {
+        if ($this->canBeCached() && ControllerTools::isValidCache($rep, $data['token'])) {
             return $rep;
         }
 

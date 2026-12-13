@@ -265,7 +265,8 @@ test.describe('Style parameter in GetFeatureInfo request', () => {
         expect(getFeatureInfoRequest.postData()).not.toMatch(/LEGEND_OFF/);
         let getFeatureInfoResponse = await getFeatureInfoRequest.response()
         expect(getFeatureInfoResponse?.headers()['content-type']).toContain('text/html');
-        expect(getFeatureInfoResponse?.headers()['content-length']).toBe('1875');
+        // The web server compresses the response, without Content-Length: check the decoded body size
+        expect((await getFeatureInfoResponse?.body())?.length).toBe(1875);
 
         // inspect feature toolbar, expect to find only one
         const popup = page.locator("#popupcontent > div.menu-content > div.lizmapPopupContent > div.lizmapPopupSingleFeature > div.lizmapPopupDiv div.container.popup_lizmap_dd")

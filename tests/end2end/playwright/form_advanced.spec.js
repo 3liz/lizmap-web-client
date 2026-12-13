@@ -1,27 +1,40 @@
 import { test, expect } from '@playwright/test';
 import { ProjectPage } from './pages/project';
+import { getAuthStorageStatePath } from './globals';
+
+/**
+ * Open the form_advanced project and the creation form of the form_advanced_point layer,
+ * with a point drawn on the map, as the form needs a geometry.
+ * @param {import('@playwright/test').Page} page The page
+ * @returns {Promise<ProjectPage>} The project page, with the form opened
+ */
+async function openFormAdvancedPointForm(page) {
+    const project = new ProjectPage(page, 'form_advanced');
+    const getMapRequestPromise = project.waitForGetMapRequest();
+    await project.open();
+    const getMapRequest = await getMapRequestPromise;
+    await getMapRequest.response();
+
+    const formRequest = await project.openEditingFormWithLayer('form_advanced_point');
+    await formRequest.response();
+
+    // Create the promise to wait for GetData response
+    const getDataPromise = page.waitForResponse(/jelix\/forms\/getdata/)
+
+    // Click on map as form needs a geometry
+    project.clickOnMapLegacy(410, 175);
+
+    // wait for the response completed
+    let getDataResponse = await getDataPromise;
+    await getDataResponse.finished();
+
+    return project;
+}
 
 test.describe('Advanced form', function () {
 
     test.beforeEach(async function ({ page }) {
-        const project = new ProjectPage(page, 'form_advanced');
-        const getMapRequestPromise = project.waitForGetMapRequest();
-        await project.open();
-        const getMapRequest = await getMapRequestPromise;
-        await getMapRequest.response();
-
-        const formRequest = await project.openEditingFormWithLayer('form_advanced_point');
-        await formRequest.response();
-
-        // Create the promise to wait for GetData response
-        const getDataPromise = page.waitForResponse(/jelix\/forms\/getdata/)
-
-        // Click on map as form needs a geometry
-        project.clickOnMapLegacy(410, 175);
-
-        // wait for the response completed
-        let getDataResponse = await getDataPromise;
-        await getDataResponse.finished();
+        await openFormAdvancedPointForm(page);
     });
 
     test('should toggle tab visibility when toggling checkbox @readonly', async function ({
@@ -87,6 +100,17 @@ test.describe('Advanced form', function () {
         await expect(
             page.locator('#jforms_view_edition-tabs > li:nth-child(2)')
         ).not.toBeVisible();
+    });
+
+    test('should evaluate the group visibility expressions without field @readonly', async function ({
+        page,
+    }) {
+        // The tabs are hidden for an anonymous user: the user is not in the admins group,
+        // and the expression of the never tab is always false
+        const tabs = page.locator('#jforms_view_edition-tabs > li');
+        await expect(tabs.filter({ hasText: 'admins_only' })).toBeHidden();
+        await expect(tabs.filter({ hasText: 'never' })).toBeHidden();
+        await expect(tabs.filter({ hasText: 'main' })).toBeVisible();
     });
 
     test('should have expression constraint on field @write', async function ({ page }) {
@@ -196,5 +220,21 @@ test.describe('Advanced form', function () {
         await expect(
             project.editingField('sousquartier').locator('option')
         ).toHaveCount(11);
+    });
+});
+
+test.describe('Advanced form - As admin', function () {
+    test.use({ storageState: getAuthStorageStatePath('admin') });
+
+    test.beforeEach(async function ({ page }) {
+        await openFormAdvancedPointForm(page);
+    });
+
+    test('should show the tab of the admins group @readonly', async function ({ page }) {
+        // The admin is in the admins group, the expression of the never tab is always false
+        const tabs = page.locator('#jforms_view_edition-tabs > li');
+        await expect(tabs.filter({ hasText: 'admins_only' })).toBeVisible();
+        await expect(tabs.filter({ hasText: 'never' })).toBeHidden();
+        await expect(tabs.filter({ hasText: 'main' })).toBeVisible();
     });
 });

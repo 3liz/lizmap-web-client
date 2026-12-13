@@ -547,14 +547,17 @@ class lizMapCtrl extends jController
             $rep->addStyle('#content.mobile #mini-dock', 'left:0px;');
         }
 
-        // legend = legend open at startup
+        // legend = layers panel opened at startup in the left panel,
+        // according to the l parameter and the startupDock or hideLegend options
         $l = $this->intParam('l', 1);
         if ($l == 0
-            || $lproj->getBooleanOption('hideLegend')
+            || !$lproj->isLayersPanelOpenedAtStartup()
         ) {
             $l = 0;
             $rep->setBodyAttributes(array('data-lizmap-hide-legend' => true));
         }
+        // ID of the left panel rendered opened, an empty string if none
+        $assign['openedDock'] = $l == 0 ? '' : 'switcher';
 
         // navbar
         $n = $this->intParam('n', 1);

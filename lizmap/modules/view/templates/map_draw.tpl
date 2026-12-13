@@ -2,7 +2,7 @@
     <h3>
         <span class="title">
             <button type="button" class="btn-draw-clear btn-close"
-                title="{@view~map.toolbar.content.stop@}" onclick="document.querySelector('#button-draw').click();"></button>
+                title="{@view~map.toolbar.content.stop@}" onclick="lizMap.mainLizmap.docks.close('draw');"></button>
             <svg>
                 <use href="{$j_basepath}assets/svg/sprite.svg?{$j_assetsRevision}#pencil"/>
             </svg>

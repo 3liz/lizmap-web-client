@@ -228,6 +228,45 @@ describe('OptionsConfig', function () {
         expect(opt.wms_single_request_for_all_layers).to.be.eq(true)
     })
 
+    it('startup panels', function () {
+        const baseOptions = {
+            "projection": {
+                "proj4": "+proj=longlat +datum=WGS84 +no_defs",
+                "ref": "EPSG:4326"
+            },
+            "bbox": ["-3.5", "-1.0", "3.5", "1.0"],
+            "mapScales": [10000, 500000],
+            "minScale": 10000,
+            "maxScale": 500000,
+            "initialExtent": [-3.5, -1.0, 3.5, 1.0],
+            "popupLocation": "dock",
+            "pointTolerance": 25,
+            "lineTolerance": 10,
+            "polygonTolerance": 5,
+            "datavizLocation": "dock",
+        };
+
+        // Not set: default behaviour
+        let opt = new OptionsConfig(baseOptions);
+        expect(opt.startupDock).to.be.null
+        expect(opt.startupMiniDock).to.be.eq('locate')
+        expect(opt.startupRightDock).to.be.null
+        expect(opt.startupBottomDock).to.be.null
+
+        // A panel ID, or an empty string to keep the location closed
+        opt = new OptionsConfig({
+            ...baseOptions,
+            "startupDock": "filter",
+            "startupMiniDock": "",
+            "startupRightDock": "dataviz",
+            "startupBottomDock": null,
+        });
+        expect(opt.startupDock).to.be.eq('filter')
+        expect(opt.startupMiniDock).to.be.eq('')
+        expect(opt.startupRightDock).to.be.eq('dataviz')
+        expect(opt.startupBottomDock).to.be.null
+    })
+
     it('ValidationError', function () {
         try {
             new OptionsConfig()

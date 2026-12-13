@@ -24,7 +24,7 @@ test.describe('WFS Requests @requests @readonly', () => {
         expect(response.headers()).toHaveProperty('etag');
         const etag = response.headers()['etag'];
         expect(etag).not.toBe('');
-        expect(etag).toHaveLength(43);
+        expect(etag).toMatch(/^(W\/)?"[0-9a-f]+-[0-9a-f]{40}"$/);
 
         // check body
         let body = await response.text();
@@ -81,7 +81,7 @@ test.describe('WFS Requests @requests @readonly', () => {
         expect(response.headers()).toHaveProperty('etag');
         const etag = response.headers()['etag'];
         expect(etag).not.toBe('');
-        expect(etag).toHaveLength(43);
+        expect(etag).toMatch(/^(W\/)?"[0-9a-f]+-[0-9a-f]{40}"$/);
 
         // check body
         let body = await response.text();
@@ -171,7 +171,7 @@ test.describe('WFS Requests @requests @readonly', () => {
         expect(response.headers()).toHaveProperty('etag');
         const etag = response.headers()['etag'];
         expect(etag).not.toBe('');
-        expect(etag).toHaveLength(43);
+        expect(etag).toMatch(/^(W\/)?"[0-9a-f]+-[0-9a-f]{40}"$/);
 
         // check body
         let body = await response.text();

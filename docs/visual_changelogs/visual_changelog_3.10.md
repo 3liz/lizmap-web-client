@@ -30,6 +30,8 @@ New feature to run several layout templates at once ([#6634](https://github.com/
 
 Added a **DXF export** tool, configurable via the plugin ([#6247](https://github.com/3liz/lizmap-web-client/pull/6247)).
 
+![img_dxf_export](media/3.10/dxf-export.gif)
+
 *Developed by [meyerlor](https://github.com/meyerlor)*
 
 ## Improvements

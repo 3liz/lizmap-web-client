@@ -458,3 +458,118 @@ test.describe('Theme and automatic permalink @readonly', () => {
         expect(url.hash).toContain('|Les%20quartiers|style2|1')
     });
 });
+
+test.describe('Theme and automatic permalink on page reload @readonly', () => {
+
+    test.beforeEach(async ({ page }) => {
+        // Count `mapthemechanged` events, including the ones fired during page load.
+        // The hook is reinstalled on every navigation, so the counter is reset on reload.
+        await page.addInitScript(() => {
+            window['_mapThemeChangedCount'] = 0;
+            window['_mapThemeChangedNames'] = [];
+            const timer = setInterval(() => {
+                const events = window['lizMap'] && window['lizMap'].events;
+                if (events && events.triggerEvent && !events['_mapThemeChangedHooked']) {
+                    events['_mapThemeChangedHooked'] = true;
+                    const original = events.triggerEvent.bind(events);
+                    events.triggerEvent = (type, evt) => {
+                        if (type === 'mapthemechanged') {
+                            window['_mapThemeChangedCount']++;
+                            window['_mapThemeChangedNames'].push(evt.name);
+                        }
+                        return original(type, evt);
+                    };
+                    clearInterval(timer);
+                }
+            }, 0);
+        });
+
+        // Force automatic permalink, and keep it forced across the reload.
+        await page.route('**/service/getProjectConfig*', async route => {
+            const response = await route.fetch();
+            const json = await response.json();
+            json.options['automatic_permalink'] = true;
+            await route.fulfill({ response, json });
+        });
+    });
+
+    test('first map theme tree state is reapplied on reload but keeps the restored layers', async ({ page }) => {
+        const project = new ProjectPage(page, 'theme');
+        const themeSelector = page.locator('#theme-selector');
+        const treeview = page.locator('lizmap-treeview');
+
+        // First load: the first map theme is applied, the automatic permalink writes
+        // the layers state into the URL hash and mapthemechanged is fired.
+        let getMapRequestPromise = project.waitForGetMapRequest();
+        await project.open();
+        await (await getMapRequestPromise).response();
+
+        await expect(themeSelector.getByText('theme1')).toContainClass('active');
+        await expect(treeview.getByTestId('Les quartiers').getByLabel('Les quartiers')).toBeChecked();
+        await expect.poll(() => page.evaluate(() => window['_mapThemeChangedCount'])).toBeGreaterThan(0);
+
+        // The user changes the layers selection away from the theme: uncheck "Les quartiers".
+        await treeview.getByTestId('Les quartiers').getByLabel('Les quartiers').uncheck();
+        // The automatic permalink records the new state in the URL hash.
+        await expect.poll(() => new URL(page.url()).hash).not.toContain('Les');
+
+        // Reload the page (F5). The automatic permalink hash is present from the start.
+        await page.reload();
+
+        // Regression #7595: the first map theme tree state is applied again, so groups
+        // are not all expanded...
+        await expect(treeview.getByTestId('group1').locator('> div.expandable')).not.toContainClass('expanded');
+        await expect(treeview.getByTestId('Les quartiers').locator('> div.expandable')).not.toContainClass('expanded');
+        await expect(treeview.getByTestId('group with subgroups').locator('> div.expandable')).not.toContainClass('expanded');
+
+        // ...but the layers selection restored by the permalink wins over the theme:
+        // the user's unchecked "Les quartiers" stays unchecked.
+        await expect(treeview.getByTestId('Les quartiers').getByLabel('Les quartiers')).not.toBeChecked();
+        await expect(treeview.getByTestId('group1').getByLabel('group1')).toBeChecked();
+
+        // The restored layers match no map theme: no theme is marked as active and
+        // mapthemechanged is not fired.
+        for (const themeName of ['theme1', 'theme2', 'theme3', 'theme4', 'theme5']) {
+            await expect(themeSelector.getByText(themeName, { exact: true })).not.toContainClass('active');
+        }
+        expect(await page.evaluate(() => window['_mapThemeChangedCount'])).toBe(0);
+    });
+
+    test('theme matching the restored layers is active on reload', async ({ page }) => {
+        const project = new ProjectPage(page, 'theme');
+        const themeSelector = page.locator('#theme-selector');
+        const treeview = page.locator('lizmap-treeview');
+
+        let getMapRequestPromise = project.waitForGetMapRequest();
+        await project.open();
+        await (await getMapRequestPromise).response();
+        await expect(themeSelector.getByText('theme1')).toContainClass('active');
+
+        // Select theme2, the automatic permalink records it in the URL hash.
+        await themeSelector.getByTitle('Select theme').click();
+        getMapRequestPromise = project.waitForGetMapRequest();
+        await themeSelector.getByText('theme2').click();
+        await (await getMapRequestPromise).response();
+        await expect(themeSelector.getByText('theme2')).toContainClass('active');
+        await expect.poll(() => new URL(page.url()).hash).toContain('|Les%20quartiers|style2|1');
+
+        // Reload the page (F5), the map is requested with the style of theme2
+        getMapRequestPromise = page.waitForRequest(
+            request => request.method() === 'GET'
+                && request.url().includes('GetMap')
+                && request.url().includes('quartiers')
+        );
+        await page.reload();
+        const getMapRequest = await getMapRequestPromise;
+        expect(new URL(getMapRequest.url()).searchParams.get('STYLES')).toBe('style2');
+
+        // The layers of theme2 are restored by the permalink...
+        await expect(treeview.getByTestId('Les quartiers').getByLabel('Les quartiers')).toBeChecked();
+        await expect(treeview.getByTestId('group1').getByLabel('group1')).not.toBeChecked();
+        // ...and theme2, not the first theme, is marked as active with its tree state.
+        await expect(themeSelector.getByText('theme2')).toContainClass('active');
+        await expect(themeSelector.getByText('theme1')).not.toContainClass('active');
+        await expect(treeview.getByTestId('group1').locator('> div.expandable')).toContainClass('expanded');
+        await expect.poll(() => page.evaluate(() => window['_mapThemeChangedNames'])).toEqual(['theme2']);
+    });
+});

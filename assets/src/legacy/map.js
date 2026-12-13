@@ -298,8 +298,7 @@ window.lizMap = function() {
             $('#content, #headermenu').addClass('mobile');
 
             // Hide switcher
-            if( $('#button-switcher').parent().hasClass('active') )
-                document.getElementById('button-switcher').click();
+            lizMap.mainLizmap.docks?.close('switcher');
 
             if( $('#menu').is(':visible'))
                 $('#menu').hide();
@@ -321,8 +320,7 @@ window.lizMap = function() {
             $('#content, #headermenu').removeClass('mobile');
 
             // Show switcher
-            if( !( $('#button-switcher').parent().hasClass('active') ) )
-                document.getElementById('button-switcher').click();
+            lizMap.mainLizmap.docks?.open('switcher');
 
             if( !$('#menu').is(':visible'))
                 $('#content span.ui-icon-open-menu').click();
@@ -859,10 +857,9 @@ window.lizMap = function() {
                 pcontent = '<div class="lizmapPopupContent noContent"><h4>'+lizDict['popup.msg.no.result']+'</h4></div>';
                 document.querySelector('#popupcontent div.menu-content').innerHTML = pcontent;
                 window.setTimeout(function(){
-                    if ( $('#mapmenu .nav-list > li.popupcontent').hasClass('active') &&
-                $('#popupcontent .lizmapPopupContent').hasClass('noContent') &&
+                    if ( $('#popupcontent .lizmapPopupContent').hasClass('noContent') &&
                 config.options.popupLocation != 'right-dock'){
-                        document.getElementById('button-popupcontent').click();
+                        lizMap.mainLizmap.docks.close('popupcontent');
                     }
                 },2000);
             }
@@ -873,13 +870,10 @@ window.lizMap = function() {
           && (!mCheckMobile() || ( mCheckMobile() && hasPopupContent ) )
           && (lastLonLatInfo == null || eventLonLatInfo.lon != lastLonLatInfo.lon || eventLonLatInfo.lat != lastLonLatInfo.lat)
             ){
-                document.getElementById('button-popupcontent').click();
+                lizMap.mainLizmap.docks.open('popupcontent');
             }
-            else if(
-                $('#mapmenu .nav-list > li.popupcontent').hasClass('active')
-          && ( mCheckMobile() && hasPopupContent )
-            ){
-                document.getElementById('button-popupcontent').click();
+            else if( mCheckMobile() && hasPopupContent ){
+                lizMap.mainLizmap.docks.close('popupcontent');
             }
         } else {
             // Hide previous popup
@@ -1666,9 +1660,7 @@ window.lizMap = function() {
                     if( 'popupLocation' in config.options && config.options.popupLocation != 'map' ){
                         var pcontent = '<div class="lizmapPopupContent"><h4>'+lizDict['popup.msg.no.result']+'</h4></div>';
                         document.querySelector('#popupcontent div.menu-content').innerHTML = pcontent;
-                        if ( $('#mapmenu .nav-list > li.popupcontent').hasClass('active') ){
-                            document.getElementById('button-popupcontent').click();
-                        }
+                        lizMap.mainLizmap.docks.close('popupcontent');
                         if ( !$('#mapmenu .nav-list > li.popupcontent').hasClass('active') ){
                             $('#mapmenu .nav-list > li.popupcontent').hide();
                         }
@@ -1948,7 +1940,7 @@ window.lizMap = function() {
         });
 
         document.getElementById('measure-stop').addEventListener('click', () => {
-            document.getElementById('button-measure').click();
+            lizMap.mainLizmap.docks.close('measure');
         });
 
         return measureControls;
@@ -2721,9 +2713,7 @@ window.lizMap = function() {
         if( dtype == 'minidock'){
             $('#mini-dock-content').append(docktab);
             $('#'+dname+' button.btn-close').click(function(){
-                if( $('#mapmenu .nav-list > li.'+dname).hasClass('active') ){
-                    document.querySelector(`#button-${dname}`).click()
-                }
+                lizMap.mainLizmap.docks.close(dname);
             });
         }
         else if( dtype == 'right-dock' )
@@ -2732,6 +2722,9 @@ window.lizMap = function() {
             $('#dock-content').append(docktab);
         else if( dtype == 'bottomdock' )
             $('#bottom-dock-content').append(docktab);
+
+        // Add the panel to the panels state, which dispatches the dock.added event
+        lizMap.mainLizmap.state.docks.add(dname, dtype);
     }
 
     /**
@@ -3582,58 +3575,22 @@ window.lizMap = function() {
                 initialPermalink: initialPermalink
             });
 
-            // Handle docks visibility
+            // Handle docks visibility: open or close the panel of the clicked menu item
             document.querySelector('#mapmenu .nav').addEventListener('click', evt => {
-                let dockType;
-                const liClicked = evt.target.closest('li');
-                if (!liClicked) {
+                const linkClicked = evt.target.closest('li > a[data-dockid]');
+                if (!linkClicked) {
                     return;
                 }
 
-                for (const className of liClicked.classList) {
-                    if (className.includes('nav-')) {
-                        dockType = className.split('nav-')[1];
-                    }
-                }
-
-                if (!dockType) {
+                // The menu item is not a panel one, like the home link
+                const docks = lizMap.mainLizmap.docks;
+                const dockId = linkClicked.dataset.dockid;
+                if (docks.getLocation(dockId) === null) {
                     return;
                 }
 
                 evt.preventDefault();
-
-                const linkClicked = evt.target.closest('a');
-                const dockId = linkClicked.dataset.dockid;
-                const parentElement = linkClicked.parentElement;
-                const wasActive = parentElement.classList.contains('active');
-
-                const dockContentSelector = dockType == 'minidock' ? '#mini-dock-content > div'
-                    : dockType == 'bottomdock' ? '#bottom-dock-content > div'
-                    : `#${dockType}-content > div`;
-                const dockEvent = dockType == 'right-dock' ? 'rightdock' : dockType;
-
-                // Manage the active docks othe same type that is not the current target
-                if ( !wasActive ) {
-                    // Hide all docks of the same type
-                    document.querySelectorAll(dockContentSelector).forEach(element => element.classList.add('hide'));
-                    // Remove active class from all other docks of the same type
-                    document.querySelectorAll(`#mapmenu .nav-${dockType}.active`).forEach(element => {
-                        element.classList.remove('active');
-                        lizMap.events.triggerEvent(dockEvent + 'closed', { 'id': element.querySelector('a').dataset.dockid });
-                    });
-                }
-
-                // Toggle active for target dock and show/hide the content container
-                parentElement.classList.toggle('active', !wasActive);
-                if (dockId) {
-                    document.getElementById(dockId).classList.toggle('hide', wasActive);
-                }
-
-                // Dispatch event for the target dock
-                const lizmapEvent = wasActive ? `${dockEvent}closed` : `${dockEvent}opened`;
-                lizMap.events.triggerEvent(lizmapEvent, { 'id': dockId });
-
-                return false;
+                docks.toggle(dockId);
             });
 
             // Toggle menu visibility
@@ -3750,13 +3707,12 @@ lizMap.events.on({
 
         // Update legend if mobile
         if( lizMap.checkMobile() ){
-            if( $('#button-switcher').parent().hasClass('active') )
-                document.getElementById('button-switcher').click();
+            lizMap.mainLizmap.docks.close('switcher');
         }
 
         // Connect dock close button
-        document.getElementById('dock-close').addEventListener('click', () => { document.querySelector('#mapmenu .nav-list > li.active.nav-dock a').click();});
-        document.getElementById('right-dock-close').addEventListener('click', () => { document.querySelector('#mapmenu .nav-list > li.active.nav-right-dock > a').click();});
+        document.getElementById('dock-close').addEventListener('click', () => lizMap.mainLizmap.docks.closeLocation('dock'));
+        document.getElementById('right-dock-close').addEventListener('click', () => lizMap.mainLizmap.docks.closeLocation('right-dock'));
     }
 });
 

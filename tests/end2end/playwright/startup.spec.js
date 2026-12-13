@@ -107,4 +107,26 @@ test.describe('Startup', () => {
 
         await expect(page.locator('#node-quartiers')).toHaveCount(1);
     });
+
+    test('Layer tree is built when the translations are slow to load', async ({ page }) => {
+        // Catch the page errors, like "lizDict is not defined"
+        /** @type {Error[]} */
+        const pageErrors = [];
+        page.on('pageerror', error => pageErrors.push(error));
+
+        // Delay the translations script, loaded after lizmap.js in the map page
+        await page.route('**/view/translate*', async route => {
+            await new Promise(resolve => setTimeout(resolve, 2000));
+            await route.continue();
+        });
+
+        const project = new ProjectPage(page, 'layer_legends');
+        await project.open();
+
+        // The application waited for the translations to build the layer tree
+        await expect(page.locator('#switcher lizmap-treeview ul li')).not.toHaveCount(0);
+        expect(pageErrors.map(error => error.message)).toEqual([]);
+
+        await page.unroute('**/view/translate*');
+    });
 });

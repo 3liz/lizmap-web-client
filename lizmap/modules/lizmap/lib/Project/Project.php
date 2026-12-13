@@ -650,6 +650,25 @@ class Project
     }
 
     /**
+     * Check if the layers panel is opened at startup in the left panel.
+     *
+     * The `startupDock` option, the panel opened at startup in the left panel,
+     * replaces the `hideLegend` option when it is set. The other panels
+     * of the left panel are opened at startup by JavaScript.
+     *
+     * @return bool true if the layers panel must be rendered opened
+     */
+    public function isLayersPanelOpenedAtStartup()
+    {
+        $startupDock = $this->getOption('startupDock');
+        if (is_string($startupDock)) {
+            return $startupDock === 'switcher';
+        }
+
+        return !$this->getBooleanOption('hideLegend');
+    }
+
+    /**
      * Check if the Panoramax tool is enabled and correctly configured.
      *
      * The tool is enabled when the `panoramax` option is true and the

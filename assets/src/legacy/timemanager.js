@@ -38,7 +38,7 @@ var lizTimemanager = function() {
             $('#tmLayers').text(tmLayerTitles.join(', '));
 
             $('#timemanager-menu button.btn-timemanager-clear').click(function() {
-                document.getElementById('button-timemanager').click();
+                lizMap.mainLizmap.docks.close('timemanager');
             });
 
             lizMap.events.on({

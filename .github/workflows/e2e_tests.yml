@@ -129,7 +129,7 @@ jobs:
 
           cat /tmp/test-qgis-server.json | jq .qgis_server_info
           qgis_info=$(cat /tmp/test-qgis-server.json | jq --raw-output '.qgis_server_info.error')
-          echo $qgis_info
+          echo "$qgis_info"
           if [[ "$qgis_info" != "null" ]]; then
               echo "Failed to retrieve QGIS server metadata"
               exit 1
@@ -231,24 +231,37 @@ jobs:
         run: |
           npx playwright test --grep @readonly --grep-invert @requests ${{ env.PLAYWRIGHT_OPTIONS }} --workers=2 --shard=${{ matrix.shard }}/3
 
+      # Dump the database after the "@readonly" tests and compare it with the reference dataset.
+      # This step never fails on a difference: it only records the result in the
+      # "db_diff" output ("0": no change, "1": the database was modified) and saves
+      # the diff as a patch, so that it can be uploaded as an artifact.
+      # The job fails later, in the "Database diff check after readonly tests" step.
       - name: Prepare the database diff from Playwright "@readonly" tests
+        id: db-diff
         if: |
           success() ||
           steps.test-playwright-requests.outcome != 'success' ||
           steps.test-playwright-read-only.outcome != 'success'
         run: |
           ./lizmap-ctl dump-pgsql-data
-          git diff --exit-code qgis-projects/tests/tests_dataset_data.sql
-          db_diff=$?
+          # The step runs with "bash -e": catch the exit code of "git diff",
+          # otherwise a difference would stop the script immediately.
+          # git diff --exit-code returns 0 (no change), 1 (changes) or >1 (git error).
+          db_diff=0
+          git diff --exit-code qgis-projects/tests/tests_dataset_data.sql || db_diff=$?
+          if [[ "$db_diff" -gt 1 ]]; then
+              echo "::error::git diff failed with exit code ${db_diff}"
+              exit "$db_diff"
+          fi
           echo "db_diff=${db_diff}" >> "$GITHUB_OUTPUT"
-          if [[ -z ${db_diff} ]]; then
-                echo "No updated files 👍"
+          if [[ "$db_diff" -eq 0 ]]; then
+              echo "No updated files 👍"
           else
-                echo "Updated files"
-                git diff qgis-projects/tests/tests_dataset_data.sql > qgis-projects/tests/tests_dataset_data.patch
-                git restore qgis-projects/tests/tests_dataset_data.sql
-                echo "::warning Git status is not clean after running tests about the DB"
-                exit 0
+              echo "Updated files"
+              git diff qgis-projects/tests/tests_dataset_data.sql > qgis-projects/tests/tests_dataset_data.patch
+              # Restore the reference dataset, so that the next steps start from a clean state
+              git restore qgis-projects/tests/tests_dataset_data.sql
+              echo "::warning::The database was modified by the @readonly tests, see the DB-diff-read-only artifact"
           fi
 
       - name: Upload DB results
@@ -260,8 +273,9 @@ jobs:
         with:
           name: ${{ matrix.name }}-shard${{ matrix.shard }}-DB-diff-read-only
           if-no-files-found: 'ignore'
+          # Must match the patch file written by the "db-diff" step
           path: |
-            ${{ github.workspace }}/tests/qgis-projects/tests/tests_dataset.patch
+            ${{ github.workspace }}/tests/qgis-projects/tests/tests_dataset_data.patch
 
       - name: Check about updated files after read only tests
         if: |
@@ -311,11 +325,11 @@ jobs:
         working-directory: tests
         run: |
           find . -type d -name "test-results"
-          echo $GITHUB_WORKSPACE
+          echo "$GITHUB_WORKSPACE"
           echo ${{ github.workspace }}
           echo ${{ github.workspace }}/tests/end2end/test-results/
           # XXX: these directory may not exists !!!!!
-          ls -l $GITHUB_WORKSPACE/tests/end2end/test-results/  || true
+          ls -l "$GITHUB_WORKSPACE/tests/end2end/test-results/" || true
           ls ${{ github.workspace }}/tests/end2end/test-results/ || true
 
       - name: Send screenshots if necessary about all Playwright tests, if one failed
@@ -378,10 +392,10 @@ jobs:
         run: |
           mkdir -p /tmp/e2e/lwc
           mkdir -p /tmp/e2e/docker
-          docker logs lizmap${{ env.LZMBRANCH }}_test_qgis &> /tmp/e2e/docker/qgis-server.log | true
-          docker logs lizmap${{ env.LZMBRANCH }}_test_qgis_rpc &> /tmp/e2e/docker/qgis-server-rpc.log | true
-          docker logs lizmap${{ env.LZMBRANCH }}_test_php &> /tmp/e2e/docker/php.log | true
-          docker logs lizmap${{ env.LZMBRANCH }}_test_nginx &> /tmp/e2e/docker/nginx.log | true
+          docker logs lizmap${{ env.LZMBRANCH }}_test_qgis &> /tmp/e2e/docker/qgis-server.log || true
+          docker logs lizmap${{ env.LZMBRANCH }}_test_qgis_rpc &> /tmp/e2e/docker/qgis-server-rpc.log || true
+          docker logs lizmap${{ env.LZMBRANCH }}_test_php &> /tmp/e2e/docker/php.log || true
+          docker logs lizmap${{ env.LZMBRANCH }}_test_nginx &> /tmp/e2e/docker/nginx.log || true
           cp -r ../lizmap/var/log /tmp/e2e/lwc/
 
       - name: Upload all logs as artifact
@@ -392,9 +406,15 @@ jobs:
           path: |
             /tmp/e2e/
 
+      # Fail the job if the "@readonly" tests modified the database.
+      # Runs at the end of the job, so that the other tests still run and the logs
+      # and the DB patch are uploaded before. Also runs when earlier tests failed,
+      # so that a DB modification is always reported.
       - name: Database diff check after readonly tests
-        run:
-          exit ${{ env.db_diff }}
+        if: ${{ !cancelled() && steps.db-diff.outputs.db_diff == '1' }}
+        run: |
+          echo "::error::The @readonly tests modified the database, see the DB-diff-read-only artifact"
+          exit 1
 
       - name: Fail the job if BATS tests failed
         if: steps.bats-tests.outcome == 'failure'

@@ -548,6 +548,40 @@ class ProjectTest extends TestCase
         $this->assertEquals($gKey, $proj->getGoogleKey());
     }
 
+    /**
+     * Options of the left panel opened at startup, and the expected layers panel state.
+     *
+     * @return array the project options and whether the layers panel is opened
+     */
+    public static function getLayersPanelOpenedAtStartupData()
+    {
+        return array(
+            'default' => array(array(), true),
+            'hideLegend False' => array(array('hideLegend' => 'False'), true),
+            'hideLegend True' => array(array('hideLegend' => 'True'), false),
+            'startupDock switcher' => array(array('startupDock' => 'switcher'), true),
+            'startupDock filter' => array(array('startupDock' => 'filter'), false),
+            'startupDock empty' => array(array('startupDock' => ''), false),
+            'startupDock null' => array(array('startupDock' => null, 'hideLegend' => 'True'), false),
+            'startupDock replaces hideLegend' => array(array('startupDock' => 'switcher', 'hideLegend' => 'True'), true),
+        );
+    }
+
+    /**
+     * Check if the layers panel is opened at startup, according to the startupDock and hideLegend options.
+     *
+     * @param array $options  the project options
+     * @param bool  $expected true if the layers panel must be opened
+     */
+    #[DataProvider('getLayersPanelOpenedAtStartupData')]
+    public function testIsLayersPanelOpenedAtStartup(array $options, bool $expected): void
+    {
+        $config = new Project\ProjectConfig((object) array('options' => (object) $options));
+        $proj = new ProjectForTests();
+        $proj->setCfg($config);
+        $this->assertSame($expected, $proj->isLayersPanelOpenedAtStartup());
+    }
+
     public static function getCheckAclData()
     {
         $result1 = array('lizmap.repositories.view' => false);

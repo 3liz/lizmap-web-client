@@ -30,6 +30,8 @@ Nouvelle fonctionnalité pour lancer plusieurs mises en page en une seule fois (
 
 Ajout d'un outil d'**export DXF**, configurable via le plugin ([#6247](https://github.com/3liz/lizmap-web-client/pull/6247)).
 
+![img_dxf_export](media/3.10/dxf-export.gif)
+
 *Développé par [meyerlor](https://github.com/meyerlor)*
 
 ## Améliorations

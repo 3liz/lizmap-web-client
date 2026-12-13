@@ -24,7 +24,7 @@ export default class Tooltip extends HTMLElement {
         `;
 
         document.querySelector(".btn-tooltip-layer-clear").addEventListener('click', () => {
-            document.getElementById('button-tooltip-layer').click();
+            mainLizmap.docks.close('tooltip-layer');
         });
 
         lizMap.events.on({
