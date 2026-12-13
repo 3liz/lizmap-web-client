@@ -2,40 +2,43 @@
 import { test, expect } from '@playwright/test';
 import { ProjectPage } from './pages/project.js';
 
-const MOCK_CAPABILITIES_XML = `<?xml version="1.0" encoding="UTF-8"?>
-<WMS_Capabilities version="1.3.0" xmlns="http://opengis.net">
-  <Service>
-    <Name>WMS</Name>
-    <Title>Mock External WMS</Title>
-  </Service>
-  <Capability>
-    <Layer>
-      <Title>Mock External WMS</Title>
-      <Layer>
-        <Title>Group Alpha</Title>
-        <Layer queryable="1">
-          <Name>layer_zeta</Name>
-          <Title>Zeta Layer</Title>
-          <CRS>EPSG:3857</CRS>
-          <BoundingBox CRS="EPSG:3857" minx="-100000" miny="-100000" maxx="100000" maxy="100000"/>
-        </Layer>
-        <Layer queryable="1">
-          <Name>layer_alpha</Name>
-          <Title>Alpha Layer</Title>
-          <CRS>EPSG:3857</CRS>
-          <BoundingBox CRS="EPSG:3857" minx="-50000" miny="-50000" maxx="50000" maxy="50000"/>
-        </Layer>
-      </Layer>
-    </Layer>
-  </Capability>
-</WMS_Capabilities>`;
+const MOCK_CAPABILITIES_XML = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<WMS_Capabilities version="1.3.0" xmlns="http://opengis.net">',
+    '  <Service>',
+    '    <Name>WMS</Name>',
+    '    <Title>Mock External WMS</Title>',
+    '  </Service>',
+    '  <Capability>',
+    '    <Layer>',
+    '      <Title>Mock External WMS</Title>',
+    '      <Layer>',
+    '        <Title>Group Alpha</Title>',
+    '        <Layer queryable="1">',
+    '          <Name>layer_zeta</Name>',
+    '          <Title>Zeta Layer</Title>',
+    '          <CRS>EPSG:3857</CRS>',
+    '          <BoundingBox CRS="EPSG:3857" minx="-100000" miny="-100000" maxx="100000" maxy="100000"/>',
+    '        </Layer>',
+    '        <Layer queryable="1">',
+    '          <Name>layer_alpha</Name>',
+    '          <Title>Alpha Layer</Title>',
+    '          <CRS>EPSG:3857</CRS>',
+    '          <BoundingBox CRS="EPSG:3857" minx="-50000" miny="-50000" maxx="50000" maxy="50000"/>',
+    '        </Layer>',
+    '      </Layer>',
+    '    </Layer>',
+    '  </Capability>',
+    '</WMS_Capabilities>'
+].join('\n');
 
 const MOCK_PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
 test.describe('External WMS layer tree tool', () => {
     test('Add, inspect, and remove external WMS layer from layer tree', {
         tag: '@readonly',
     }, async ({ page }) => {
-        await page.route('https://example.org**', async (route) => {
+        await page.route('**/mock-wms**', async (route) => {
             const url = route.request().url();
             if (/GetCapabilities/i.test(url)) {
                 await route.fulfill({
