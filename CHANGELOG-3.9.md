@@ -12,6 +12,7 @@ with some extra keywords: backend, tests, test, translation, funders, important
 
 * **[Klein und Leber GbR](https://www.gisgeometer.de/)** with @meyerlor
 * **[Conseil Départemental du Calvados](https://www.calvados.fr/)**
+* **[Municipality of Arraiolos](https://www.cm-arraiolos.pt/)** with @josemvm
 
 ### Added
 
@@ -24,6 +25,25 @@ with some extra keywords: backend, tests, test, translation, funders, important
 * lizmap-features-table: Read the attributes when the element is connected #7571
 * Selection, Attribute table and layer metadata: The export tooltips was not well managed #7574⁠
 * WFS - Keep the EXP_FILTER with FEATUREID and BBOX #7582⁠
+* When lizmap_search is not defined, the search input was still displayed #7594
+* Digitizing: convert circles to polygons on export #7591⁠ fixes #4235
+* Clean HTML esperluette #7472
+* Mobile locate-by-layer placeholder for 'Optional group by' selectors #7597 fixes #3841
+* Clear search button visibility and position in mobile mode #7598⁠ fixes #6759
+* HTTP cache: keep the ETag when the web server compresses responses #7638
+* Add north arrow to reset and lock map rotation #7626
+* Proxy - Do not send the Content-Type header twice #7665⁠
+* Edition - Evaluate all the group visibility expressions of the forms #7659 fixes #7645
+
+### Tests
+
+* Upgrade Playwright to version 1.65
+
+### Backend
+
+* Upgrade Jelix to version 1.8.31
+* Upgrade rspack to version 2.3
+* Remove OL2 unload listeners, now blocked by Chrome #7618
 
 ## 3.9.13 - 2026-11-23
 
