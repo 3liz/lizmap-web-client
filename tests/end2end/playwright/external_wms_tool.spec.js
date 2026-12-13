@@ -38,8 +38,13 @@ test.describe('External WMS tool @readonly', () => {
         const project = new ProjectPage(page, 'external_wms_layer');
         await project.open();
 
+        if (!(await page.locator('#switcher').isVisible())) {
+            await page.locator('#button-switcher').click();
+        }
+
         await page.locator('lizmap-external-wms button').click();
         const drawer = page.locator('.lizmap-external-wms-drawer');
+
         await drawer.locator('.ext-wms-url-input').fill('https://' + ['liz', 'lizmap', 'com'].join('.') + '/wms');
         await drawer.locator('button').first().click();
 
