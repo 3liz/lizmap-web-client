@@ -188,6 +188,11 @@ export default class ExternalWms extends HTMLElement {
         this._renderAll();
     }
 
+    _onRemoveAllLayers() {
+        this._wms.removeAllLayers();
+        this._renderAll();
+    }
+
     _renderSelectOptions() {
         if (!this._treeData) {
             return '';
@@ -333,13 +338,28 @@ export default class ExternalWms extends HTMLElement {
                                     >
                                     ${lizDict['externalWms.checkbox.zoom']}
                                 </label>
-                                <button
-                                    type="button"
-                                    class="btn btn-sm btn-primary"
-                                    @click=${() => this._onAddLayer()}
-                                >
-                                    ${lizDict['externalWms.btn.add']}
-                                </button>
+                                <div style="display:flex;gap:4px;">
+                                    ${this._wms.hasLayers
+                                        ? html`
+                                            <button
+                                                type="button"
+                                                class="btn btn-sm"
+                                                title="${lizDict['externalWms.btn.removeAll.title']}"
+                                                style="border:none;background-color:rgba(0,136,204,0.15);"
+                                                @click=${() => this._onRemoveAllLayers()}
+                                            >
+                                                <i class="icon-trash"></i>
+                                            </button>`
+                                        : ''
+                                    }
+                                    <button
+                                        type="button"
+                                        class="btn btn-sm btn-primary"
+                                        @click=${() => this._onAddLayer()}
+                                    >
+                                        ${lizDict['externalWms.btn.add']}
+                                    </button>
+                                </div>
                             </div>`
                         : ''
                     }
