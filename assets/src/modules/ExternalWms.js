@@ -416,4 +416,21 @@ export default class ExternalWms {
         view.cancelAnimations();
         view.fit(targetExt, { padding: new Array(4).fill(50), duration: 500, maxZoom: 18 });
     }
+
+    /**
+     * Whether at least one external WMS layer has been added.
+     * @returns {boolean} True if there are added layers
+     */
+    get hasLayers() {
+        return this._addedLayers.length > 0;
+    }
+
+    /**
+     * Remove all added external WMS layers and clean up their external groups.
+     */
+    removeAllLayers() {
+        for (const item of [...this._addedLayers]) {
+            this.removeLayer(item.title);
+        }
+    }
 }
