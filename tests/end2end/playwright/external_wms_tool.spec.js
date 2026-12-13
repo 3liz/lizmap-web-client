@@ -1,6 +1,7 @@
 // @ts-check
 import { test, expect } from '@playwright/test';
-import { ProjectPage } from './pages/project.js';
+import { ProjectPage } from './pages/project';
+import { playwrightTestFile } from './globals';
 
 const MOCK_XML = [
     '<?xml version="1.0" encoding="UTF-8"?>',
@@ -14,49 +15,42 @@ const MOCK_XML = [
     '  </Layer></Layer></Capability>',
     '</WMS_Capabilities>'
 ].join('');
-const MOCK_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
-
-test.describe('External WMS tool', () => {
-    test('Add, inspect and remove external WMS layer', { tag: '@readonly' }, async ({ page }) => {
-        await page.route('**/*mock-wms*', async (route) => {
+test.describe('External WMS tool @readonly', () => {
+    test('Add, inspect and remove external WMS layer', async ({ page }) => {
+        await page.route(/liz\.lizmap\.com/, async (route) => {
             const isCap = /GetCapabilities/i.test(route.request().url());
             await route.fulfill({
                 status: 200,
                 headers: { 'Access-Control-Allow-Origin': '*' },
                 contentType: isCap ? 'text/xml' : 'image/png',
-                body: isCap ? MOCK_XML : MOCK_PNG,
+                body: isCap ? MOCK_XML : undefined,
+                path: isCap ? undefined : playwrightTestFile('mock', 'transparent_tile.png'),
             });
         });
 
-        await test.step('Open project', async () => {
-            const project = new ProjectPage(page, 'montpellier');
-            await project.open();
-        });
+        const project = new ProjectPage(page, 'external_wms_layer');
+        await project.open();
 
+        await page.locator('lizmap-external-wms button').click();
         const drawer = page.locator('.lizmap-external-wms-drawer');
-        await test.step('Open drawer and fetch capabilities', async () => {
-            await page.locator('lizmap-external-wms button').click();
-            await drawer.locator('.ext-wms-url-input').fill('http://localhost:8130/mock-wms');
-            await drawer.locator('button').first().click();
-        });
+        await drawer.locator('.ext-wms-url-input').fill('https://lizmap.com');
+        await drawer.locator('button').first().click();
 
         const select = drawer.locator('.ext-wms-select');
-        await test.step('Verify sorted options and add layer', async () => {
-            await expect(select).toBeVisible();
-            const opts = await select.locator('optgroup[label="Group A"] option').allTextContents();
-            expect(opts[0]).toContain('Alpha Layer');
-            expect(opts[1]).toContain('Zeta Layer');
-            await select.selectOption('l_a');
-            await drawer.locator('button.btn-primary').click();
-        });
+        await expect(select).toBeVisible();
+        const opts = await select.locator('optgroup[label="Group A"] option').allTextContents();
+        expect(opts[0]).toContain('Alpha Layer');
+        expect(opts[1]).toContain('Zeta Layer');
 
-        await test.step('Inspect and remove layer in treeview', async () => {
-            const item = page.locator('lizmap-treeview li[data-testid="ol-Alpha Layer"]');
-            await expect(item).toBeVisible();
-            await item.locator('.layer-actions .icon-info-sign').click();
-            await expect(page.locator('#sub-dock')).toContainText('Alpha Layer');
-            await item.locator('.layer-actions button').click();
-            await expect(item).not.toBeVisible();
-        });
+        await select.selectOption('l_a');
+        await drawer.locator('button.btn-primary').click();
+
+        const item = page.locator('lizmap-treeview li[data-testid="ol-Alpha Layer"]');
+        await expect(item).toBeVisible();
+        await item.locator('.layer-actions .icon-info-sign').click();
+        await expect(page.locator('#sub-dock')).toContainText('Alpha Layer');
+
+        await item.locator('.layer-actions button').click();
+        await expect(item).not.toBeVisible();
     });
 });
