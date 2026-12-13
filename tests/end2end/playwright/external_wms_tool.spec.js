@@ -43,12 +43,14 @@ test.describe('External WMS layer tree tool', () => {
             if (/GetCapabilities/i.test(url)) {
                 await route.fulfill({
                     status: 200,
-                    contentType: 'application/xml',
+                    headers: { 'Access-Control-Allow-Origin': '*' },
+                    contentType: 'text/xml',
                     body: MOCK_CAPABILITIES_XML,
                 });
             } else {
                 await route.fulfill({
                     status: 200,
+                    headers: { 'Access-Control-Allow-Origin': '*' },
                     contentType: 'image/png',
                     body: Buffer.from(MOCK_PNG_BASE64, 'base64'),
                 });
@@ -68,10 +70,14 @@ test.describe('External WMS layer tree tool', () => {
 
         const mockUrl = new URL('/mock-wms', page.url()).toString();
         await urlInput.fill(mockUrl);
+        await expect(urlInput).toHaveValue(mockUrl);
         await drawer.locator('button').first().click();
 
         const select = drawer.locator('.ext-wms-select');
-        await expect(select).toBeVisible();
+        await expect(select, async () => {
+            const txt = await drawer.innerText();
+            expect(txt, `Drawer content: ${txt}`).toContain('Mock External WMS');
+        }).toBeVisible();
 
         // Verify alphabetical sorting inside Group Alpha (Alpha Layer before Zeta Layer)
         const optionTexts = await select.locator('optgroup[label="Group Alpha"] option').allTextContents();
