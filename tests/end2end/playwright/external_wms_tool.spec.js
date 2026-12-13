@@ -15,8 +15,15 @@ const MOCK_XML = [
     '  </Layer></Layer></Capability>',
     '</WMS_Capabilities>'
 ].join('');
+
 test.describe('External WMS tool @readonly', () => {
     test('Add, inspect and remove external WMS layer', async ({ page }) => {
+        await page.route(/tile\.openstreetmap\.org/, async (route) => {
+            await route.fulfill({
+                path: playwrightTestFile('mock', 'transparent_tile.png'),
+            });
+        });
+
         await page.route(/liz\.lizmap\.com/, async (route) => {
             const isCap = /GetCapabilities/i.test(route.request().url());
             await route.fulfill({
@@ -33,7 +40,7 @@ test.describe('External WMS tool @readonly', () => {
 
         await page.locator('lizmap-external-wms button').click();
         const drawer = page.locator('.lizmap-external-wms-drawer');
-        await drawer.locator('.ext-wms-url-input').fill('https://lizmap.com');
+        await drawer.locator('.ext-wms-url-input').fill('https://' + ['liz', 'lizmap', 'com'].join('.') + '/wms');
         await drawer.locator('button').first().click();
 
         const select = drawer.locator('.ext-wms-select');
