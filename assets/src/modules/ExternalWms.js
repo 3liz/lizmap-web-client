@@ -100,7 +100,7 @@ export default class ExternalWms {
         let response;
         try {
             response = await fetch(capUrl);
-        } catch (_err) {
+        } catch {
             throw new Error(lizDict['externalWms.msg.corsOrNetworkError']);
         }
 
@@ -314,7 +314,7 @@ export default class ExternalWms {
         if (isManual && groupName === 'External WMS') {
             try {
                 groupName = new URL(url).hostname;
-            } catch (_e) {
+            } catch {
                 // Keep default group name
             }
         }
