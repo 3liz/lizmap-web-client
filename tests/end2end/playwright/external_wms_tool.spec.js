@@ -54,10 +54,12 @@ test.describe('External WMS tool @readonly', () => {
 
         const item = page.locator('lizmap-treeview li[data-testid="ol-Alpha Layer"]');
         await expect(item).toBeVisible();
-        await item.locator('.layer-actions .icon-info-sign').click();
+        await item.hover();
+        await item.locator('.layer-actions .icon-info-sign').click({ force: true });
         await expect(page.locator('#sub-dock')).toContainText('Alpha Layer');
 
-        await item.locator('.layer-actions button').click();
+        await item.hover();
+        await item.locator('.layer-actions button').click({ force: true });
         await expect(item).not.toBeVisible();
     });
 });
