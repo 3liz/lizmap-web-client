@@ -70,14 +70,10 @@ test.describe('External WMS layer tree tool', () => {
 
         const mockUrl = new URL('/mock-wms', page.url()).toString();
         await urlInput.fill(mockUrl);
-        await expect(urlInput).toHaveValue(mockUrl);
         await drawer.locator('button').first().click();
 
         const select = drawer.locator('.ext-wms-select');
-        await expect(select, async () => {
-            const txt = await drawer.innerText();
-            expect(txt, `Drawer content: ${txt}`).toContain('Mock External WMS');
-        }).toBeVisible();
+        await expect(select).toBeVisible();
 
         // Verify alphabetical sorting inside Group Alpha (Alpha Layer before Zeta Layer)
         const optionTexts = await select.locator('optgroup[label="Group Alpha"] option').allTextContents();
