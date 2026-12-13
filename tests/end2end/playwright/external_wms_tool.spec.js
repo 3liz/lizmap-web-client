@@ -2,7 +2,18 @@
 import { test, expect } from '@playwright/test';
 import { ProjectPage } from './pages/project.js';
 
-const MOCK_XML = '<?xml version="1.0" encoding="UTF-8"?><WMS_Capabilities version="1.3.0"><Service><Name>WMS</Name><Title>Mock WMS</Title></Service><Capability><Layer><Title>Mock WMS</Title><Layer><Title>Group A</Title><Layer queryable="1"><Name>l_z</Name><Title>Zeta Layer</Title><CRS>EPSG:3857</CRS><BoundingBox CRS="EPSG:3857" minx="-1000" miny="-1000" maxx="1000" maxy="1000"/></Layer><Layer queryable="1"><Name>l_a</Name><Title>Alpha Layer</Title><CRS>EPSG:3857</CRS><BoundingBox CRS="EPSG:3857" minx="-500" miny="-500" maxx="500" maxy="500"/></Layer></Layer></Layer></Capability></WMS_Capabilities>';
+const MOCK_XML = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<WMS_Capabilities version="1.3.0">',
+    '  <Service><Name>WMS</Name><Title>Mock WMS</Title></Service>',
+    '  <Capability><Layer><Title>Mock WMS</Title><Layer><Title>Group A</Title>',
+    '    <Layer queryable="1"><Name>l_z</Name><Title>Zeta Layer</Title><CRS>EPSG:3857</CRS>',
+    '      <BoundingBox CRS="EPSG:3857" minx="-1000" miny="-1000" maxx="1000" maxy="1000"/></Layer>',
+    '    <Layer queryable="1"><Name>l_a</Name><Title>Alpha Layer</Title><CRS>EPSG:3857</CRS>',
+    '      <BoundingBox CRS="EPSG:3857" minx="-500" miny="-500" maxx="500" maxy="500"/></Layer>',
+    '  </Layer></Layer></Capability>',
+    '</WMS_Capabilities>'
+].join('');
 const MOCK_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
 test.describe('External WMS tool', () => {
