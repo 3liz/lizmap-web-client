@@ -4,7 +4,7 @@ import { ProjectPage } from './pages/project.js';
 
 const MOCK_CAPABILITIES_XML = [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    '<WMS_Capabilities version="1.3.0" xmlns="http://opengis.net">',
+    '<WMS_Capabilities version="1.3.0">',
     '  <Service>',
     '    <Name>WMS</Name>',
     '    <Title>Mock External WMS</Title>',
@@ -38,12 +38,12 @@ test.describe('External WMS layer tree tool', () => {
     test('Add, inspect, and remove external WMS layer from layer tree', {
         tag: '@readonly',
     }, async ({ page }) => {
-        await page.route('**/mock-wms**', async (route) => {
+        await page.route('**/*mock-wms*', async (route) => {
             const url = route.request().url();
             if (/GetCapabilities/i.test(url)) {
                 await route.fulfill({
                     status: 200,
-                    contentType: 'text/xml',
+                    contentType: 'application/xml',
                     body: MOCK_CAPABILITIES_XML,
                 });
             } else {
@@ -66,7 +66,8 @@ test.describe('External WMS layer tree tool', () => {
         const urlInput = drawer.locator('.ext-wms-url-input');
         await expect(urlInput).toBeVisible();
 
-        await urlInput.fill('https://example.org');
+        const mockUrl = new URL('/mock-wms', page.url()).toString();
+        await urlInput.fill(mockUrl);
         await drawer.locator('button').first().click();
 
         const select = drawer.locator('.ext-wms-select');
