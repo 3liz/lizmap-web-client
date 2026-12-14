@@ -491,6 +491,77 @@ table.user-groups-list td {
     vertical-align: middle;
 }
 
+/* Users list: search and view forms, number of users, table */
+.users-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem 2rem;
+    margin-bottom: 1rem;
+}
+
+.users-filters .input-group {
+    max-width: 26rem;
+}
+
+.users-list-count {
+    margin-bottom: 0.5rem;
+    color: var(--color-admin-muted);
+}
+
+table.users-list {
+    margin-bottom: 0;
+}
+
+table.users-list td {
+    vertical-align: middle;
+}
+
+table.users-list td.users-list-empty {
+    padding: 1.5rem;
+    text-align: center;
+    color: var(--color-admin-muted);
+}
+
+table.users-list .users-list-login,
+table.users-list .users-list-phonenumber,
+table.users-list .users-list-status {
+    white-space: nowrap;
+}
+
+table.users-list a.users-list-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-weight: bold;
+    color: var(--color-admin-accent);
+    text-decoration: none;
+}
+
+table.users-list span.users-list-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+table.users-list a.users-list-name:hover > span:last-child {
+    text-decoration: underline;
+}
+
+table.users-list .sort-link {
+    color: inherit;
+    text-decoration: none;
+}
+
+table.users-list .sort-link.sorted-asc::after {
+    content: " \25B2";
+    font-size: 0.7em;
+}
+
+table.users-list .sort-link.sorted-desc::after {
+    content: " \25BC";
+    font-size: 0.7em;
+}
+
 /* Round badge with the initials of the user */
 .user-initials {
     display: inline-flex;
