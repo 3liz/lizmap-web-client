@@ -13,6 +13,7 @@ with some extra keywords: backend, tests, test, translation, funders, important
 * **[Klein und Leber GbR](https://www.gisgeometer.de/)** with @meyerlor
 * **[Conseil Départemental du Calvados](https://www.calvados.fr/)**
 * **[Municipality of Arraiolos](https://www.cm-arraiolos.pt/)** with @josemvm
+* **[L'Établissement Public Foncier Local des territoires Oise & Aisne](https://www.epflo.fr/)**
 
 ### Added
 
@@ -30,6 +31,8 @@ with some extra keywords: backend, tests, test, translation, funders, important
 * Clean HTML esperluette #7472
 * Mobile locate-by-layer placeholder for 'Optional group by' selectors #7597 fixes #3841
 * Clear search button visibility and position in mobile mode #7598⁠ fixes #6759
+* Attribute table: add horizontal scrollbar to attribute table tabs #7613 fixes #1134
+* Popup: external WMS layers no longer block other popups #7619⁠
 * HTTP cache: keep the ETag when the web server compresses responses #7638
 * Add north arrow to reset and lock map rotation #7626
 * Proxy - Do not send the Content-Type header twice #7665⁠
