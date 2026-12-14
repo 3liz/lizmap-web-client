@@ -55,6 +55,7 @@ test.describe('Administration - users list', {
         await page.locator('#user-list-filter').press('Enter');
         await expect(page.locator('table.users-list tbody tr')).toHaveCount(4);
         await expect(page.locator('#user-list-filter')).toHaveValue('KISS');
+        await expect(page.locator('.users-list-count')).toHaveText(/Users: 4 out of \d+/);
 
         // in the last name
         await page.locator('#user-list-filter').fill('Testadiferro');
@@ -68,15 +69,37 @@ test.describe('Administration - users list', {
         await expect(page.locator('.users-list-empty')).toHaveText('No user matches this search.');
     });
 
-    test('Sorting', async ({ page }) => {
+    test('Sorting on one column', async ({ page }) => {
+        /**
+         * Last names of the rows of the list
+         * @returns {Promise<string[]>} The last names, in display order
+         */
+        const lastNames = async () => page.locator('table.users-list tbody td.users-list-lastname').allTextContents()
+            .then(names => names.map(name => name.trim()));
+
+        await page.locator('#user-list-filter').fill('KISS');
+        await page.locator('#user-list-filter').press('Enter');
+
+        const loginHeader = page.locator('table.users-list thead th.users-list-login a');
         const lastNameHeader = page.locator('table.users-list thead th.users-list-lastname a');
-        await expect(lastNameHeader).not.toHaveClass(/sorted-/);
+
+        // first click: ascending order on the last name only (listOrderOnOneProperty), with the search
         await lastNameHeader.click();
         await expect(lastNameHeader).toHaveClass(/sorted-asc/);
+        await expect(loginHeader).not.toHaveClass(/sorted-/);
+        await expect(page.locator('#user-list-filter')).toHaveValue('KISS');
+        const ascending = await lastNames();
+        expect(ascending).toHaveLength(4);
+        expect(ascending).toEqual([...ascending].sort((a, b) => a.localeCompare(b)));
+
+        // second click: descending order
         await lastNameHeader.click();
         await expect(lastNameHeader).toHaveClass(/sorted-desc/);
-        // third click: the column is removed from the sorting (sorting stored in the session)
-        await lastNameHeader.click();
+        expect(await lastNames()).toEqual([...ascending].reverse());
+
+        // back to the default sorting (stored in the session)
+        await loginHeader.click();
+        await expect(loginHeader).toHaveClass(/sorted-asc/);
         await expect(lastNameHeader).not.toHaveClass(/sorted-/);
     });
 });
