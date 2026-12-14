@@ -2,19 +2,19 @@
 
 <h1>{@admin~admin.configuration.h1@}</h1>
 
-<div class="container">
-  <div>
-    <h2>{@admin~admin.generic.h2@}</h2>
-    <dl>
-      <dt>{@admin~admin.generic.version.number.label@}</dt><dd>{$version}</dd>
-    </dl>
-  </div>
+<div>
+  <section class="admin-section card">
+    <h2 class="card-header">{@admin~admin.generic.h2@}</h2>
+    <table class="table services-table">
+      <tr><th>{@admin~admin.generic.version.number.label@}</th><td>{$version}</td></tr>
+    </table>
+  </section>
 
   {ifacl2 'lizmap.admin.services.view'}
   <!--Services-->
   {formdata $servicesForm ,'htmlbootstrap', array()}
-        <div>
-            <h2>{@admin~admin.configuration.services.section.interface.label@}</h2>
+        <section class="admin-section card">
+            <h2 class="card-header">{@admin~admin.configuration.services.section.interface.label@}</h2>
             <table class="table services-table">
                 {formcontrols array('appName', 'onlyMaps', 'projectSwitcher', 'googleTag')}
                     <tr>
@@ -22,10 +22,10 @@
                     </tr>
                 {/formcontrols}
             </table>
-        </div>
+        </section>
 
-        <div>
-            <h2>{@admin~admin.configuration.services.section.emails.label@}</h2>
+        <section class="admin-section card">
+            <h2 class="card-header">{@admin~admin.configuration.services.section.emails.label@}</h2>
             <table class="table services-table">
                 {formcontrols array( 'adminSenderEmail', 'adminSenderName', 'allowUserAccountRequests', 'adminContactEmail')}
                     <tr>
@@ -33,10 +33,10 @@
                     </tr>
                 {/formcontrols}
             </table>
-        </div>
+        </section>
 
-        <div>
-            <h2>{@admin~admin.configuration.services.section.projects.label@}</h2>
+        <section class="admin-section card">
+            <h2 class="card-header">{@admin~admin.configuration.services.section.projects.label@}</h2>
             <table class="table services-table">
                 {formcontrols array('defaultRepository', 'defaultProject', 'rootRepositories')}
                     <tr>
@@ -44,10 +44,10 @@
                     </tr>
                 {/formcontrols}
             </table>
-        </div>
+        </section>
 
-      <div>
-          <h2>{@admin~admin.configuration.services.section.features.label@}</h2>
+      <section class="admin-section card">
+          <h2 class="card-header">{@admin~admin.configuration.services.section.features.label@}</h2>
           <table class="table services-table">
               {formcontrols array('uploadedImageMaxWidthHeight')}
                   <tr>
@@ -55,13 +55,13 @@
                   </tr>
               {/formcontrols}
           </table>
-      </div>
+      </section>
 
 
 
         {if $showSystem}
-        <div>
-            <h2>{@admin~admin.configuration.services.section.cache.label@}</h2>
+        <section class="admin-section card">
+            <h2 class="card-header">{@admin~admin.configuration.services.section.cache.label@}</h2>
             <table class="table services-table">
                 {formcontrols array('cacheStorageType', 'cacheRootDirectory', 'cacheRedisHost', 'cacheRedisPort', 'cacheRedisDb', 'cacheRedisKeyPrefix', 'cacheExpiration')}
                     <tr>
@@ -69,10 +69,10 @@
                     </tr>
                 {/formcontrols}
             </table>
-        </div>
+        </section>
 
-        <div>
-            <h2>{@admin~admin.configuration.services.section.qgis.label@}</h2>
+        <section class="admin-section card">
+            <h2 class="card-header">{@admin~admin.configuration.services.section.qgis.label@}</h2>
             <table class="table services-table">
                 {formcontrols array('wmsServerURL', 'wmsPublicUrlList', 'relativeWMSPath', 'wmsMaxWidth', 'wmsMaxHeight', 'lizmapPluginAPIURL')}
                     <tr>
@@ -80,11 +80,11 @@
                     </tr>
                 {/formcontrols}
             </table>
-        </div>
+        </section>
 
 
-        <div>
-            <h2>{@admin~admin.configuration.services.section.system.label@}</h2>
+        <section class="admin-section card">
+            <h2 class="card-header">{@admin~admin.configuration.services.section.system.label@}</h2>
             <table class="table services-table">
                 {formcontrols array('debugMode', 'requestProxyEnabled')}
                     <tr>
@@ -102,7 +102,7 @@
                     </tr>
                 {/formcontrols}
             </table>
-        </div>
+        </section>
         {/if}
       {* be sure all remaining controls not in the previous loops are displayed here *}
         <table class="table services-table">
@@ -116,8 +116,8 @@
     {/formdata}
     <!-- Modify -->
     {ifacl2 'lizmap.admin.services.update'}
-    <div class="form-actions">
-    <a class="btn" href="{jurl 'admin~config:modifyServices'}">
+    <div class="admin-actions">
+    <a class="btn btn-primary" href="{jurl 'admin~config:modifyServices'}">
       {@admin~admin.configuration.button.modify.service.label@}
     </a>
     </div>
