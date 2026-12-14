@@ -34,7 +34,7 @@ test.describe('Administration - user page', {
 
     test('User page', async ({ page }) => {
         await page.locator('table.records-list tbody tr').filter({ hasText: 'user_in_group_a' })
-            .getByRole('link', { name: 'View' }).click();
+            .locator('a.users-list-name').click();
         await expect(page).toHaveURL(/j_user_login=user_in_group_a/);
 
         await expect(page.locator('.user-view-header .user-initials')).toHaveText('UT');
@@ -51,11 +51,14 @@ test.describe('Administration - user page', {
     test('Creation form', async ({ page }) => {
         await page.getByRole('link', { name: 'Create a new user' }).click();
 
-        // the password and its confirmation are in the account section
         const account = section(page, 'Account');
         await expect(account.locator('input[name="login"]')).toBeVisible();
-        await expect(account.locator('input[name="password"]')).toBeAttached();
-        await expect(account.locator('input[name="password_confirm"]')).toBeAttached();
+        await expect(account.locator('input[name="email"]')).toBeVisible();
         await expect(section(page, 'Personal information').locator('input[name="lastname"]')).toBeVisible();
+
+        // the password fields, when jcommunity displays them (resetAdminPasswordEnabled=off),
+        // are in the account section, with the login
+        const passwordFields = 'input[name="password"], input[name="password_confirm"]';
+        await expect(page.locator(passwordFields)).toHaveCount(await account.locator(passwordFields).count());
     });
 });
