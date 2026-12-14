@@ -8,6 +8,47 @@ with some extra keywords: backend, tests, test, translation, funders, important
 
 ## Unreleased
 
+### Funders
+
+* **[Klein und Leber GbR](https://www.gisgeometer.de/)** with @meyerlor
+* **[Conseil Départemental du Calvados](https://www.calvados.fr/)**
+* **[Municipality of Arraiolos](https://www.cm-arraiolos.pt/)** with @josemvm
+* **[Faunalia](https://www.faunalia.eu/)** with @mind84
+* **[L'Établissement Public Foncier Local des territoires Oise & Aisne](https://www.epflo.fr/)**
+
+### Fixed
+
+* Digitizing: convert circles to polygons on export #7591⁠ fixes #4235
+* Clean HTML esperluette #7472
+* Mobile locate-by-layer placeholder for 'Optional group by' selectors #7597 fixes #3841
+* Clear search button visibility and position in mobile mode #7598⁠ fixes #6759
+* Store the selected base layer in short link permalinks #7592
+* Attribute table: Prevent translation flickering on search builder buttons #7593
+* Keep first map theme on reload with automatic permalink #7596⁠ fixes #7595
+* Attribute table: add horizontal scrollbar to attribute table tabs #7613 fixes #1134
+* Popup: external WMS layers no longer block other popups #7619⁠
+* When lizmap_search is not defined, the search input was still displayed #7594
+* Preserve map CRS precision when zooming from attribute table #7616⁠ fixes #6456
+* Automatic permalink active theme #7617⁠ fixes #7595
+* Search: throttle the Nominatim live search #7641⁠ fixes #7639
+* Admin - pagination of the users list with Bootstrap 5 #7647 fixes #7646 from @enricogulli
+* Header - first name, last name and organization displayed next to the login #7649⁠ fixes #7648 from @enricogulli
+* Layers panel - the title, the close button and the base layers scroll with a long layer tree #7652 fixes #7651 from @enricogulli
+* HTTP cache: keep the ETag when the web server compresses responses #7638
+* Add north arrow to reset and lock map rotation #7626
+* Proxy - Do not send the Content-Type header twice #7665⁠
+* Edition - Evaluate all the group visibility expressions of the forms #7659 fixes #7645
+
+### Tests
+
+* Upgrade Playwright to version 1.65
+
+### Backend
+
+* Upgrade Jelix to version 1.8.31
+* Upgrade rspack to version 2.3
+* Remove OL2 unload listeners, now blocked by Chrome #7618
+
 ## 3.10.0 - 2026-12-03
 
 ### Funders
