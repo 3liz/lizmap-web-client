@@ -41,6 +41,8 @@
 {/if}
 </p>
 
+{* the arrow of the sorting is displayed on the first sorted column only *}
+{assign $sortedColumn = key($listOrder)}
 {assign $columns = $propertiesList}
 {if !in_array('login', $columns)}{assign $columns = array_merge(array('login'), $columns)}{/if}
 <div class="card table-responsive">
@@ -51,7 +53,7 @@
     <th scope="col" class="users-list-{$col}{if $col != 'login' && $col != 'email'} d-none d-lg-table-cell{/if}">
         {if isset($controls[$col])}{assign $label = $controls[$col]->label}{else}{assign $label = $col}{/if}
         {if in_array($col, $propertiesList)}
-        <a class="sort-link{if isset($listOrder[$col])} sorted-{$listOrder[$col]}{/if}"
+        <a class="sort-link{if $col == $sortedColumn} sorted-{$listOrder[$col]}{/if}"
            href="{jurl 'jauthdb_admin~default:index', array('listorder'=>$col, 'filter'=>$filter)}">{$label|eschtml}</a>
         {else}
         {$label|eschtml}

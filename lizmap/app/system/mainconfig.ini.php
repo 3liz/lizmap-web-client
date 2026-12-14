@@ -305,6 +305,8 @@ useJAuthDbAdminRights=on
 listProperties="login, firstname, lastname, organization, email, phonenumber, status"
 ; properties used by the search field of the list
 filteredProperties="login, firstname, lastname, organization, email, phonenumber"
+; a click on a column sorts the list on this column only (the login being the second criteria)
+listOrderOnOneProperty=on
 
 ;-------- some parameters for the "multiauth" module
 [multiauth]
