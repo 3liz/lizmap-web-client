@@ -34,7 +34,7 @@ test.describe('Administration - user page', {
 
     test('User page', async ({ page }) => {
         await page.locator('table.records-list tbody tr').filter({ hasText: 'user_in_group_a' })
-            .getByRole('link', { name: 'View' }).click();
+            .locator('a.users-list-name').click();
         await expect(page).toHaveURL(/j_user_login=user_in_group_a/);
 
         await expect(page.locator('.user-view-header .user-initials')).toHaveText('UT');

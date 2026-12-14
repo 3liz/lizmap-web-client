@@ -299,6 +299,13 @@ verifyNickname=off
 useJAuthDbAdminRights=on
 ;disableJPref = on
 
+;-------- users list of the administration (jauthdb_admin module)
+[jauthdb_admin]
+; columns of the list, the login being always the first one
+listProperties="login, firstname, lastname, organization, email, phonenumber, status"
+; properties used by the search field of the list
+filteredProperties="login, firstname, lastname, organization, email, phonenumber"
+
 ;-------- some parameters for the "multiauth" module
 [multiauth]
 providers[]=ldap:multiauth_ldap
