@@ -1,3 +1,7 @@
+{* Block of the user page (jauthdbAdminGetViewInfo event), with its own title *}
+<section class="admin-section card h-100">
+<h2 class="card-header">{@admin~user.view.section.groups@}</h2>
+<div class="card-body">
 {if count($usergroups)}
 <table class="records-list user-groups-list table table-sm">
     <tbody>
@@ -30,3 +34,5 @@
     </div>
 </form>
 {/if}
+</div>
+</section>

@@ -28,46 +28,30 @@
 </div>
 
 {formdata $form, 'htmlbootstrap', $formOptions}
+{* Fields of the form, grouped by section (title key admin~user.view.section.*) *}
+{assign $sections = array(
+    'account' => array('login', 'email', 'status', 'create_date', 'request_date', 'keyactivate'),
+    'personal' => array('firstname', 'lastname', 'organization', 'phonenumber'),
+    'address' => array('street', 'postcode', 'city', 'country'),
+)}
 <div class="row g-3">
+    {foreach $sections as $section => $fields}
     <div class="col-md-6 col-xl-4">
         <section class="admin-section card h-100">
-            <h2 class="card-header">{@admin~user.view.section.account@}</h2>
+            <h2 class="card-header">{jlocale 'admin~user.view.section.'.$section}</h2>
             <dl class="card-body user-view-fields">
-            {formcontrols array('login', 'email', 'status', 'create_date', 'request_date', 'keyactivate')}
+            {formcontrols $fields}
                 <dt>{ctrl_label}</dt><dd>{ctrl_value}</dd>
             {/formcontrols}
             </dl>
         </section>
     </div>
-    <div class="col-md-6 col-xl-4">
-        <section class="admin-section card h-100">
-            <h2 class="card-header">{@admin~user.view.section.personal@}</h2>
-            <dl class="card-body user-view-fields">
-            {formcontrols array('firstname', 'lastname', 'organization', 'phonenumber')}
-                <dt>{ctrl_label}</dt><dd>{ctrl_value}</dd>
-            {/formcontrols}
-            </dl>
-        </section>
-    </div>
-    <div class="col-md-6 col-xl-4">
-        <section class="admin-section card h-100">
-            <h2 class="card-header">{@admin~user.view.section.address@}</h2>
-            <dl class="card-body user-view-fields">
-            {formcontrols array('street', 'postcode', 'city', 'country')}
-                <dt>{ctrl_label}</dt><dd>{ctrl_value}</dd>
-            {/formcontrols}
-            </dl>
-        </section>
-    </div>
+    {/foreach}
 
-    {* Blocks added by modules through the jauthdbAdminGetViewInfo event (groups of the user...) *}
+    {* Blocks added by modules through the jauthdbAdminGetViewInfo event, each one with its own title
+       (the groups of the user: admin~user_groups) *}
     {foreach $otherInfo as $info}
-    <div class="col-md-6 col-xl-4">
-        <section class="admin-section card h-100">
-            <h2 class="card-header">{@admin~user.view.section.groups@}</h2>
-            <div class="card-body">{$info}</div>
-        </section>
-    </div>
+    <div class="col-md-6 col-xl-4">{$info}</div>
     {/foreach}
 
     {* Comment and any other field of the form (custom fields...) *}

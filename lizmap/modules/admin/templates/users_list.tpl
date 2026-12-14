@@ -6,7 +6,7 @@
 </div>
 
 <div class="users-filters">
-    {zone 'admin~users_filters', array('filters'=>$filters)}
+    {zone 'admin~users_filters', array('filters'=>$filters, 'sort'=>$sortedColumn, 'dir'=>$sortDirection)}
 
 {if $canview}
     <form action="{formurl 'jauthdb_admin~default:view'}" method="get" class="users-view-form">
@@ -19,8 +19,8 @@
 {/if}
 </div>
 
-{* Columns defined by LizmapAdmin\UsersList; the list is sorted on one column (admin~users:sort),
-   the login being only a second criteria *}
+{* Columns defined by LizmapAdmin\UsersList. The list is sorted on one column (sort and dir
+   parameters), the login being only a second criteria *}
 <p class="users-list-count">
 {if $recordCount < $totalCount}
     {jlocale 'admin~user.list.count.filtered', array($recordCount, $totalCount)}
@@ -34,12 +34,12 @@
 <thead>
 <tr>
     {foreach $columns as $col}
+    {if $col == $sortedColumn && $sortDirection == 'asc'}{assign $nextDirection = 'desc'}{else}{assign $nextDirection = 'asc'}{/if}
     <th scope="col" class="users-list-{$col}{if $col != 'login' && $col != 'email'} d-none d-lg-table-cell{/if}">
-        <a class="sort-link{if $col == $sortedColumn} sorted-{$listOrder[$col]}{/if}"
-           href="{jurl 'admin~users:sort', array_merge(array('column'=>$col), $filterParams)}">{$labels[$col]|eschtml}</a>
+        <a class="sort-link{if $col == $sortedColumn} sorted-{$sortDirection}{/if}"
+           href="{jurl 'jauthdb_admin~default:index', array_merge($filterParams, array('sort'=>$col, 'dir'=>$nextDirection))}">{$labels[$col]|eschtml}</a>
     </th>
     {/foreach}
-    <th scope="col"><span class="visually-hidden">{@jauthdb_admin~crud.link.view.record@}</span></th>
 </tr>
 </thead>
 <tbody>
@@ -49,50 +49,31 @@
     <td class="users-list-{$col}{if $col != 'login' && $col != 'email'} d-none d-lg-table-cell{/if}">
     {if $col == 'login'}
         {if !empty($record->firstname) || !empty($record->lastname)}{assign $initials = mb_substr(strval($record->firstname), 0, 1).mb_substr(strval($record->lastname), 0, 1)}{else}{assign $initials = mb_substr($record->login, 0, 1)}{/if}
-        {if $canview}
-        <a class="users-list-name" href="{jurl 'jauthdb_admin~default:view',array('j_user_login'=>$record->login)}">
+        {if $canview}<a class="users-list-name" href="{jurl 'jauthdb_admin~default:view',array('j_user_login'=>$record->login)}">{else}<span class="users-list-name">{/if}
             <span class="user-initials" aria-hidden="true">{=mb_strtoupper($initials)|eschtml}</span>
             <span>{$record->login|eschtml}</span>
-        </a>
-        {else}
-        <span class="users-list-name">
-            <span class="user-initials" aria-hidden="true">{=mb_strtoupper($initials)|eschtml}</span>
-            <span>{$record->login|eschtml}</span>
-        </span>
-        {/if}
+        {if $canview}</a>{else}</span>{/if}
     {elseif $col == 'email'}
         {if !empty($record->email)}<a href="mailto:{$record->email|eschtml}">{$record->email|eschtml}</a>{/if}
     {elseif $col == 'phonenumber'}
         {if !empty($record->phonenumber)}<a href="tel:{=preg_replace('/[^0-9+]/', '', strval($record->phonenumber))}">{$record->phonenumber|eschtml}</a>{/if}
     {elseif $col == 'status'}
-        {if $record->status >= 1}
-        <span class="badge text-bg-success">{@jcommunity~account.form.status.valid@}</span>
-        {elseif $record->status == 0}
-        <span class="badge text-bg-warning">{@jcommunity~account.form.status.newuser@}</span>
-        {elseif $record->status == -1}
-        <span class="badge text-bg-secondary">{@jcommunity~account.form.status.deactivate@}</span>
-        {else}
-        <span class="badge text-bg-danger">{@jcommunity~account.form.status.deleted@}</span>
-        {/if}
+        {assign $status = $statuses[$userStatus[$record->login]]}
+        <span class="badge {$status['badge']}">{jlocale $status['label']}</span>
     {elseif isset($record->$col)}
         {$record->$col|eschtml}
     {/if}
     </td>
     {/foreach}
-    <td class="text-end">
-        {if $canview}
-        <a href="{jurl 'jauthdb_admin~default:view',array('j_user_login'=>$record->login)}" class="btn btn-sm">{@jauthdb_admin~crud.link.view.record@}</a>
-        {/if}
-    </td>
 </tr>
 {/foreach}
 {if $recordCount == 0}
-<tr><td colspan="{=count($columns) + 1}" class="users-list-empty">{@admin~user.list.no.result@}</td></tr>
+<tr><td colspan="{=count($columns)}" class="users-list-empty">{@admin~user.list.no.result@}</td></tr>
 {/if}
 </tbody>
 </table>
 </div>
 
 {if $recordCount > $listPageSize}
-<div class="record-pages-list mt-3">{pagelinks_bootstrap 'jauthdb_admin~default:index', $filterParams, $recordCount, $page, $listPageSize, 'offset' }</div>
+<div class="record-pages-list mt-3">{pagelinks_bootstrap 'jauthdb_admin~default:index', $listParams, $recordCount, $page, $listPageSize, 'offset' }</div>
 {/if}

@@ -19,9 +19,6 @@ test.describe('Administration - users list', {
         viewport: { width: 1280, height: 800 },
     });
 
-    // The sorting is stored in the session of the admin user: do not run these tests in parallel
-    test.describe.configure({ mode: 'serial' });
-
     /**
      * Last names of the rows of the list
      * @param {import('@playwright/test').Page} page The page
@@ -42,7 +39,7 @@ test.describe('Administration - users list', {
         await expect(page.getByRole('heading', { name: 'Users List' })).toBeVisible();
 
         const headers = page.locator('table.users-list thead th');
-        await expect(headers).toHaveCount(8);
+        await expect(headers).toHaveCount(7);
         await expect(headers.nth(0)).toHaveText('Username');
         await expect(headers.nth(1)).toHaveText('First name');
         await expect(headers.nth(2)).toHaveText('Last name');
@@ -109,6 +106,18 @@ test.describe('Administration - users list', {
         await lastNameHeader.click();
         await expect(lastNameHeader).toHaveClass(/sorted-desc/);
         expect(await lastNames(page)).toEqual([...ascending].reverse());
+        // the sorting is in the URL, with the filters
+        await expect(page).toHaveURL(/sort=lastname/);
+        await expect(page).toHaveURL(/dir=desc/);
+        await expect(page).toHaveURL(/filter=KISS/);
+
+        // the sorting is kept when the filters change
+        await page.locator('#users-filter-name').fill('User');
+        await page.locator('.users-filters-form').getByRole('button', { name: 'Filter' }).click();
+        await expect(lastNameHeader).toHaveClass(/sorted-desc/);
+        await page.getByRole('link', { name: 'Reset the filters' }).click();
+        await page.locator('#users-filter-keyword').fill('KISS');
+        await page.locator('.users-filters-form').getByRole('button', { name: 'Filter' }).click();
 
         // another column: only this column is sorted (the sorting is not cumulative),
         // which is also the default sorting of the list
@@ -125,5 +134,17 @@ test.describe('Administration - users list', {
         await expect(page).toHaveURL(/admin\.php\/users-admin.*j_user_login=user_in_group_a/);
         await expect(page.getByRole('heading', { name: 'Account', exact: true })).toBeVisible();
         await expect(page.getByRole('heading', { name: 'Personal information', exact: true })).toBeVisible();
+        // block of the groups, with its own title
+        const groups = page.locator('section.admin-section').filter({ has: page.getByRole('heading', { name: 'Groups', exact: true }) });
+        await expect(groups).toHaveCount(1);
+        await expect(groups).toContainText('group_a');
+    });
+
+    test('Creation form', async ({ page }) => {
+        await page.locator('.admin-page-header').getByRole('link', { name: 'Create a new user' }).click();
+        // the password and its confirmation are in the account section
+        const account = page.locator('section.admin-section').filter({ has: page.getByRole('heading', { name: 'Account', exact: true }) });
+        await expect(account.locator('input[name="password"]')).toBeAttached();
+        await expect(account.locator('input[name="password_confirm"]')).toBeAttached();
     });
 });

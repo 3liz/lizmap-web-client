@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
 class UsersListTest extends TestCase
 {
     /**
-     * Function returning request parameters from an array, as the zone and the controller do.
+     * Function returning request parameters from an array, as the zone does.
      *
      * @param array<string, mixed> $params
      *
@@ -69,49 +69,31 @@ class UsersListTest extends TestCase
 
     public function testListOrder(): void
     {
-        $this->assertSame(array('login' => 'asc'), UsersList::listOrder(null));
-        $this->assertSame(array('login' => 'asc'), UsersList::listOrder('login'));
-        $this->assertSame(array('login' => 'asc'), UsersList::listOrder(array()));
-        $this->assertSame(
-            array('email' => 'desc', 'login' => 'asc'),
-            UsersList::listOrder(array('email' => 'desc', 'login' => 'asc'))
-        );
-        // properties which are not columns of the list, and bad directions, are ignored
-        $this->assertSame(
-            array('lastname' => 'asc'),
-            UsersList::listOrder(array('password' => 'asc', 'email' => 'up', 'lastname' => 'asc'))
-        );
-        $this->assertSame(array('login' => 'asc'), UsersList::listOrder(array('password' => 'asc')));
+        // default sorting: on the login
+        $this->assertSame(array('login' => 'asc'), UsersList::listOrder('', ''));
+        $this->assertSame(array('login' => 'asc'), UsersList::listOrder(null, null));
+        $this->assertSame(array('login' => 'desc'), UsersList::listOrder('login', 'desc'));
+        // another column: the login as a second criteria
+        $this->assertSame(array('email' => 'asc', 'login' => 'asc'), UsersList::listOrder('email', 'asc'));
+        $this->assertSame(array('lastname' => 'desc', 'login' => 'asc'), UsersList::listOrder('lastname', 'desc'));
+        // unknown direction: ascending order
+        $this->assertSame(array('email' => 'asc', 'login' => 'asc'), UsersList::listOrder('email', 'up'));
+        // not a column of the list, or not a string
+        $this->assertSame(array('login' => 'desc'), UsersList::listOrder('password', 'desc'));
+        $this->assertSame(array('login' => 'asc'), UsersList::listOrder(array('email'), 'asc'));
     }
 
-    public function testSortOn(): void
+    public function testStatuses(): void
     {
-        // a click on another column: ascending order, the login as a second criteria
-        $this->assertSame(
-            array('email' => 'asc', 'login' => 'asc'),
-            UsersList::sortOn(null, 'email')
-        );
-        // a second click on the same column: descending order
-        $this->assertSame(
-            array('email' => 'desc', 'login' => 'asc'),
-            UsersList::sortOn(array('email' => 'asc', 'login' => 'asc'), 'email')
-        );
-        // a third click: ascending order again
-        $this->assertSame(
-            array('email' => 'asc', 'login' => 'asc'),
-            UsersList::sortOn(array('email' => 'desc', 'login' => 'asc'), 'email')
-        );
-        // the sorting is not cumulative
-        $this->assertSame(
-            array('lastname' => 'asc', 'login' => 'asc'),
-            UsersList::sortOn(array('email' => 'desc', 'login' => 'asc'), 'lastname')
-        );
-        // the login alone
-        $this->assertSame(array('login' => 'desc'), UsersList::sortOn(null, 'login'));
-        $this->assertSame(array('login' => 'asc'), UsersList::sortOn(array('login' => 'desc'), 'login'));
-        // not a column of the list
-        $this->assertNull(UsersList::sortOn(null, 'password'));
-        $this->assertNull(UsersList::sortOn(null, ''));
+        foreach (UsersList::STATUSES as $status) {
+            $this->assertSame(array('operator', 'value', 'label', 'badge'), array_keys($status));
+        }
+        $this->assertSame('valid', UsersList::statusKey(1));
+        $this->assertSame('valid', UsersList::statusKey('2'));
+        $this->assertSame('new', UsersList::statusKey('0'));
+        $this->assertSame('deactivated', UsersList::statusKey(-1));
+        $this->assertSame('deleted', UsersList::statusKey(-2));
+        $this->assertSame('deleted', UsersList::statusKey(-3));
     }
 
     public function testAddFilterConditionsNoFilter(): void

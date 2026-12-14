@@ -142,12 +142,6 @@ The active item uses the colour of the theme (Admin > Theme)
         padding-left: 1rem;
         padding-right: 1rem;
     }
-
-    /* the login is already a link to the user page */
-    table.users-list th:last-child,
-    table.users-list td:last-child {
-        display: none;
-    }
 }
 
 #menu .list-group-item > a {

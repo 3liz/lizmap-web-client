@@ -20,6 +20,8 @@ namespace LizmapAdmin;
  * (crud_list) is overridden by the Lizmap theme to display the admin~users_list zone.
  * The columns are defined here, so the authentication configuration
  * (listProperties and filteredProperties options of jauthdb_admin) is not needed.
+ * The filters and the sorting are request parameters, so a filtered and sorted list
+ * can be bookmarked.
  */
 class UsersList
 {
@@ -34,25 +36,20 @@ class UsersList
     public const SEARCH_COLUMNS = array('login', 'firstname', 'lastname', 'organization', 'email', 'phonenumber');
 
     /**
-     * Values of the status filter, and the matching condition on the status property
-     * (see the status list of the lizmap~account_admin form).
+     * Statuses of the users (see the status list of the lizmap~account_admin form):
+     * condition on the status property, label and class of the badge.
      */
-    public const STATUS_FILTERS = array(
-        'valid' => array('>=', 1),
-        'new' => array('=', 0),
-        'deactivated' => array('=', -1),
-        'deleted' => array('=', -2),
+    public const STATUSES = array(
+        'valid' => array('operator' => '>=', 'value' => 1, 'label' => 'jcommunity~account.form.status.valid', 'badge' => 'text-bg-success'),
+        'new' => array('operator' => '=', 'value' => 0, 'label' => 'jcommunity~account.form.status.newuser', 'badge' => 'text-bg-warning'),
+        'deactivated' => array('operator' => '=', 'value' => -1, 'label' => 'jcommunity~account.form.status.deactivate', 'badge' => 'text-bg-secondary'),
+        'deleted' => array('operator' => '=', 'value' => -2, 'label' => 'jcommunity~account.form.status.deleted', 'badge' => 'text-bg-danger'),
     );
 
     /**
      * Names of the request parameters of the filters.
      */
     public const FILTER_PARAMETERS = array('filter', 'name', 'status', 'group');
-
-    /**
-     * Name of the session variable used by jauthdb_admin to store the sorting of the list.
-     */
-    public const LIST_ORDER_SESSION_KEY = 'AUTHDB_CRUD_LISTORDER';
 
     /**
      * Number of users displayed on a page.
@@ -73,7 +70,7 @@ class UsersList
             $value = $getParam($name);
             $filters[$name] = is_string($value) ? trim($value) : '';
         }
-        if (!array_key_exists($filters['status'], self::STATUS_FILTERS)) {
+        if (!array_key_exists($filters['status'], self::STATUSES)) {
             $filters['status'] = '';
         }
 
@@ -93,62 +90,45 @@ class UsersList
     }
 
     /**
-     * Sorting of the list, from the value stored in the session.
+     * Sorting of the list, from the sort and dir request parameters.
      *
-     * Only the columns of the list are kept, so a sorting stored by jauthdb_admin
-     * on other properties is ignored.
+     * The list is sorted on one column. The login is kept as a second criteria,
+     * so users with the same value are always displayed in the same order.
      *
-     * @param mixed $storedOrder value stored in the session
+     * @param mixed $column    sorted column, the login if it is not a column of the list
+     * @param mixed $direction asc or desc
      *
      * @return array<string, string> property => asc|desc
      */
-    public static function listOrder($storedOrder)
-    {
-        $listOrder = array();
-        if (is_array($storedOrder)) {
-            foreach ($storedOrder as $name => $order) {
-                if (in_array($name, self::COLUMNS, true) && in_array($order, array('asc', 'desc'), true)) {
-                    $listOrder[$name] = $order;
-                }
-            }
-        }
-        if (!count($listOrder)) {
-            $listOrder = array('login' => 'asc');
-        }
-
-        return $listOrder;
-    }
-
-    /**
-     * New sorting of the list, after a click on a column.
-     *
-     * A click on the column used for the sorting reverses the order, a click on another
-     * column sorts the list on it, in ascending order. The login is kept as a second
-     * criteria, so users with the same value are always displayed in the same order.
-     *
-     * @param mixed  $storedOrder value stored in the session
-     * @param string $column      clicked column
-     *
-     * @return null|array<string, string> null if the column is not a column of the list
-     */
-    public static function sortOn($storedOrder, $column)
+    public static function listOrder($column, $direction)
     {
         if (!in_array($column, self::COLUMNS, true)) {
-            return null;
+            $column = 'login';
         }
-
-        $currentOrder = self::listOrder($storedOrder);
-        $direction = 'asc';
-        if (key($currentOrder) === $column && current($currentOrder) === 'asc') {
-            $direction = 'desc';
-        }
-
-        $order = array($column => $direction);
+        $order = array($column => ($direction === 'desc' ? 'desc' : 'asc'));
         if ($column !== 'login') {
             $order['login'] = 'asc';
         }
 
         return $order;
+    }
+
+    /**
+     * Status of a user, as a key of STATUSES.
+     *
+     * @param int|string $value value of the status property
+     *
+     * @return string
+     */
+    public static function statusKey($value)
+    {
+        foreach (self::STATUSES as $key => $status) {
+            if ($status['operator'] === '>=' ? $value >= $status['value'] : $value == $status['value']) {
+                return $key;
+            }
+        }
+
+        return 'deleted';
     }
 
     /**
@@ -183,8 +163,8 @@ class UsersList
         }
 
         if ($filters['status'] !== '') {
-            list($operator, $value) = self::STATUS_FILTERS[$filters['status']];
-            $cond->addCondition('status', $operator, $value);
+            $status = self::STATUSES[$filters['status']];
+            $cond->addCondition('status', $status['operator'], $status['value']);
         }
 
         // Group: the groups can be stored in another database, so filter on the logins of its users

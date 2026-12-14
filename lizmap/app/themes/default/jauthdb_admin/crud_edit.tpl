@@ -13,37 +13,25 @@
 </div>
 
 {form $form, $formAction, $formParams, 'htmlbootstrap', $formOptions}
+{* Same sections as the user page (crud_view.tpl) *}
+{assign $sections = array(
+    'account' => array('login', 'email', 'password', 'password_confirm', 'status'),
+    'personal' => array('firstname', 'lastname', 'organization', 'phonenumber'),
+    'address' => array('street', 'postcode', 'city', 'country'),
+)}
 <div class="row g-3 user-edit-fields">
+    {foreach $sections as $section => $fields}
     <div class="col-md-6 col-xl-4">
         <section class="admin-section card h-100">
-            <h2 class="card-header">{@admin~user.view.section.account@}</h2>
+            <h2 class="card-header">{jlocale 'admin~user.view.section.'.$section}</h2>
             <div class="card-body">
-            {formcontrols array('login', 'email', 'password', 'status')}
+            {formcontrols $fields}
                 <div class="mb-3">{ctrl_label}{ctrl_control}</div>
             {/formcontrols}
             </div>
         </section>
     </div>
-    <div class="col-md-6 col-xl-4">
-        <section class="admin-section card h-100">
-            <h2 class="card-header">{@admin~user.view.section.personal@}</h2>
-            <div class="card-body">
-            {formcontrols array('firstname', 'lastname', 'organization', 'phonenumber')}
-                <div class="mb-3">{ctrl_label}{ctrl_control}</div>
-            {/formcontrols}
-            </div>
-        </section>
-    </div>
-    <div class="col-md-6 col-xl-4">
-        <section class="admin-section card h-100">
-            <h2 class="card-header">{@admin~user.view.section.address@}</h2>
-            <div class="card-body">
-            {formcontrols array('street', 'postcode', 'city', 'country')}
-                <div class="mb-3">{ctrl_label}{ctrl_control}</div>
-            {/formcontrols}
-            </div>
-        </section>
-    </div>
+    {/foreach}
 
     {* Comment, dates and any other field of the form (custom fields...) *}
     <div class="col-12">

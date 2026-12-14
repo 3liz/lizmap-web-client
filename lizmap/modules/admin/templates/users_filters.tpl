@@ -1,5 +1,7 @@
 <form action="{formurl 'jauthdb_admin~default:index'}" method="get" class="users-filters-form" role="search">
     {formurlparam 'jauthdb_admin~default:index'}
+    <input type="hidden" name="sort" value="{$sort|eschtml}" />
+    <input type="hidden" name="dir" value="{$dir|eschtml}" />
     <div class="users-filter">
         <label for="users-filter-keyword" class="form-label">{@jauthdb_admin~crud.search.form.keyword.label@}</label>
         <input type="search" class="form-control" name="filter" id="users-filter-keyword" value="{$filters['filter']|eschtml}" />
@@ -12,8 +14,8 @@
         <label for="users-filter-status" class="form-label">{@admin~user.list.filter.status@}</label>
         <select class="form-select" name="status" id="users-filter-status">
             <option value="">{@admin~user.list.filter.all@}</option>
-            {foreach $statuses as $value => $label}
-            <option value="{$value}"{if $filters['status'] === $value} selected{/if}>{$label|eschtml}</option>
+            {foreach $statuses as $value => $status}
+            <option value="{$value}"{if $filters['status'] === $value} selected{/if}>{jlocale $status['label']}</option>
             {/foreach}
         </select>
     </div>

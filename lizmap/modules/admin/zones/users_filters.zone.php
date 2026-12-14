@@ -13,23 +13,17 @@
  *
  * @license    Mozilla Public License : http://www.mozilla.org/MPL/
  */
+
+use LizmapAdmin\UsersList;
+
 class users_filtersZone extends jZone
 {
     protected $_tplname = 'users_filters';
 
     protected function _prepareTpl()
     {
-        $filters = array_merge(
-            array('filter' => '', 'name' => '', 'status' => '', 'group' => ''),
-            (array) $this->param('filters', array())
-        );
-
-        $statuses = array(
-            'valid' => jLocale::get('jcommunity~account.form.status.valid'),
-            'new' => jLocale::get('jcommunity~account.form.status.newuser'),
-            'deactivated' => jLocale::get('jcommunity~account.form.status.deactivate'),
-            'deleted' => jLocale::get('jcommunity~account.form.status.deleted'),
-        );
+        // values of all the filters, from UsersList::filtersFromRequest()
+        $filters = $this->param('filters');
 
         $groups = array();
         foreach (jAcl2DbUserGroup::getGroupList() as $group) {
@@ -37,8 +31,11 @@ class users_filtersZone extends jZone
         }
 
         $this->_tpl->assign('filters', $filters);
-        $this->_tpl->assign('statuses', $statuses);
+        // the sorting of the list is kept when the filters change
+        $this->_tpl->assign('sort', $this->param('sort'));
+        $this->_tpl->assign('dir', $this->param('dir'));
+        $this->_tpl->assign('statuses', UsersList::STATUSES);
         $this->_tpl->assign('groups', $groups);
-        $this->_tpl->assign('hasFilters', count(array_filter($filters, 'strlen')) > 0);
+        $this->_tpl->assign('hasFilters', count(UsersList::activeFilters($filters)) > 0);
     }
 }
