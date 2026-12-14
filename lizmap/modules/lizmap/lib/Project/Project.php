@@ -682,6 +682,16 @@ class Project
             && in_array($this->getOption('panoramaxLocation'), array('dock', 'bottom-dock', 'mini-dock', 'right-dock'), true);
     }
 
+    /**
+     * Check if the layer comparator (swipe) tool is enabled with the `layerCompare` option.
+     *
+     * @return bool true if the layer comparator tool must be displayed
+     */
+    public function hasLayerCompareEnabled()
+    {
+        return $this->getBooleanOption('layerCompare') === true;
+    }
+
     public function getLayers()
     {
         return $this->cfg->getLayers();
@@ -2574,6 +2584,16 @@ class Project
                 'measure',
                 $this->appContext->getLocale('view~map.measure.navbar.title'),
                 $tpl->fetch('view~map_measure'),
+                5
+            );
+        }
+
+        if ($this->hasLayerCompareEnabled()) {
+            $tpl = new \jTpl();
+            $dockable[] = new \lizmapMapDockItem(
+                'layercompare',
+                $this->appContext->getLocale('view~map.layercompare.navbar.title'),
+                $tpl->fetch('view~map_layercompare'),
                 5
             );
         }

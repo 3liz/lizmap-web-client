@@ -47,6 +47,7 @@ const optionalProperties = {
     'panoramax' : { type:'boolean', default: false },
     'panoramaxLocation' : { type:'string', nullable: true, default: null },
     'panoramaxUrl' : { type:'string', nullable: true, default: null },
+    'layerCompare' : { type:'boolean', default: false },
     'startupDock' : { type:'string', nullable: true, default: null },
     'startupMiniDock' : { type:'string', nullable: true, default: 'locate' },
     'startupRightDock' : { type:'string', nullable: true, default: null },
@@ -96,6 +97,7 @@ export class OptionsConfig  extends BaseObjectConfig {
      * @param {boolean}  [cfg.panoramax]                          - is the Panoramax tool enabled ?
      * @param {string}   [cfg.panoramaxLocation]                  - the Panoramax viewer location in the UI: dock, bottom-dock, right-dock, mini-dock
      * @param {string}   [cfg.panoramaxUrl]                       - the Panoramax instance STAC API base URL
+     * @param {boolean}  [cfg.layerCompare]                       - is the layer comparator (swipe) tool enabled ?
      * @param {string}   [cfg.startupDock]                        - the panel opened at startup in the left panel, empty to keep it closed
      * @param {string}   [cfg.startupMiniDock]                    - the panel opened at startup in the mini panel, empty to keep it closed
      * @param {string}   [cfg.startupRightDock]                   - the panel opened at startup in the right panel, empty to keep it closed
@@ -239,6 +241,14 @@ export class OptionsConfig  extends BaseObjectConfig {
      */
     get panoramaxUrl() {
         return this._panoramaxUrl;
+    }
+
+    /**
+     * The layer comparator (swipe) tool is enabled
+     * @type {boolean}
+     */
+    get layerCompare() {
+        return this._layerCompare;
     }
 
     /**
