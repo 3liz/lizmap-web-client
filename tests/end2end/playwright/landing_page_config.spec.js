@@ -1,8 +1,8 @@
 // @ts-check
 import { test, expect } from '@playwright/test';
 import { getAuthStorageStatePath } from './globals';
-import {HomePage} from "./pages/homepage";
-import {AdminPage} from "./pages/admin";
+import { HomePage } from "./pages/homepage";
+import { AdminPage } from "./pages/admin";
 
 test.describe('Landing page content', {
 }, () => {
@@ -22,7 +22,7 @@ test.describe('Landing page content', {
 
         // Go to Landing Page admin
         await page.goto('admin.php');
-        await adminPage.openPage('Landing page content');
+        await adminPage.openPage('Landing page content','/admin.php/admin/landing_page_content');
         // set top content
         // NOTE : use .ck-content to get the CKEditor
         await page.getByRole('group', { name: 'Top of the landing page' }).locator('.ck-content').first().fill('Top for unauth 2nd');
@@ -52,7 +52,7 @@ test.describe('Landing page content', {
 
         // now, we'll disable content for unauthenticated in authed context
         await page.goto('admin.php');
-        await adminPage.openPage('Landing page content');
+        await adminPage.openPage('Landing page content', '/admin.php/admin/landing_page_content');
         await page.getByRole('group', { name: 'Top of the landing page' }).locator('.ck-content').last().fill('Top only');
         await page.getByRole('group', { name: 'Bottom of the landing page' }).locator('.ck-content').last().fill('Bottom only');
         await page.getByRole('group', { name: 'Top of the landing page' }).locator('.ck-content').first().fill('Top unauth only');
