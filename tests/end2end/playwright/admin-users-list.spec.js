@@ -1,6 +1,7 @@
 // @ts-check
 import { test, expect } from '@playwright/test';
 import { getAuthStorageStatePath } from './globals';
+import { AdminPage } from "./pages/admin";
 
 /**
  * Users list of the administration: columns and search, configured in the [jauthdb_admin]
@@ -24,10 +25,9 @@ test.describe('Administration - users list', {
     test.describe.configure({ mode: 'serial' });
 
     test.beforeEach(async ({ page }) => {
-        await page.goto('admin.php');
-        const menuItem = page.locator('#menu').getByRole('link', { name: 'Users', exact: true });
-        await menuItem.click();
-        await expect(menuItem).toContainClass('active');
+        const adminPage = new AdminPage(page);
+        await adminPage.open();
+        await adminPage.openPage('Users', '/admin.php/users-admin');
         await expect(page.getByRole('heading', { name: 'Users List' })).toBeVisible();
     });
 

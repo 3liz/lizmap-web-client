@@ -9,14 +9,15 @@ test.describe('Server information', () => {
 
     test.beforeEach(async ({ page }) => {
         // Go to admin.php
-        await page.goto('admin.php');
+        const adminPage = new AdminPage(page);
+        await adminPage.open();
     });
 
     test('Check page', async ({ page }) => {
         const adminPage = new AdminPage(page);
 
         // Go to server information
-        await adminPage.openPage('Server information');
+        await adminPage.openPage('Server information', '/admin.php/admin/server_information');
 
         // Check that Lizmap Web Client table contains 3 lines
         const lwcRows = page.locator('#lizmap_server_information table.table-lizmap-web-client tr')

@@ -50,9 +50,13 @@ export class AdminPage extends BasePage {
     /**
      * Navigate in the administrator menu by clicking in the menu
      * @param {string} expected Name of the page
+     * @param {string|undefined} url The URL to waiting for
      */
-    async openPage(expected){
+    async openPage(expected, url = undefined){
         await this.page.getByRole('link', { name: expected }).click();
+        if (url) {
+            await this.page.waitForURL(url, { waitUntil: 'domcontentloaded' })
+        }
         await this.checkPage(expected);
     }
 
