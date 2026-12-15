@@ -121,7 +121,7 @@ class Logger extends AbstractLogger
         }
 
         // If the level is not high enough, return early.
-        if ($this->isLevelHighEnough($level)) {
+        if (!$this->isLevelHighEnough($level)) {
             return;
         }
 
