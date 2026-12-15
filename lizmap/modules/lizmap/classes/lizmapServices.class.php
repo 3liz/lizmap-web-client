@@ -652,11 +652,11 @@ class lizmapServices
         }
 
         // Force log level to debug if debug mode is on
-        if ($this->debugMode === '1' && $this->logLevel !== Logger::LogLevels[0]) {
-            $this->logLevel = Logger::LogLevels[0];
+        if ($this->debugMode === '1' && $this->logLevel !== LogLevel::DEBUG) {
+            $this->logLevel = LogLevel::DEBUG;
         }
         // Force debugMode to 1 if log level is debug
-        if ($this->debugMode !== '1' && $this->logLevel === Logger::LogLevels[0]) {
+        if ($this->debugMode !== '1' && $this->logLevel === LogLevel::DEBUG) {
             $this->debugMode = '1';
         }
 
