@@ -19,6 +19,23 @@ export default class Geolocation extends HTMLElement {
         super();
     }
 
+    _getCardinalDirection(deg) {
+        const points = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+        return points[Math.round(deg / 45) % 8];
+    }
+
+    _getCompassNeedleStyle() {
+        const heading = mainLizmap.geolocation.compassHeading;
+        if (heading === null || heading === undefined) {
+            return 'display:block;';
+        }
+        const radNorth = -heading * (Math.PI / 180);
+        const angle = mainLizmap.geolocation.isCompassView
+            ? radNorth
+            : radNorth + mainLizmap.map.getView().getRotation();
+        return `display:block; transform: rotate(${angle}rad); transform-origin: center center;`;
+    }
+    
     connectedCallback() {
         this._closeBtn = this.closest('.geolocation')?.querySelector('button.btn-geolocation-close');
         this._closeHandler = () => mainLizmap.docks.close('geolocation');
@@ -113,22 +130,56 @@ export default class Geolocation extends HTMLElement {
                     </svg>
                 </button>
                 ` : ''}
+                <button type="button"
+                    class="btn-compass-north btn btn-sm ${mainLizmap.geolocation.isCompassView ? 'active btn-success' : ''}"
+                    title="${lizDict['geolocate.toolbar.compass']}"
+                    @click=${() => mainLizmap.geolocation.toggleCompassView()}
+                    ?disabled=${
+                        !mainLizmap.geolocation.isTracking ||
+                        mainLizmap.geolocation.firstGeolocation
+                    }>
+                    <svg width="24" height="24" style="${this._getCompassNeedleStyle()}">
+                        <use href="${lizUrls.svgSprite}#true-north"/>
+                    </svg>
+                </button>
             </div>
-            <div class="geolocation-infos">
-                <div>
-                    <small class="geolocation-coords">
-                        <div>
-                            X : ${mainLizmap.geolocation.position ? mainLizmap.geolocation.position[0].toString() : ''}
-                        </div>
-                        <div>
-                            Y : ${mainLizmap.geolocation.position ? mainLizmap.geolocation.position[1].toString() : ''}
-                        </div>
-                    </small>
+            <div class="geolocation-infos-row" style="display: flex; flex-direction: row; gap: 6px; margin-top: 6px;">
+                <div class="geolocation-infos" style="flex: 1; margin: 0; min-width: 0;">
+                    <div>
+                        <small class="geolocation-coords">
+                            <div>
+                                X : ${mainLizmap.geolocation.position ? mainLizmap.geolocation.position[0].toString() : ''}
+                            </div>
+                            <div>
+                                Y : ${mainLizmap.geolocation.position ? mainLizmap.geolocation.position[1].toString() : ''}
+                            </div>
+                        </small>
+                    </div>
+                    <div>
+                        <small class="geolocation-accuracy">
+                            <div>${lizDict['geolocate.infos.accuracy']} : ${mainLizmap.geolocation.accuracy}</div>
+                        </small>
+                    </div>
                 </div>
-                <div>
-                    <small class="geolocation-accuracy">
-                        <div>${lizDict['geolocate.infos.accuracy']} : ${mainLizmap.geolocation.accuracy}</div>
-                    </small>
+                <div class="geolocation-infos" style="flex: 1; margin: 0; min-width: 0; display: flex; flex-direction: column; justify-content: center;">
+                    <div>
+                        <small class="geolocation-direction">
+                            <div>${lizDict['geolocate.infos.direction']} : ${
+                                mainLizmap.geolocation.compassHeading !== null && mainLizmap.geolocation.compassHeading !== undefined
+                                    ? `${mainLizmap.geolocation.compassHeading}° ${this._getCardinalDirection(mainLizmap.geolocation.compassHeading)}`
+                                    : '---'
+                            }</div>
+                        </small>
+                    </div>
+                    <div>
+                        <small class="geolocation-altitude">
+                            <div>${lizDict['geolocate.infos.altitude']} : ${
+                                mainLizmap.geolocation.altitude !== null && mainLizmap.geolocation.altitude !== undefined
+                                    ? `${mainLizmap.geolocation.altitude} m`
+                                    : '---'
+                            }</div>
+                        </small>
+                    </div>
                 </div>
             </div>
         </div>`;
@@ -144,6 +195,9 @@ export default class Geolocation extends HTMLElement {
                 'geolocation.firstGeolocation',
                 'geolocation.isBind',
                 'geolocation.isRotatedView',
+                'geolocation.isCompassView',
+                'geolocation.compassHeading',
+                'geolocation.altitude',
                 'geolocation.position',
                 'geolocation.accuracy'
             ]
