@@ -523,6 +523,7 @@ class lizmap
 
         $logMessage = new Log\MetricsLogMessage($log, 'metric');
 
+        // NOTE : INFO log level at least is needed
         self::getLogger()->info("metric\t".$logMessage->getFormatedMessage());
     }
 }
