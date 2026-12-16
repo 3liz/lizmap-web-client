@@ -9,18 +9,20 @@ test.describe('Maps management', () => {
 
     test.beforeEach(async ({ page }) => {
         // Go to admin.php
-        await page.goto('admin.php');
+        const adminPage = new AdminPage(page);
+        await adminPage.open();
     });
 
     test('Create and remove a repository', async ({ page }) => {
         // Go to Maps management
         const adminPage = new AdminPage(page);
-        await adminPage.openPage('Maps management');
+        await adminPage.openPage('Maps management', '/admin.php/admin/maps');
         // Contains 2 buttons Create a repository
         await expect(page.locator('div').filter({ hasText: 'Create a repository' }).getByRole('link', { name: 'Create a repository' })).toHaveCount(2);
 
         // Go to Create a repository
         await page.locator('div').filter({ hasText: 'Create a repository' }).getByRole('link', { name: 'Create a repository' }).first().click();
+        await page.waitForURL('/admin.php/admin/maps/editSection');
 
         // Check URL
         await expect(page).toHaveURL(/.*admin.php\/admin\/maps\/editSection/);
@@ -94,6 +96,7 @@ test.describe('Maps management', () => {
         await expect(page.locator('[id=jforms_admin_config_section_repository]')).toHaveValue('projets1982');
         // Submit new repository
         await page.getByRole('button', { name: 'Save' }).click();
+        await page.waitForURL('/admin.php/admin/maps#**');
 
         // Check URL
         await expect(page).toHaveURL(/.*admin.php\/admin\/maps/);
@@ -112,6 +115,7 @@ test.describe('Maps management', () => {
             dialog.accept()
         });
         await page.locator('[href="/admin.php/admin/maps/removeSection?repository=projets1982"]').click();
+        await page.waitForURL('/admin.php/admin/maps');
         // Check message
         await adminPage.checkAlert('alert-info', '×The repository has been removed (8 group(s) concerned)');
         // Check URL
@@ -126,10 +130,11 @@ test.describe('Maps management', () => {
     test('Update a repository', async ({ page }) => {
         // Go to Maps management
         const adminPage = new AdminPage(page);
-        await adminPage.openPage('Maps management');
+        await adminPage.openPage('Maps management', '/admin.php/admin/maps');
 
         // Go to modify repository
-        await page.locator('a[href="/admin.php/admin/maps/modifySection?repository=testsrepository"]').click()
+        await page.locator('a[href="/admin.php/admin/maps/modifySection?repository=testsrepository"]').click();
+        await page.waitForURL('/admin.php/admin/maps/editSection?**');
 
         // Check URL
         await expect(page).toHaveURL(/.*admin.php\/admin\/maps\/editSection\?repository=testsrepository/);
@@ -197,6 +202,7 @@ test.describe('Maps management', () => {
         await expect(page.locator('input[name="lizmap.tools.loginFilteredLayers.override[]"][value="users"]')).not.toBeChecked();
 
         await page.getByRole('link', { name: 'Back' }).click();
+        await page.waitForURL('/admin.php/admin/maps#**');
         // Check URL
         await expect(page).toHaveURL(/.*admin.php\/admin\/maps/);
         const page_url = new URL(page.url());

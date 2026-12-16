@@ -801,7 +801,7 @@ test.describe('Layer export permissions ACL', () => {
 
             await page.goto('admin.php');
             // open maps management page
-            await adminPage.openPage('Maps management');
+            await adminPage.openPage('Maps management', '/admin.php/admin/maps');
 
             // The permissions are restored in the `finally` block: without it a
             // failure in the middle of the test left `testsrepository` with the
@@ -843,7 +843,7 @@ test.describe('Layer export permissions ACL', () => {
                 // here must not hide the failure that led us to this block.
                 try {
                     await page.goto('admin.php');
-                    await adminPage.openPage('Maps management');
+                    await adminPage.openPage('Maps management', '/admin.php/admin/maps');
                     await adminPage.modifyRepository('testsrepository');
                     await adminPage.resetLayerExportPermission();
 
