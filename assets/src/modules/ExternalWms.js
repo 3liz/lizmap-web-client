@@ -323,16 +323,25 @@ export default class ExternalWms {
         const grp = this._externalGroups[groupName]
             || (this._externalGroups[groupName] = rootMapGroup.createExternalGroup(groupName));
 
-        const olLayer = new ImageLayer({
-            source: new ImageWMS({
+        const wmsParams = {
+            LAYERS: layerId,
+            VERSION: '1.3.0',
+            FORMAT: 'image/png',
+            TRANSPARENT: 'TRUE',
+        };
+        const corsSource = new ImageWMS({
+            url: url,
+            crossOrigin: 'anonymous',
+            params: wmsParams,
+        });
+        const olLayer = new ImageLayer({ source: corsSource });
+
+        // Fall back to standard image loading if the remote WMS server does not send CORS headers
+        corsSource.once('imageloaderror', () => {
+            olLayer.setSource(new ImageWMS({
                 url: url,
-                params: {
-                    LAYERS: layerId,
-                    VERSION: '1.3.0',
-                    FORMAT: 'image/png',
-                    TRANSPARENT: 'TRUE'
-                }
-            })
+                params: wmsParams,
+            }));
         });
 
         const baseTitle = this._layerTitles[layerId] || layerId;
