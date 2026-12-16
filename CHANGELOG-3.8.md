@@ -8,6 +8,8 @@ with some extra keywords: backend, tests, test, translation, funders, important
 
 ## Unreleased
 
+## 3.8.23 - 2026-12-16
+
 ### Added
 
 * Admin - notification configuration for SAML #7547⁠
