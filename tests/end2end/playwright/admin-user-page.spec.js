@@ -1,6 +1,7 @@
 // @ts-check
 import { test, expect } from '@playwright/test';
 import { getAuthStorageStatePath } from './globals';
+import { AdminPage } from "./pages/admin";
 
 /**
  * User page and edit form of the administration: fields grouped by section.
@@ -27,14 +28,16 @@ test.describe('Administration - user page', {
         .filter({ has: page.getByRole('heading', { name: title, exact: true }) });
 
     test.beforeEach(async ({ page }) => {
-        await page.goto('admin.php');
-        await page.locator('#menu').getByRole('link', { name: 'Users', exact: true }).click();
+        const adminPage = new AdminPage(page);
+        await adminPage.open();
+        await adminPage.openPage('Users', '/admin.php/users-admin');
         await expect(page.getByRole('heading', { name: 'Users List' })).toBeVisible();
     });
 
     test('User page', async ({ page }) => {
         await page.locator('table.records-list tbody tr').filter({ hasText: 'user_in_group_a' })
             .locator('a.users-list-name').click();
+        await page.waitForURL('/admin.php/users-admin/default/view?**', { waitUntil: 'domcontentloaded' })
         await expect(page).toHaveURL(/j_user_login=user_in_group_a/);
 
         await expect(page.locator('.user-view-header .user-initials')).toHaveText('UT');
@@ -50,6 +53,7 @@ test.describe('Administration - user page', {
 
     test('Creation form', async ({ page }) => {
         await page.getByRole('link', { name: 'Create a new user' }).click();
+        await page.waitForURL('/admin.php/users-admin/default/create', { waitUntil: 'domcontentloaded' });
 
         const account = section(page, 'Account');
         await expect(account.locator('input[name="login"]')).toBeVisible();
