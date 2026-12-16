@@ -16,6 +16,7 @@ import { getPrintLayersParameters } from '../modules/PrintLayers.js';
 
 import WKT from 'ol/format/WKT.js';
 import { transformExtent, get as getProjection } from 'ol/proj.js';
+import { exportMapToGeoTiff } from '../modules/GeoTiffExport.js';
 
 const INCHES_PER_METER = 39.37;
 const DOTS_PER_INCH = 72;
@@ -200,6 +201,15 @@ export default class Print extends HTMLElement {
                     ${this.printFormats.map( format => html`<option ?selected=${format === this.defaultFormat} value="${format}">${format.toUpperCase()}</option>`)}
                 </select>`) : ''}
                 <button id="print-launch" class="btn-print-launch btn btn-primary flex-grow-1" @click=${() => { this._launch() }}>${lizDict['print.launch']}</button>
+            </div>
+            <hr class="my-2">
+            <div class="print-geotiff mt-2 d-flex">
+                <button
+                    id="print-geotiff-launch"
+                    title="${lizDict['print.geotiff.title'] || 'Export map view (GeoTIFF)'}"
+                    class="btn btn-sm btn-outline-primary flex-grow-1"
+                    @click=${() => { this._exportGeoTiff() }}
+                >${lizDict['print.geotiff.export'] || 'Export GeoTIFF'}</button>
             </div>`;
     }
 
@@ -405,6 +415,28 @@ export default class Print extends HTMLElement {
             document.querySelector('#message .print-in-progress button')?.click();
             mainLizmap._lizmap3.addMessage(lizDict['print.error'], 'danger', true).addClass('print-error');
         });
+    }
+
+    async _exportGeoTiff() {
+        const launchBtn = this.querySelector('#print-geotiff-launch');
+        launchBtn.disabled = true;
+        launchBtn.classList.add('spinner');
+        this._maskLayer?.setVisible(false);
+
+        try {
+            await exportMapToGeoTiff(mainLizmap.map);
+        } catch (error) {
+            console.error(error);
+            const [key, level] = {
+                RotatedMapError: ['print.geotiff.rotatedError', 'warning'],
+                SecurityError: ['print.geotiff.corsError', 'warning'],
+            }[error?.name] ?? ['print.geotiff.error', 'danger'];
+            mainLizmap._lizmap3.addMessage(lizDict[key], level, true);
+        } finally {
+            this._maskLayer?.setVisible(true);
+            launchBtn.disabled = false;
+            launchBtn.classList.remove('spinner');
+        }
     }
 
     get printTemplate() {
