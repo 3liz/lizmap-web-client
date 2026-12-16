@@ -12,6 +12,10 @@ with some extra keywords: backend, tests, test, translation, funders, important
 
 * Admin - notification configuration for SAML #7547⁠
 
+### Backend
+
+* Upgrade Jelix to version 1.8.32 - SECURITY: Upgrade PHPMailer to 7.4.1
+
 ## 3.8.22 - 2026-11-23
 
 ### Security
