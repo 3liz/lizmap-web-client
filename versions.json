@@ -11,7 +11,10 @@
     },
     {
         "branch": "3.10",
-        "changelog": {},
+        "changelog": {
+            "en": "https://www.3liz.com/en/news/lizmap-web-client-3-10.html",
+            "fr": "https://www.3liz.com/news/lizmap-web-client-3-10.html"
+        },
         "first_release_date": "2026-12-03",
         "latest_release_date": "2026-12-03",
         "latest_release_version": "3.10.0",
