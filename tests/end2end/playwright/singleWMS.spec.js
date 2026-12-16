@@ -463,6 +463,136 @@ test.describe('Single WMS layer', () => {
             await requestSecondBaseLayer.response();
         });
 
+    test('Layer with excludeFromSingleWMS is removed from the bundle and requested individually',
+        {
+            tag:['@readonly']
+        }, async ({ page }) => {
+            // Mark single_wms_lines as excluded from the single WMS request stack.
+            // It should then be requested as its own GetMap (still via QGIS Server,
+            // since no externalAccess is configured on it).
+            await page.route('**/service/getProjectConfig*', async route => {
+                const response = await route.fetch();
+                const json = await response.json();
+                json.layers['single_wms_lines']['excludeFromSingleWMS'] = true;
+                await route.fulfill({ response, json });
+            });
+
+            const project = new ProjectPage(page, 'single_wms_image');
+            const requestBundlePromise = project.waitForSingleWMSGetMapRequest();
+            const requestExcludedPromise = project.waitForGetMapRequest('single_wms_lines');
+            await project.open();
+
+            // Stop intercepting once the project is loaded.
+            await page.unroute('**/service/getProjectConfig*');
+
+            const requestBundle = await requestBundlePromise;
+            const expectedBundleParameters = {
+                'SERVICE': 'WMS',
+                'VERSION': '1.3.0',
+                'REQUEST': 'GetMap',
+                'FORMAT': 'image/png',
+                // single_wms_lines is dropped from the bundle, others kept in order
+                'STYLES':'default,default,default,',
+                'LAYERS':'single_wms_points,single_wms_points_group,single_wms_lines_group,GroupAsLayer',
+            }
+            requestExpect(requestBundle).toContainParametersInUrl(expectedBundleParameters);
+            await requestBundle.response();
+
+            const requestExcluded = await requestExcludedPromise;
+            const expectedExcludedParameters = {
+                'SERVICE': 'WMS',
+                'VERSION': '1.3.0',
+                'REQUEST': 'GetMap',
+                'FORMAT': 'image/png',
+                'LAYERS': 'single_wms_lines',
+            }
+            requestExpect(requestExcluded).toContainParametersInUrl(expectedExcludedParameters);
+            await requestExcluded.response();
+
+            // The layers order is kept: the cached single_wms_polygons layer is under
+            // the excluded single_wms_lines layer, which is under the single WMS image
+            const zIndexes = await page.evaluate(() => {
+                const map = lizMap.mainLizmap.map;
+                return {
+                    polygons: map.getLayerByName('single_wms_polygons').getZIndex(),
+                    lines: map.getLayerByName('single_wms_lines').getZIndex(),
+                    bundle: map.getLayerByName('single_wms_points').getZIndex(),
+                };
+            });
+            expect(zIndexes.polygons).toBeLessThan(zIndexes.lines);
+            expect(zIndexes.lines).toBeLessThan(zIndexes.bundle);
+        });
+
+    test('Layer with excludeFromSingleWMS in the middle splits the single WMS image',
+        {
+            tag:['@readonly']
+        }, async ({ page }) => {
+            // Mark single_wms_points_group as excluded from the single WMS request stack.
+            // The layers under it and the layers above it are loaded in two single WMS images
+            // to keep the layers order.
+            await page.route('**/service/getProjectConfig*', async route => {
+                const response = await route.fetch();
+                const json = await response.json();
+                json.layers['single_wms_points_group']['excludeFromSingleWMS'] = true;
+                await route.fulfill({ response, json });
+            });
+
+            const project = new ProjectPage(page, 'single_wms_image');
+            const requestBottomPromise = project.waitForGetMapRequest('single_wms_lines%2Csingle_wms_points');
+            const requestExcludedPromise = project.waitForGetMapRequest('single_wms_points_group');
+            const requestTopPromise = project.waitForGetMapRequest('single_wms_lines_group%2CGroupAsLayer');
+            await project.open();
+
+            // Stop intercepting once the project is loaded.
+            await page.unroute('**/service/getProjectConfig*');
+
+            const expectedParameters = {
+                'SERVICE': 'WMS',
+                'VERSION': '1.3.0',
+                'REQUEST': 'GetMap',
+                'FORMAT': 'image/png',
+            }
+
+            const requestBottom = await requestBottomPromise;
+            requestExpect(requestBottom).toContainParametersInUrl({
+                ...expectedParameters,
+                'LAYERS': 'single_wms_lines,single_wms_points',
+            });
+            await requestBottom.response();
+
+            const requestExcluded = await requestExcludedPromise;
+            requestExpect(requestExcluded).toContainParametersInUrl({
+                ...expectedParameters,
+                'LAYERS': 'single_wms_points_group',
+            });
+            await requestExcluded.response();
+
+            const requestTop = await requestTopPromise;
+            requestExpect(requestTop).toContainParametersInUrl({
+                ...expectedParameters,
+                'LAYERS': 'single_wms_lines_group,GroupAsLayer',
+            });
+            await requestTop.response();
+
+            // The excluded layer is drawn between the two single WMS images
+            const zIndexes = await page.evaluate(() => {
+                const map = lizMap.mainLizmap.map;
+                return {
+                    bottom: map.getLayerByName('single_wms_points').getZIndex(),
+                    excluded: map.getLayerByName('single_wms_points_group').getZIndex(),
+                    top: map.getLayerByName('GroupAsLayer').getZIndex(),
+                };
+            });
+            expect(zIndexes.bottom).toBeLessThan(zIndexes.excluded);
+            expect(zIndexes.excluded).toBeLessThan(zIndexes.top);
+            expect(await page.evaluate(
+                () => lizMap.mainLizmap.map.getLayerByName('single_wms_lines') === lizMap.mainLizmap.map.getLayerByName('single_wms_points')
+            )).toBeTruthy();
+            expect(await page.evaluate(
+                () => lizMap.mainLizmap.map.getLayerByName('single_wms_lines') !== lizMap.mainLizmap.map.getLayerByName('GroupAsLayer')
+            )).toBeTruthy();
+        });
+
     test('Edit a layer',
         {
             tag:['@write']
