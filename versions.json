@@ -53,7 +53,7 @@
         "latest_release_version": "3.7.17",
         "qgis_max_version_recommended": 39900,
         "qgis_min_version_recommended": 32200,
-        "status": "security_bugfix_only"
+        "status": "retired"
     },
     {
         "branch": "3.6",
