@@ -146,6 +146,9 @@ var lizLayerFilterTool = function () {
                     && lizMap.config.attributeLayers[layerName].export_enabled == 'True';
                 $('#liz-filter-export').toggle(!!layerExportEnabled);
 
+                // Restore the filter of this layer (#6772)
+                globalThis['filterConfigData'].filter = getLayerFilter(layerId) || undefined;
+
                 // Remove previous field inputs
                 $('div.liz-filter-field-box').remove();
 
@@ -156,13 +159,13 @@ var lizLayerFilterTool = function () {
                 adaptLayerFilterSize();
 
                 // Get Feature count
-                getFeatureCount();
+                getFeatureCount(globalThis['filterConfigData'].filter);
 
                 // Set default zoom extent setZoomExtent
                 // Only if first query works
                 // Which means PHP spatialite extension is activated
                 if ($('#liz-filter-zoom').is(":visible")) {
-                    setZoomExtent();
+                    setZoomExtent(globalThis['filterConfigData'].filter);
                 }
             }
 
@@ -1015,14 +1018,11 @@ var lizLayerFilterTool = function () {
 
 
             /**
-             * Compute the global filter to pass to the layer
-             * and apply it to the map and other tools
-             *
+             * Combine the field filters of a layer
+             * @param layerId
+             * @returns {?string} null if no field is filtered
              */
-            function activateFilter() {
-                var layerId = globalThis['filterConfigData'].layerId;
-                var layerName = globalThis['filterConfigData'].layerName;
-
+            function getLayerFilter(layerId) {
                 var afilter = [];
                 for (var o in globalThis['filterConfig']) {
                     var field_item = globalThis['filterConfig'][o];
@@ -1035,7 +1035,19 @@ var lizLayerFilterTool = function () {
                 // null and blank fragments, wraps each of the others in
                 // parentheses and joins them with AND, and returns null
                 // when nothing remains.
-                var filter = combineFilters(afilter);
+                return combineFilters(afilter);
+            }
+
+            /**
+             * Compute the global filter to pass to the layer
+             * and apply it to the map and other tools
+             *
+             */
+            function activateFilter() {
+                var layerId = globalThis['filterConfigData'].layerId;
+                var layerName = globalThis['filterConfigData'].layerName;
+
+                var filter = getLayerFilter(layerId);
 
                 // Deactivate the filter if it is empty.
                 // It can occur when the user unchecks the only checkbox
@@ -1190,6 +1202,69 @@ var lizLayerFilterTool = function () {
             }
 
             /**
+             * Restore the inputs of a field which still has an active filter (#6772)
+             * @param field_item
+             */
+            function restoreFormFieldValue(field_item) {
+                var field_config = globalThis['filterConfig'][field_item.order];
+                var data = field_config && field_config['filter'] && field_config['data'];
+                if (!data) {
+                    return;
+                }
+                var cn = lizMap.cleanName(field_item.title);
+
+                // The filter is already applied: do not trigger it again
+                globalThis['filterConfigData'].deactivated = true;
+                if (field_item.type == 'uniquevalues') {
+                    var values = [];
+                    for (var v in data) {
+                        if (data[v]) {
+                            values.push(lizMap.cleanName(v));
+                        }
+                    }
+                    if (field_item.format == 'checkboxes') {
+                        values.forEach(function (val) {
+                            $('#liz-filter-field-' + cn + '-' + val).prop('checked', true);
+                        });
+                    } else if (field_item.format == 'select' && values.length) {
+                        var selectField = $('#liz-filter-field-' + cn);
+                        var multiple = selectField.prop('multiple');
+                        if (!multiple) {
+                            values = values.slice(0, 1);
+                        }
+                        if (selectField[0] && 'sumo' in selectField[0]) {
+                            values.forEach(function (val) {
+                                selectField[0].sumo.selectItem(val);
+                            });
+                        } else {
+                            selectField.val(multiple ? values : values[0]);
+                        }
+                    }
+                } else if (field_item.type == 'date') {
+                    if (data['min_date']) {
+                        $('#liz-filter-field-min-date' + cn).val(data['min_date']);
+                    }
+                    if (data['max_date']) {
+                        $('#liz-filter-field-max-date' + cn).val(data['max_date']);
+                    }
+                    // .change() so that the slider is also restored
+                    $('#liz-filter-field-max-date' + cn).change();
+                } else if (field_item.type == 'numeric') {
+                    if (data['min'] != null) {
+                        $('#liz-filter-field-min-numeric' + cn).val(data['min']);
+                    }
+                    if (data['max'] != null) {
+                        $('#liz-filter-field-max-numeric' + cn).val(data['max']);
+                    }
+                    $('#liz-filter-field-max-numeric' + cn).change();
+                } else if (field_item.type == 'text' && data['text']) {
+                    // Undo the SQL escaping of single quotes
+                    $('#liz-filter-field-text' + cn).val(data['text'].replace(/''/g, "'"));
+                }
+                globalThis['filterConfigData'].deactivated = false;
+            }
+
+            /**
              * Removes the getFeatureInfo geometry
              */
             function removeFeatureInfoGeometry() {
@@ -1211,25 +1286,41 @@ var lizLayerFilterTool = function () {
                     },
                     minidockclosed: function () {
                     },
-                    layerfeatureremovefilter: function () {
+                    layerfeatureremovefilter: function (e) {
                         var layerId = globalThis['filterConfigData'].layerId;
 
-                        globalThis['filterConfigData'].filter = undefined;
+                        // The removed filter can belong to another layer than the displayed one
+                        var removedLayerId = layerId;
+                        if (e && e.featureType && lizMap.config.layers[e.featureType]) {
+                            removedLayerId = lizMap.config.layers[e.featureType].id;
+                        }
+                        var isDisplayedLayer = (removedLayerId === layerId);
+
+                        if (isDisplayedLayer) {
+                            globalThis['filterConfigData'].filter = undefined;
+                        }
 
                         // We need to reset the form
                         // Deactivate all triggers to avoid unnecessary requests
                         globalThis['filterConfigData'].deactivated = true;
                         for (var o in globalThis['filterConfig']) {
                             var field_item = globalThis['filterConfig'][o];
-                            if (!('title' in field_item) || field_item.layerId !== layerId) {
+                            if (!('title' in field_item) || field_item.layerId !== removedLayerId) {
                                 continue;
                             }
-                            resetFormField(field_item.order);
+                            if (isDisplayedLayer) {
+                                resetFormField(field_item.order);
+                            } else {
+                                // No inputs to reset, only the stored filter
+                                globalThis['filterConfig'][field_item.order]['filter'] = null;
+                            }
                         }
                         globalThis['filterConfigData'].deactivated = false;
 
                         // Get feature count
-                        getFeatureCount();
+                        if (isDisplayedLayer) {
+                            getFeatureCount();
+                        }
                     }
                 });
 
@@ -1446,6 +1537,7 @@ var lizLayerFilterTool = function () {
                     trigger: 'hover'
                 });
 
+                restoreFormFieldValue(field_item);
             }
 
             /**
@@ -1578,7 +1670,7 @@ var lizLayerFilterTool = function () {
 
             // Listen to the layer selector changes
             $('#liz-filter-layer-selector').change(function () {
-                deactivateFilter();
+                // Keep the filter of the previous layer (#6772)
                 globalThis['filterConfigData'].layerId = $(this).val();
                 launchLayerFilterTool($(this).val());
             });
