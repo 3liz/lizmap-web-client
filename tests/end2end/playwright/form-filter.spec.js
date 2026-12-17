@@ -649,3 +649,53 @@ test.describe('Form filter  @readonly', () => {
         await expect(maxInput).toHaveValue('2020-06-20');
     });
 });
+
+test.describe('Form filter with several layers @readonly', () => {
+    test('Switching layer keeps the filter of the other layer', async ({ page }) => {
+        // Two layers with a form filter: polygons and montpellier_events
+        const project = new FormFilterPage(page, 'events');
+        await project.open();
+        await project.openFormFilterPanel();
+        await expect(project.formFilterPanel).toBeVisible();
+
+        const polygonsLayerId = 'polygons_5799087e_e084_49aa_a910_91195b24a48c';
+        const eventsLayerId = 'events_4c3b47b8_3939_4c8c_8e91_55bdb13a2101';
+        const isFiltered = (/** @type {string} */ layerName) => page.evaluate(
+            name => lizMap.mainLizmap.state.rootMapGroup.getMapLayerByName(name).isFiltered,
+            layerName,
+        );
+
+        await expect(project.layerSelector.locator('option')).toHaveCount(2);
+
+        // Filter the polygons layer
+        await project.layerSelector.selectOption(polygonsLayerId);
+        const northEast = project.formFilterPanel.locator('#liz-filter-field-Name-north_east');
+        await expect(northEast).toBeVisible();
+        await expect(project.countFeatureSpan).toHaveText('2');
+        await northEast.check();
+        await expect(project.countFeatureSpan).toHaveText('1');
+        await expect.poll(() => isFiltered('polygons')).toBe(true);
+
+        // Switch to the events layer
+        await project.layerSelector.selectOption(eventsLayerId);
+        await expect(project.formFilterPanel.locator('#liz-filter-box-Cat')).toBeVisible();
+        await expect(northEast).toHaveCount(0);
+        await expect(project.countFeatureSpan).toHaveText('1,151');
+
+        // The polygons layer is still filtered
+        expect(await isFiltered('polygons')).toBe(true);
+
+        // Switch back: the form and the count are restored
+        await project.layerSelector.selectOption(polygonsLayerId);
+        await expect(northEast).toBeChecked();
+        await expect(project.formFilterPanel.locator('#liz-filter-field-Name-south_west')).not.toBeChecked();
+        await expect(project.countFeatureSpan).toHaveText('1');
+        expect(await isFiltered('polygons')).toBe(true);
+
+        // Remove the filter
+        await project.unfilterButton.click();
+        await expect(northEast).not.toBeChecked();
+        await expect(project.countFeatureSpan).toHaveText('2');
+        await expect.poll(() => isFiltered('polygons')).toBe(false);
+    });
+});

@@ -31,4 +31,8 @@ with some extra keywords: backend, tests, test, translation, funders, important
 * **Embedded map**: only one panel is opened at a time, and the permalink panel closes after opening the full map
 * **Bottom panel**: its close button also deactivates the tool of the panel, like Panoramax
 
+### Fixed
+
+* Filter - Switching layer in the form filter panel no longer clears the filter applied to other layers (#6772)
+
 ### Backend
