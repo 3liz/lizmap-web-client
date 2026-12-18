@@ -29,8 +29,8 @@
             "fr": "https://www.3liz.com/news/lizmap-web-client-3-9.html"
         },
         "first_release_date": "2025-06-19",
-        "latest_release_date": "2026-11-23",
-        "latest_release_version": "3.9.13",
+        "latest_release_date": "2026-12-18",
+        "latest_release_version": "3.9.14",
         "qgis_max_version_recommended": 39900,
         "qgis_min_version_recommended": 33400,
         "status": "stable"
