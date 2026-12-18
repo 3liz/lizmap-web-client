@@ -41,10 +41,11 @@ with some extra keywords: backend, tests, test, translation, funders, important
 ### Tests
 
 * Upgrade Playwright to version 1.65
+* Enhancing admin page end2end tests
 
 ### Backend
 
-* Upgrade Jelix to version 1.8.31
+* Upgrade Jelix to version 1.8.32
 * Upgrade rspack to version 2.3
 * Remove OL2 unload listeners, now blocked by Chrome #7618
 
