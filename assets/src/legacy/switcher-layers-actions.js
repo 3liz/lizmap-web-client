@@ -5,6 +5,8 @@
  * @license MPL-2.0
  */
 
+import { getFilteredLayers } from '../modules/Utils.js';
+
 var lizLayerActionButtons = function() {
 
     let initialConfig = null;
@@ -860,13 +862,14 @@ var lizLayerActionButtons = function() {
 
             // Cancel Lizmap global filter
             $('#layerActionUnfilter').click(function(){
-                var layerName = lizMap.lizmapLayerFilterActive;
-                if( !layerName )
+                // Remove filter on all filtered layers; the selection
+                // tool can filter several layers at once (#1551)
+                const filteredLayers = getFilteredLayers(lizMap.config.layers);
+                if (!filteredLayers.length)
                     return false;
-
-                lizMap.events.triggerEvent("layerfeatureremovefilter",
-                    { 'featureType': layerName}
-                );
+                filteredLayers.forEach(lName => lizMap.events.triggerEvent('layerfeatureremovefilter',
+                    { 'featureType': lName }
+                ));
                 lizMap.lizmapLayerFilterActive = null;
                 $(this).hide();
 
