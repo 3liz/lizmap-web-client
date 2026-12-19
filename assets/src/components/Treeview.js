@@ -122,6 +122,10 @@ export default class Treeview extends HTMLElement {
                     <img class="legend" src="${layer.icon}">
                     <label for="node-${layer.name}" >${layer.layerConfig.title}</label>
                     <div class="layer-actions">
+                        ${layer.isFiltered
+                            ? html`<i class="icon-filter" title="${lizDict['tree.button.removeFilter']}" @click=${() => lizMap.events.triggerEvent('layerfeatureremovefilter', { 'featureType': layer.name })}></i>`
+                            : ''
+                        }
                         <a href="${this._createDocLink(layer.name)}" target="_blank" title="${lizDict['tree.button.link']}">
                             <i class="icon-share"></i>
                         </a>
