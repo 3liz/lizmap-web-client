@@ -56,7 +56,7 @@ export function wrapZlibStored(data) {
     out[p++] = (adler >>> 24) & 0xff;
     out[p++] = (adler >>> 16) & 0xff;
     out[p++] = (adler >>> 8) & 0xff;
-    out[p++] = adler & 0xff;
+    out[p] = adler & 0xff;
     return out;
 }
 
@@ -103,7 +103,20 @@ export async function renderExternalWmsCanvas(activeLayers, extent, crs, widthPx
 
     for (const ext of activeLayers) {
         const sep = ext.url.includes('?') ? '&' : '?';
-        const getMapUrl = `${ext.url}${sep}SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=${encodeURIComponent(ext.layers)}&STYLES=&CRS=${crs}&BBOX=${minx},${miny},${maxx},${maxy}&WIDTH=${widthPx}&HEIGHT=${heightPx}&FORMAT=image/png&TRANSPARENT=TRUE`;
+        const query = new URLSearchParams({
+            SERVICE: 'WMS',
+            VERSION: '1.3.0',
+            REQUEST: 'GetMap',
+            LAYERS: ext.layers,
+            STYLES: '',
+            CRS: crs,
+            BBOX: `${minx},${miny},${maxx},${maxy}`,
+            WIDTH: String(widthPx),
+            HEIGHT: String(heightPx),
+            FORMAT: 'image/png',
+            TRANSPARENT: 'TRUE',
+        });
+        const getMapUrl = `${ext.url}${sep}${query.toString()}`;
         try {
             const imgRes = await fetch(getMapUrl);
             if (!imgRes.ok) {
