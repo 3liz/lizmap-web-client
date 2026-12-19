@@ -3,6 +3,10 @@ import { test, expect } from '@playwright/test';
 import { expect as requestExpect } from './fixtures/expect-request.js';
 import { expect as responseExpect } from './fixtures/expect-response.js';
 import { FormFilterPage } from './pages/formfilterpage';
+import { ProjectPage } from './pages/project';
+
+// Layer name as in treeview data-testid
+const LAYER_NAME = 'form filter (à)';
 
 test.describe('Form filter  @readonly', () => {
     test.beforeEach(async ({ page }) => {
@@ -697,5 +701,52 @@ test.describe('Form filter with several layers @readonly', () => {
         await expect(northEast).not.toBeChecked();
         await expect(project.countFeatureSpan).toHaveText('2');
         await expect.poll(() => isFiltered('polygons')).toBe(false);
+    });
+});
+
+test.describe('Form filter - Legend panel interactions', () => {
+    test.beforeEach(async ({ page }) => {
+        const project = new ProjectPage(page, 'form_filter');
+        await project.open();
+        // Open the form filter panel
+        await page.locator('#button-filter').click();
+    });
+
+    test('Deactivate all filters button in legend panel clears the active filter', async ({ page }) => {
+        const getMapPromise = page.waitForRequest(/GetMap/);
+        await page.locator('#liz-filter-field-test_filter').selectOption('_uvres_d_art_et_monuments_de_l_espace_urbain');
+        await getMapPromise;
+
+        // Switch to the layer panel (switcher) — opening the filter panel hid it
+        await page.locator('#button-switcher').click();
+
+        await expect(page.locator('#layerActionUnfilter')).toBeVisible();
+        await expect(page.getByTestId(LAYER_NAME).locator('.node')).toContainClass('filtered');
+
+        const getMapAfterUnfilter = page.waitForRequest(/GetMap/);
+        await page.locator('#layerActionUnfilter').click();
+        await getMapAfterUnfilter;
+
+        await expect(page.locator('#layerActionUnfilter')).not.toBeVisible();
+        await expect(page.getByTestId(LAYER_NAME).locator('.node')).not.toContainClass('filtered');
+    });
+
+    test('Per-layer filter icon in legend removes the filter for that layer', async ({ page }) => {
+        const getMapPromise = page.waitForRequest(/GetMap/);
+        await page.locator('#liz-filter-field-test_filter').selectOption('_uvres_d_art_et_monuments_de_l_espace_urbain');
+        await getMapPromise;
+
+        // Switch to the layer panel (switcher) — opening the filter panel hid it
+        await page.locator('#button-switcher').click();
+
+        await expect(page.getByTestId(LAYER_NAME).locator('.icon-filter')).toBeVisible();
+
+        const getMapAfterUnfilter = page.waitForRequest(/GetMap/);
+        await page.getByTestId(LAYER_NAME).locator('.icon-filter').click();
+        await getMapAfterUnfilter;
+
+        await expect(page.getByTestId(LAYER_NAME).locator('.node')).not.toContainClass('filtered');
+        await expect(page.getByTestId(LAYER_NAME).locator('.icon-filter')).not.toBeVisible();
+        await expect(page.locator('#layerActionUnfilter')).not.toBeVisible();
     });
 });

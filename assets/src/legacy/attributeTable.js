@@ -10,6 +10,7 @@ import 'datatables.net-buttons-bs5';
 import DateTime from 'datatables.net-datetime';
 import 'datatables.net-searchbuilder-bs5';
 import DOMPurify from 'dompurify';
+import { getFilteredLayers } from '../modules/Utils.js';
 
 var lizAttributeTable = function() {
 
@@ -2879,7 +2880,8 @@ var lizAttributeTable = function() {
                     applyEmptyLayerFilter( typeName, typeNamePile, typeNameFilter, typeNameDone, cascade );
                 }
 
-                $('#layerActionUnfilter').toggle((lizMap.lizmapLayerFilterActive !== null));
+                // Visible while any layer is still filtered (#1551)
+                $('#layerActionUnfilter').toggle(getFilteredLayers(config.layers).length > 0);
             }
 
             /**
@@ -2938,7 +2940,9 @@ var lizAttributeTable = function() {
             function getPivotParam( typeNameId, attributeLayerConfig, typeNameDone ) {
                 var isPivot = false;
                 var pivotParam = null;
-                if( 'pivot' in attributeLayerConfig
+                // null for layers without attribute table config (#1551)
+                if( attributeLayerConfig
+                && 'pivot' in attributeLayerConfig
                 && attributeLayerConfig.pivot == 'True'
                 && attributeLayerConfig.layerId in config.relations.pivot
                 ){
