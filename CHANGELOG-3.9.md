@@ -8,6 +8,10 @@ with some extra keywords: backend, tests, test, translation, funders, important
 
 ## Unreleased
 
+### Backend
+
+* Upgrade Jelix to version 1.8.33
+
 ## 3.9.14 - 2026-12-18
 
 ### Funders
