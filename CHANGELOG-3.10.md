@@ -15,6 +15,7 @@ with some extra keywords: backend, tests, test, translation, funders, important
 * **[Municipality of Arraiolos](https://www.cm-arraiolos.pt/)** with @josemvm
 * **[Faunalia](https://www.faunalia.eu/)** with @mind84
 * **[L'Établissement Public Foncier Local des territoires Oise & Aisne](https://www.epflo.fr/)**
+* **[Valabre](https://www.valabre.com/)**
 
 ### Fixed
 
@@ -38,6 +39,7 @@ with some extra keywords: backend, tests, test, translation, funders, important
 * Add north arrow to reset and lock map rotation #7626
 * Proxy - Do not send the Content-Type header twice #7665⁠
 * Edition - Evaluate all the group visibility expressions of the forms #7659 fixes #7645
+* DateTime picker : improve rendering #7691
 
 ### Tests
 
