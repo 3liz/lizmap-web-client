@@ -69,7 +69,7 @@ And to be more mobile friendly.
 
 ### Backend
 
-* Upgrade Jelix to version 1.8.31
+* Upgrade Jelix to version 1.8.33
 * Upgrade rspack to version 2.3
 * Remove OL2 unload listeners, now blocked by Chrome #7618
 
