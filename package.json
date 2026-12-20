@@ -59,7 +59,7 @@
     "ol-wfs-capabilities": "^2.0.x",
     "playwright-ctrf-json-reporter": "^0.4.0",
     "postcss-lit": "^1.4.2",
-    "proj4rs": "^0.1.12",
+    "proj4rs": "^0.3.2",
     "shpjs": "^6.2.x",
     "stylelint": "^18.2.0",
     "stylelint-config-standard": "^41.1.0",
