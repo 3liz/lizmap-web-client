@@ -17,12 +17,20 @@ export default class SingleWMSLayer {
     /**
      * Initialize the ImageWMS layer
      * @param {map} mainMapInstance the main map instance
+     * @param {Map<string,MapLayerState|BaseLayerState>} [singleWMSLayerList] the layers to load in this image,
+     *  ordered from bottom to top. All the layers to load as single WMS when not provided.
+     * @param {number} [zIndex] the zIndex of the image layer
      */
-    //constructor(singleWMSLayerList) {
-    constructor(mainMapInstance) {
-        if (!mainLizmap.state.map.singleWMSLayer || !mainMapInstance || !(mainMapInstance instanceof map) || mainMapInstance.statesSingleWMSLayers.size == 0) {
+    constructor(mainMapInstance, singleWMSLayerList = mainMapInstance?.statesSingleWMSLayers, zIndex = 0) {
+        if (!mainLizmap.state.map.singleWMSLayer || !mainMapInstance || !(mainMapInstance instanceof map) || !singleWMSLayerList || singleWMSLayerList.size == 0) {
             throw new ValidationError('The Configuration is not valid, could not load the map as single WMS Layer');
         }
+
+        /**
+         * the zIndex of the image layer
+         * @type {number}
+         */
+        this._zIndex = zIndex;
 
         /**
          * the map instance
@@ -34,7 +42,7 @@ export default class SingleWMSLayer {
          * all the layers that should be inluded in the single ImageWMS. Contains layers names with their states sorted by layerOrder (https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Map)
          * @type {Map<string,MapLayerState|BaseLayerState>}
          */
-        this._singleWMSLayerList = mainMapInstance.statesSingleWMSLayers;
+        this._singleWMSLayerList = singleWMSLayerList;
 
         /**
          * list of base layers names
@@ -179,13 +187,15 @@ export default class SingleWMSLayer {
             ['layer.visibility.changed','group.visibility.changed','layer.symbol.checked.changed', 'layer.style.changed', 'layer.selection.token.changed', 'layer.filter.token.changed', 'layer.opacity.changed', 'group.opacity.changed']
         );
 
-        // register listener for base layers
-        mainLizmap.state.baseLayers.addListener(
-            () => {
-                this.updateMap();
-            },
-            ['baselayers.selection.changed']
-        );
+        // register listener for base layers, only the image containing them has to be updated
+        if (this._baseLayers.length > 0) {
+            mainLizmap.state.baseLayers.addListener(
+                () => {
+                    this.updateMap();
+                },
+                ['baselayers.selection.changed']
+            );
+        }
 
     }
     /**
@@ -254,8 +264,8 @@ export default class SingleWMSLayer {
             name: "singleWMSLayer"
         });
 
-        // put the layer on top of the base layers
-        this._layer.setZIndex(0);
+        // put the layer at its place in the layers order, on top of the base layers
+        this._layer.setZIndex(this._zIndex);
 
         // manage the spinners
         const source = this._layer.getSource();

@@ -10,7 +10,7 @@ import { Utils } from './Utils.js';
 import { Config } from './Config.js';
 import { MapState } from './state/Map.js';
 import { BaseLayersState, BaseLayerTypes } from './config/BaseLayer.js';
-import { WmtsBaseLayerState } from './state/BaseLayer.js';
+import { BaseLayerState, WmtsBaseLayerState } from './state/BaseLayer.js';
 import { MapLayerLoadStatus, MapLayerState, MapRootState } from './state/MapLayer.js';
 import olMap from 'ol/Map.js';
 import View from 'ol/View.js';
@@ -257,7 +257,7 @@ export default class map extends olMap {
                         source: new WMTS(wmts_options)
                     });
                 } else {
-                    if(mapState.singleWMSLayer){
+                    if(mapState.singleWMSLayer && !node.layerConfig.excludeFromSingleWMS){
                         this._statesSingleWMSLayers.set(node.name,node);
                         node.singleWMSLayer = true;
                         return
@@ -661,13 +661,45 @@ export default class map extends olMap {
             name: 'LizmapSingleImageWmsGroup'
         });
 
+        // Mapping between layers name and the single WMS image that loads them
+        this._singleWMSLayersByName = new Map();
+
         if (this._statesSingleWMSLayers.size > 0) {
-            //create new Image layer and add it to the map
-            const singleWMSLayer = new SingleWMSLayer(this);
+            // The overlay layers not loaded as single WMS (excluded or cached layers) are
+            // rendered individually. To keep the layers order, the layers loaded as single WMS
+            // are split in runs between them: each run is loaded as its own single WMS image.
+            const individualZIndexes = this.overlayLayers.map((layer) => layer.getZIndex());
+            const runs = new Map();
+            for (const [name, state] of this._statesSingleWMSLayers) {
+                // Base layers are under all the overlay layers
+                const zIndex = state instanceof BaseLayerState ? -Infinity : layersCount - 1 - state.layerOrder;
+                // The run is identified by the number of individual layers under the layer
+                const runIndex = individualZIndexes.filter((individualZIndex) => individualZIndex < zIndex).length;
+                if (!runs.has(runIndex)) {
+                    runs.set(runIndex, {states: new Map(), zIndex: zIndex});
+                }
+                const run = runs.get(runIndex);
+                // The states are already ordered from bottom to top
+                run.states.set(name, state);
+                // The image takes the place of its lowest layer
+                run.zIndex = Math.min(run.zIndex, zIndex);
+            }
+
+            const singleWMSLayers = [];
+            for (const run of [...runs.keys()].sort((a, b) => a - b).map((runIndex) => runs.get(runIndex))) {
+                // An image with only base layers is just over the other base layers
+                const zIndex = Number.isFinite(run.zIndex) ? run.zIndex : baseLayerZIndex;
+                //create new Image layer and add it to the map
+                const singleWMSLayer = new SingleWMSLayer(this, run.states, zIndex);
+                for (const name of run.states.keys()) {
+                    this._singleWMSLayersByName.set(name, singleWMSLayer);
+                }
+                singleWMSLayers.push(singleWMSLayer.layer);
+            }
 
             // create a new group
             this._singleImageWmsGroup = new LayerGroup({
-                layers:[singleWMSLayer.layer]
+                layers: singleWMSLayers
             });
         }
 
@@ -1213,9 +1245,9 @@ export default class map extends olMap {
      * @returns {ImageLayer|undefined} The OpenLayers layer or undefined
      */
     getLayerByName(name){
-        // if the layer is included in the singleWMSLayer, return the single ImageLayer instance
-        if(this._statesSingleWMSLayers.get(name)){
-            return this._singleImageWmsGroup.getLayersArray()[0]
+        // if the layer is included in a single WMS image, return the single ImageLayer instance that loads it
+        if(this._singleWMSLayersByName.has(name)){
+            return this._singleWMSLayersByName.get(name).layer;
         }
 
         return this.overlayLayers.find(
