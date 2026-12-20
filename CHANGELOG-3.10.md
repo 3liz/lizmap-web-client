@@ -8,6 +8,8 @@ with some extra keywords: backend, tests, test, translation, funders, important
 
 ## Unreleased
 
+## 3.10.1 - 2026-12-20
+
 ### Funders
 
 * **[Klein und Leber GbR](https://www.gisgeometer.de/)** with @meyerlor
@@ -16,6 +18,26 @@ with some extra keywords: backend, tests, test, translation, funders, important
 * **[Faunalia](https://www.faunalia.eu/)** with @mind84
 * **[L'Établissement Public Foncier Local des territoires Oise & Aisne](https://www.epflo.fr/)**
 * **[Valabre](https://www.valabre.com/)**
+
+### Improvement - Admin User Interface
+
+The **admin user interface** has been improved to be clearer ([#7677](https://github.com/3liz/lizmap-web-client/pull/7677))
+
+![img_admin_lizmap_config](docs/visual_changelogs/media/3.10/admin-lizmap-config.png)
+
+![img_admin_repositories](docs/visual_changelogs/media/3.10/admin-repositories.png)
+
+![img_admin_users_list](docs/visual_changelogs/media/3.10/admin-users-list.png)
+
+![img_admin_user](docs/visual_changelogs/media/3.10/admin-user.png)
+
+And to be more mobile friendly.
+
+![img_admin_mobile_users_list](docs/visual_changelogs/media/3.10/admin-mobile-users-list.png)
+
+![img_admin_mobile_menu](docs/visual_changelogs/media/3.10/admin-mobile-menu.png)
+
+*Developed by [enricogulli](https://github.com/enricogulli)*
 
 ### Fixed
 

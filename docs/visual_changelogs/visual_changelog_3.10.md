@@ -36,6 +36,26 @@ Added a **DXF export** tool, configurable via the plugin ([#6247](https://github
 
 ## Improvements
 
+### Admin User Interface
+
+The **admin user interface** has been improved to be clearer ([#7677](https://github.com/3liz/lizmap-web-client/pull/7677))
+
+![img_admin_lizmap_config](media/3.10/admin-lizmap-config.png)
+
+![img_admin_repositories](media/3.10/admin-repositories.png)
+
+![img_admin_users_list](media/3.10/admin-users-list.png)
+
+![img_admin_user](media/3.10/admin-user.png)
+
+And to be more mobile friendly.
+
+![img_admin_mobile_users_list](media/3.10/admin-mobile-users-list.png)
+
+![img_admin_mobile_menu](media/3.10/admin-mobile-menu.png)
+
+*Developed by [enricogulli](https://github.com/enricogulli)*
+
 ### WMS layer
 
 Improvements to the **Load layers as a single WMS image** mode: layers can now be excluded via the plugin ([#685](https://github.com/3liz/lizmap-plugin/pull/685)), layer opacity is better handled ([#6628](https://github.com/3liz/lizmap-web-client/pull/6628)), and base layers can be excluded ([#6351](https://github.com/3liz/lizmap-web-client/pull/6351)).
