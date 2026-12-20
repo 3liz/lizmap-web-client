@@ -36,6 +36,26 @@ Ajout d'un outil d'**export DXF**, configurable via le plugin ([#6247](https://g
 
 ## Améliorations
 
+### Interface utilisateur d'administration
+
+L'**interface utilisateur d'administration** a été améliorée pour gagner en clarté ([#7677](https://github.com/3liz/lizmap-web-client/pull/7677))
+
+![img_admin_lizmap_config](media/3.10/admin-lizmap-config.png)
+
+![img_admin_repositories](media/3.10/admin-repositories.png)
+
+![img_admin_users_list](media/3.10/admin-users-list.png)
+
+![img_admin_user](media/3.10/admin-user.png)
+
+Et mieux adaptée aux appareils mobiles
+
+![img_admin_mobile_users_list](media/3.10/admin-mobile-users-list.png)
+
+![img_admin_mobile_menu](media/3.10/admin-mobile-menu.png)
+
+*Développé par [enricogulli](https://github.com/enricogulli)*
+
 ### Couche WMS
 
 Améliorations du mode **Charger les couches en une seule image WMS** : il est désormais possible d'exclure des couches via le plugin ([#685](https://github.com/3liz/lizmap-plugin/pull/685)), l'opacité des couches est mieux gérée ([#6628](https://github.com/3liz/lizmap-web-client/pull/6628)) et les fonds de carte peuvent être exclus ([#6351](https://github.com/3liz/lizmap-web-client/pull/6351)).
