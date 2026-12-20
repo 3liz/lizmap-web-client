@@ -25,6 +25,7 @@ with some extra keywords: backend, tests, test, translation, funders, important
   and `lizMap.mainLizmap.state.docks` to know their state and listen to their events
 * **Panels**: a new location in place of the map, `main`, for the panels of the modules and scripts,
   with the `startupMainDock` option
+* Map - Display a loading indicator in the center of the map while layers are loading
 
 ### Changed
 
