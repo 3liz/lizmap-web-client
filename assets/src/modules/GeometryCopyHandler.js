@@ -8,8 +8,9 @@
 import { mainLizmap, mainEventDispatcher } from './Globals.js';
 import FeaturePickerPopup from './FeaturePickerPopup.js';
 import { Utils } from './Utils.js';
+import Edition from './Edition.js';
 import { Feature } from 'ol';
-import { Point, LineString, Polygon, MultiPoint, MultiLineString, MultiPolygon, Circle as CircleGeom} from 'ol/geom.js';
+import { Circle as CircleGeom } from 'ol/geom.js';
 import { WKT } from 'ol/format.js';
 import { fromCircle } from 'ol/geom/Polygon.js';
 
@@ -18,23 +19,29 @@ import { fromCircle } from 'ol/geom/Polygon.js';
  * @class
  */
 export default class GeometryCopyHandler {
-    constructor(map) {
-        this._map = map;
+    /**
+     * Create the geometry copy handler
+     * @param {object}  map     - The Lizmap map, an OpenLayers 10 map
+     * @param {object}  ol2Map  - The OpenLayers 2 map, receiving the clicks while editing
+     * @param {Edition} edition - The Lizmap edition instance
+     */
+    constructor(map, ol2Map, edition) {
+        this._map = ol2Map;
+        this._edition = edition;
         this._active = false;
         this._featurePickerPopup = new FeaturePickerPopup(map);
-        this._drawControlWasActive = false;
 
-        // Listen for edition form closed event to deactivate copy mode
+        // Deactivate copy mode when the edition form is closed:
+        // the edition does not resume a paused drawing once the form is closed
         mainEventDispatcher.addListener(() => {
             if (this._active) {
-                // force to false since the form is already closed
-                this._drawControlWasActive = false;
                 this.deactivate();
             }
         }, 'edition.formClosed');
 
+        // Deactivate copy mode when the drawing restarts:
+        // the drawing is active again, so it is not resumed
         mainEventDispatcher.addListener(()=>{
-            this._drawControlWasActive = false;
             this.deactivate();
         },'lizmap-edition-restart-drawing');
     }
@@ -49,11 +56,8 @@ export default class GeometryCopyHandler {
 
         this._active = true;
 
-        // Deactivate draw control to prevent creating vertices on map click
-        if (mainLizmap?.edition?.drawControl && mainLizmap.edition.drawControl.active) {
-            this._drawControlWasActive = true;
-            mainLizmap.edition.drawControl.deactivate();
-        }
+        // Pause drawing to prevent creating vertices on map click
+        this._edition.pauseDrawing();
 
         // Change cursor
         $('#map').css('cursor', 'crosshair');
@@ -76,11 +80,8 @@ export default class GeometryCopyHandler {
 
         this._active = false;
 
-        // Reactivate draw control if it was active before
-        if (this._drawControlWasActive && mainLizmap?.edition?.drawControl) {
-            mainLizmap.edition.drawControl.activate();
-            this._drawControlWasActive = false;
-        }
+        // Resume drawing if it was paused and no geometry has been copied
+        this._edition.resumeDrawing();
 
         // Reset cursor
         $('#map').css('cursor', 'default');
@@ -273,9 +274,9 @@ export default class GeometryCopyHandler {
     }
 
     /**
-     * Gets the new ol digitized features at pixelPosition,
-     * filters them accordingly to the current edition geometry type
-     * and trasfroms them into corresponding ol2 features
+     * Gets the digitized features at pixelPosition and
+     * filters them according to the current edition geometry type.
+     * Circles are converted to polygons.
      * @param {object} pixelPosition - Pixel position
      * @returns {Array<any>} - Array of informations for popup display
      */
@@ -289,42 +290,36 @@ export default class GeometryCopyHandler {
                 hitTolerance: 10,
                 // filter only digitizing features
                 layerFilter: (layer)=> {
-                    return layer === lizMap.mainLizmap.digitizing.drawLayer;
+                    return layer === mainLizmap.digitizing.drawLayer;
                 }
             })
 
             if (features) {
-                digitizingFeatures = features.filter((digitizingFeatures) => {
+                digitizingFeatures = features.filter((digitizingFeature) => {
                     // filter geometry to match the edition geometry
-                    const geometryType = digitizingFeatures.getGeometry().getType();
+                    const geometryType = digitizingFeature.getGeometry().getType();
                     return editingGeometryType &&
                         this._geometryTypesMatch(geometryType == 'Circle' ? 'Polygon' : geometryType, editingGeometryType);
-                }).map((filteredFeatures) => {
-                    // transform ol geom in ol2 geom
-
-                    // transform cirlces into polygons
-                    if(filteredFeatures.getGeometry() instanceof CircleGeom) {
-                        filteredFeatures = new Feature(fromCircle(filteredFeatures.getGeometry(),128));
+                }).map((digitizingFeature) => {
+                    const geometry = digitizingFeature.getGeometry();
+                    // transform circles into polygons
+                    if (geometry instanceof CircleGeom) {
+                        return fromCircle(geometry, 128);
                     }
-                    const wktFormat = new WKT();
-                    const wkt = wktFormat.writeFeature(filteredFeatures,{
-                        dataProjection: mainLizmap.projection,
-                        featureProjection: mainLizmap.qgisProjectProjection
-                    });
-
-                    const wktParser = new OpenLayers.Format.WKT();
-                    const wktOl2 = wktParser.read(wkt);
-
-                    return wktOl2;
-                }).map((h, i) => {
-                    const name = this._getGeometryType(h.geometry) == 'LineString' ? 'Line' : this._getGeometryType(h.geometry);
+                    // Copy the coordinates only: the digitizing keeps its measure overlay,
+                    // attached to the map, in the geometry properties
+                    const copy = geometry.clone();
+                    copy.getKeys().forEach(key => copy.unset(key, true));
+                    return copy;
+                }).map((geometry, i) => {
+                    const geometryType = geometry.getType();
+                    const name = geometryType == 'LineString' ? 'Line' : geometryType;
                     return {
                         layerName: lizDict['edition.geom.copyPaste.digitizinLayerName'],
                         layerId: `drawings`,
                         featureLabel: `${name} ${i + 1}`,
-                        geometryType: this._getGeometryType(h.geometry),
-                        geometry: h.geometry,
-                        feature: h
+                        geometryType: geometryType,
+                        geometry: geometry,
                     }
                 });
             }
@@ -369,6 +364,8 @@ export default class GeometryCopyHandler {
         // Get current editing layer's geometry type for filtering
         const editingGeometryType = this._getEditingGeometryType();
 
+        const wktFormat = new WKT();
+
         // Parse HTML response
         const $html = $('<div>').html(htmlResponse);
         const $featureDivs = $html.find('.lizmapPopupSingleFeature');
@@ -393,31 +390,26 @@ export default class GeometryCopyHandler {
                     return;
                 }
 
-                // Convert WKT to OL2 geometry
-                const ol2Geometry = OpenLayers.Geometry.fromWKT(geometryWKT);
+                // The WKT is in the map projection, used by the GetFeatureInfo request
+                const geometry = wktFormat.readGeometry(geometryWKT);
 
-                if (!ol2Geometry) {
+                if (!geometry) {
                     return;
                 }
 
-                const geometryType = this._getGeometryType(ol2Geometry);
+                const geometryType = geometry.getType();
 
                 // Filter by geometry type - only add features that match the editing layer's geometry type
                 if (editingGeometryType && !this._geometryTypesMatch(geometryType, editingGeometryType)) {
                     return;
                 }
 
-                // Create OL2 feature
-                const ol2Feature = new OpenLayers.Feature.Vector(ol2Geometry);
-                ol2Feature.fid = featureId;
-
                 features.push({
                     layerName: layerName,
                     layerId: layerId,
                     featureLabel: displayName || featureId,
                     geometryType: geometryType,
-                    geometry: ol2Geometry,
-                    feature: ol2Feature
+                    geometry: geometry,
                 });
             } catch {
                 // Silently skip features that fail to parse
@@ -425,34 +417,6 @@ export default class GeometryCopyHandler {
         });
 
         return features;
-    }
-
-    /**
-     * Get feature label for display
-     * @param {object} feature - Feature object
-     * @returns {string} Feature label
-     */
-    _getFeatureLabel(feature) {
-        // Try to get a meaningful label from attributes
-        if (feature.attributes) {
-            const labelAttrs = ['name', 'label', 'title', 'id', 'fid', 'pk_uid'];
-            for (const attr of labelAttrs) {
-                if (feature.attributes[attr] !== undefined && feature.attributes[attr] !== null) {
-                    return String(feature.attributes[attr]);
-                }
-            }
-        }
-        return feature.fid || feature.id || 'Feature';
-    }
-
-    /**
-     * Get ol2 geometry type name
-     * @param {object} geometry - Geometry object
-     * @returns {string} Geometry type name
-     */
-    _getGeometryType(geometry) {
-        if (!geometry) return 'Unknown';
-        return geometry.CLASS_NAME.replace('OpenLayers.Geometry.', '');
     }
 
     /**
@@ -475,11 +439,8 @@ export default class GeometryCopyHandler {
      * @param {object} featureData - Selected feature data
      */
     _onFeatureSelected(featureData) {
-        // Convert OL2 geometry to OL6 format
-        const ol6Feature = this._convertToOL6Feature(featureData.feature);
-
         // Store in FeatureStorage
-        mainLizmap.featureStorage.copy([ol6Feature], {
+        mainLizmap.featureStorage.copy([new Feature(featureData.geometry.clone())], {
             geometryType: featureData.geometryType,
             sourceLayer: featureData.layerName,
             sourceCRS: this._map.projection
@@ -500,132 +461,11 @@ export default class GeometryCopyHandler {
     }
 
     /**
-     * Convert OL2 feature to OL6 format
-     * @param {object} ol2Feature - OpenLayers 2 feature
-     * @returns {object | null} OpenLayers 6 feature or null
-     */
-    _convertToOL6Feature(ol2Feature) {
-        const geometry = ol2Feature.geometry;
-        const geomType = this._getGeometryType(geometry);
-
-        let olGeometry;
-
-        switch(geomType) {
-            case 'Point':
-                olGeometry = new Point([geometry.x, geometry.y]);
-                break;
-
-            case 'LineString':
-                if (geometry.components && geometry.components.length > 0) {
-                    olGeometry = new LineString(
-                        geometry.components.map(pt => [pt.x, pt.y])
-                    );
-                }
-                break;
-
-            case 'Polygon':
-                if (geometry.components && geometry.components.length > 0) {
-                    olGeometry = new Polygon(
-                        geometry.components.map(ring =>
-                            ring.components.map(pt => [pt.x, pt.y])
-                        )
-                    );
-                }
-                break;
-
-            case 'MultiPoint':
-                if (geometry.components && geometry.components.length > 0) {
-                    olGeometry = new MultiPoint(
-                        geometry.components.map(pt => [pt.x, pt.y])
-                    );
-                }
-                break;
-
-            case 'MultiLineString':
-                if (geometry.components && geometry.components.length > 0) {
-                    olGeometry = new MultiLineString(
-                        geometry.components.map(line =>
-                            line.components.map(pt => [pt.x, pt.y])
-                        )
-                    );
-                }
-                break;
-
-            case 'MultiPolygon':
-                if (geometry.components && geometry.components.length > 0) {
-                    olGeometry = new MultiPolygon(
-                        geometry.components.map(poly =>
-                            poly.components.map(ring =>
-                                ring.components.map(pt => [pt.x, pt.y])
-                            )
-                        )
-                    );
-                }
-                break;
-
-            default:
-                console.warn('Unsupported geometry type for conversion:', geomType);
-                return null;
-        }
-
-        if (!olGeometry) {
-            console.error('Failed to convert geometry');
-            return null;
-        }
-
-        return new Feature({ geometry: olGeometry });
-    }
-
-    /**
      * Apply copied geometry to current editing feature
-     * @param {object} geometry - Geometry to apply
+     * @param {object} geometry - OpenLayers geometry to apply, in the map projection
      */
     _applyGeometryToEditing(geometry) {
-        if (!mainLizmap.edition) {
-            return;
-        }
-
-        const geomClone = geometry.clone();
-        const feature = new OpenLayers.Feature.Vector(geomClone);
-
-        let featureAdded = false;
-        // detect if the feature is new or is a modified feature
-        // if draw control was active it means that the feature is new
-        if(this._drawControlWasActive) {
-            // apply to draw control layer (for new features being drawn)
-            if (mainLizmap.edition.drawControl && mainLizmap.edition.drawControl.layer) {
-                mainLizmap.edition.drawControl.layer.removeAllFeatures();
-                mainLizmap.edition.drawControl.layer.addFeatures([feature]);
-                featureAdded = true;
-            }
-            // force _drawControlWasActive to be false, this prevent to activate the drawControl
-            // when call deactivate function
-            this._drawControlWasActive = false;
-        } else if (
-            mainLizmap.edition.modifyFeatureControl &&
-            mainLizmap.edition.modifyFeatureControl.active &&
-            mainLizmap.edition.modifyFeatureControl.layer) {
-            // apply to modify control layer
-            mainLizmap.edition.modifyFeatureControl.layer.destroyFeatures();
-            mainLizmap.edition.modifyFeatureControl.layer.addFeatures([feature]);
-            featureAdded = true;
-        }
-
-        if (featureAdded) return;
-
-        // keep fallback feature assignment
-        // Try to find editLayer directly (legacy approach)
-        const editLayers = this._map.getLayersByName('editLayer');
-        if (editLayers && editLayers.length > 0) {
-            editLayers[0].removeAllFeatures();
-            editLayers[0].addFeatures([feature]);
-            this._drawControlWasActive = false;
-        }
-
-        // Update geometry field in form if available
-        if (lizMap.edition && typeof lizMap.edition.updateGeometryColumnFromFeature === 'function') {
-            lizMap.edition.updateGeometryColumnFromFeature(feature);
-        }
+        this._edition.setGeometry(geometry.clone());
     }
 
     /**
@@ -641,15 +481,15 @@ export default class GeometryCopyHandler {
      * @returns {string|null} Geometry type or null
      */
     _getEditingGeometryType() {
-        // Try to get from mainLizmap.edition.layerGeometry
-        if (mainLizmap?.edition?.layerGeometry) {
+        // Try to get from the edition layerGeometry
+        if (this._edition.layerGeometry) {
             // layerGeometry is equal to "line" for linestrings
-            return mainLizmap.edition.layerGeometry.toLowerCase() == 'line' ? 'LineString' : mainLizmap.edition.layerGeometry;
+            return this._edition.layerGeometry.toLowerCase() == 'line' ? 'LineString' : this._edition.layerGeometry;
         }
 
         // Try to get from layer config using layer ID
-        if (mainLizmap?.edition?.layerId && lizMap?.config?.editionLayers) {
-            const layerId = mainLizmap.edition.layerId;
+        if (this._edition.layerId && lizMap?.config?.editionLayers) {
+            const layerId = this._edition.layerId;
 
             // editionLayers is an object with layer names as keys, but each has a layerId property
             // We need to find the config where layerId matches
@@ -666,25 +506,8 @@ export default class GeometryCopyHandler {
             return lizMap.edition.layerConfig.geometryType;
         }
 
-        // Try to get from lizMap.map editLayer
-        const editLayers = this._map.getLayersByName('editLayer');
-        if (editLayers && editLayers.length > 0 && editLayers[0].features && editLayers[0].features.length > 0) {
-            const feature = editLayers[0].features[0];
-            if (feature.geometry) {
-                return this._getGeometryType(feature.geometry);
-            }
-        }
-
-        // Try getting from current draw control
-        if (mainLizmap?.edition?.drawControl?.handler?.CLASS_NAME) {
-            const handlerClass = mainLizmap.edition.drawControl.handler.CLASS_NAME;
-
-            if (handlerClass.includes('Point')) return 'Point';
-            if (handlerClass.includes('Path') || handlerClass.includes('Line')) return 'LineString';
-            if (handlerClass.includes('Polygon')) return 'Polygon';
-        }
-
-        return null;
+        // Try to get from the geometry being edited
+        return this._edition.geometry?.getType() ?? null;
     }
 
     /**
