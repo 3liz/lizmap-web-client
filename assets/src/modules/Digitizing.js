@@ -1411,10 +1411,11 @@ export class Digitizing {
                 }
 
                 if (this._distanceConstraint) {
-                    const ratio = this._distanceConstraint / this.getProjectedLength(constrainedAngleLineString);
-                    constrainedAngleLineString.scale(ratio, ratio, constrainedAngleLineString.getLastCoordinate());
-
-                    constrainedPointCoords = constrainedAngleLineString.getFirstCoordinate();
+                    constrainedPointCoords = this._pointAtDistance(
+                        lastDrawnPointCoords,
+                        constrainedAngleLineString.getFirstCoordinate(),
+                        this._distanceConstraint,
+                    );
                 } else {
                     constrainedPointCoords = constrainedAngleLineString.getClosestPoint(cursorPointCoords);
                 }
@@ -1531,6 +1532,35 @@ export class Digitizing {
         }
 
         return getLength(geom, {projection: projection});
+    }
+
+    /**
+     * The point at a distance from an origin, in the direction of another point.
+     *
+     * The distance is measured on the sphere, like the measures. The scale of the map projection
+     * changes along the direction, so the point is refined until its distance is the expected one.
+     * @param {number[]} origin    - The origin, in the map projection
+     * @param {number[]} direction - A point in the direction, in the map projection
+     * @param {number} distance    - The distance, in meters
+     * @returns {number[]} The point, in the map projection
+     */
+    _pointAtDistance(origin, direction, distance) {
+        let point = direction;
+        for (let i = 0; i < 10; i++) {
+            const length = this.getProjectedLength(new LineString([origin, point]));
+            if (!length) {
+                break;
+            }
+            const ratio = distance / length;
+            point = [
+                origin[0] + (point[0] - origin[0]) * ratio,
+                origin[1] + (point[1] - origin[1]) * ratio,
+            ];
+            if (Math.abs(ratio - 1) < 1e-9) {
+                break;
+            }
+        }
+        return point;
     }
 
     /**
