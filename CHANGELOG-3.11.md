@@ -33,6 +33,7 @@ with some extra keywords: backend, tests, test, translation, funders, important
 
 * **Embedded map**: only one panel is opened at a time, and the permalink panel closes after opening the full map
 * **Bottom panel**: its close button also deactivates the tool of the panel, like Panoramax
+* Dataviz - Light theme by default for the panel, when the project does not choose one
 
 ### Fixed
 
