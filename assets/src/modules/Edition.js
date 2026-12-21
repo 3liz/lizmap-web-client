@@ -16,6 +16,7 @@ import WKT from 'ol/format/WKT.js';
  * @property {function(): string|null} getGeometryWKT - The geometry being edited, null if there is none
  * @property {function(string): void} setGeometryWKT - Replace the geometry being edited
  * @property {function(): boolean} isDrawing - Is the user drawing a new geometry
+ * @property {function(): boolean} isModifying - Can the user modify the geometry being edited
  * @property {function(): void} startDrawing - Start drawing a new geometry
  * @property {function(): void} stopDrawing - Stop drawing, the sketch is lost
  * @property {function(number=, number=): void} appendVertex - Add a vertex to the geometry being drawn
@@ -122,6 +123,14 @@ export default class Edition {
      */
     get isDrawing() {
         return this._engine?.isDrawing() ?? false;
+    }
+
+    /**
+     * Can the user modify the geometry being edited
+     * @type {boolean}
+     */
+    get isModifying() {
+        return this._engine?.isModifying() ?? false;
     }
 
     /**

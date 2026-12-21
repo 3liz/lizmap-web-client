@@ -2618,6 +2618,10 @@ var lizEdition = function() {
             return !!(editionLayer.drawControl && editionLayer.drawControl.active);
         },
 
+        isModifying: function() {
+            return !!(editCtrls && editCtrls.modify.active);
+        },
+
         startDrawing: function() {
             if (editionLayer.drawControl) {
                 editionLayer.drawControl.activate();
