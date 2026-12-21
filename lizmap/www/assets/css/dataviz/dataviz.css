@@ -81,9 +81,20 @@ DARK THEME
     font-weight: bold !important;
 }
 
-#dataviz-content.dark g text.legendtext,
-#dataviz-content.dark g.xtick text,
-#dataviz-content.dark g.ytick text{
+#dataviz-content.dark g text.legendtext {
+    fill: var(--color-contrasted-text) !important;
+}
+
+/* The ticks and the titles of the axes, primary and secondary, with the default
+color of Plotly: an axis colored like its only trace keeps its color */
+#dataviz-content.dark g.xtick text[style*="fill: rgb(68, 68, 68)"],
+#dataviz-content.dark g.ytick text[style*="fill: rgb(68, 68, 68)"],
+#dataviz-content.dark g.x2tick text[style*="fill: rgb(68, 68, 68)"],
+#dataviz-content.dark g.y2tick text[style*="fill: rgb(68, 68, 68)"],
+#dataviz-content.dark g.g-xtitle text[style*="fill: rgb(68, 68, 68)"],
+#dataviz-content.dark g.g-ytitle text[style*="fill: rgb(68, 68, 68)"],
+#dataviz-content.dark g.g-x2title text[style*="fill: rgb(68, 68, 68)"],
+#dataviz-content.dark g.g-y2title text[style*="fill: rgb(68, 68, 68)"] {
     fill: var(--color-contrasted-text) !important;
 }
 
