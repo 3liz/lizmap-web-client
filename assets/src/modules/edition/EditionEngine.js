@@ -14,7 +14,7 @@ import { Vector as VectorSource } from 'ol/source.js';
 import { Vector as VectorLayer } from 'ol/layer.js';
 import { DoubleClickZoom, Draw, Modify, Translate } from 'ol/interaction.js';
 import { Circle, Fill, RegularShape, Stroke, Style } from 'ol/style.js';
-import { LineString, Point, Polygon } from 'ol/geom.js';
+import { LineString, MultiPoint, Point, Polygon } from 'ol/geom.js';
 import { altKeyOnly, noModifierKeys, singleClick } from 'ol/events/condition.js';
 import Transform from 'ol-ext/interaction/Transform.js';
 
@@ -51,8 +51,31 @@ const DRAW_TYPES = {
 
 const EDIT_COLOR = '#ee9900';
 const EDIT_FILL = 'rgba(238, 153, 0, 0.4)';
+const MIDPOINT_COLOR = 'rgba(238, 153, 0, 0.5)';
+const MIDPOINT_FILL = 'rgba(238, 153, 0, 0.2)';
 const SPLIT_COLOR = '#1353ac';
 const SNAP_COLOR = '#ff7f00';
+
+/**
+ * The line strings of a line or polygon geometry: its lines or its rings
+ * @param {import('ol/geom/Geometry.js').default} geometry - The geometry
+ * @returns {Array<{coordinates: Array<number[]>, closed: boolean}>} The coordinates of the line strings,
+ *                                                                   closed for the rings
+ */
+function lineStrings(geometry) {
+    switch (geometry?.getType()) {
+        case 'LineString':
+            return [{ coordinates: geometry.getCoordinates(), closed: false }];
+        case 'MultiLineString':
+            return geometry.getCoordinates().map(coordinates => ({ coordinates, closed: false }));
+        case 'Polygon':
+            return geometry.getCoordinates().map(coordinates => ({ coordinates, closed: true }));
+        case 'MultiPolygon':
+            return geometry.getCoordinates().flat().map(coordinates => ({ coordinates, closed: true }));
+        default:
+            return [];
+    }
+}
 
 /**
  * Edit the geometry of a feature on the OpenLayers 10 map.
@@ -105,7 +128,7 @@ export default class EditionEngine {
         this._source = new VectorSource();
         this._layer = new VectorLayer({
             source: this._source,
-            style: this._featureStyle(EDIT_COLOR),
+            style: this._editStyle(),
             properties: { name: 'editLayer' },
         });
         this._splitSource = new VectorSource();
@@ -320,6 +343,8 @@ export default class EditionEngine {
         this._doubleClickZoom?.setActive(![EditionTool.Draw, EditionTool.Split, EditionTool.Reshape].includes(tool));
         this._snapIndicator = null;
         this._modifying = false;
+        // The vertices are displayed with the node tool
+        this._layer.changed();
 
         mainEventDispatcher.dispatch({ type: 'edition.interactions.changed', tool: tool });
     }
@@ -660,6 +685,46 @@ export default class EditionEngine {
         return (feature) => {
             const type = feature.getGeometry()?.getType().replace('Multi', '');
             return styles[type] ?? styles.Polygon;
+        };
+    }
+
+    /**
+     * The style of the edited feature: with the node tool, its vertices and the middle of its segments,
+     * where a vertex can be added, are displayed
+     * @returns {function(Feature, number): (Style|Style[])} The style function
+     * @private
+     */
+    _editStyle() {
+        const featureStyle = this._featureStyle(EDIT_COLOR);
+        const vertices = new Style({
+            image: new Circle({
+                radius: 6,
+                fill: new Fill({ color: EDIT_FILL }),
+                stroke: new Stroke({ color: EDIT_COLOR, width: 1 }),
+            }),
+            geometry: feature => new MultiPoint(
+                lineStrings(feature.getGeometry()).flatMap(({ coordinates, closed }) => closed ? coordinates.slice(0, -1) : coordinates)
+            ),
+        });
+        const midpoints = new Style({
+            image: new Circle({
+                radius: 5,
+                fill: new Fill({ color: MIDPOINT_FILL }),
+                stroke: new Stroke({ color: MIDPOINT_COLOR, width: 1 }),
+            }),
+            geometry: feature => new MultiPoint(
+                lineStrings(feature.getGeometry()).flatMap(({ coordinates }) => coordinates.slice(1).map((coordinate, index) => [
+                    (coordinates[index][0] + coordinate[0]) / 2,
+                    (coordinates[index][1] + coordinate[1]) / 2,
+                ]))
+            ),
+        });
+        return (feature, resolution) => {
+            const style = featureStyle(feature, resolution);
+            if (this._tool !== EditionTool.Node || feature.getGeometry()?.getType().endsWith('Point')) {
+                return style;
+            }
+            return [style, vertices, midpoints];
         };
     }
 
