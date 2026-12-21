@@ -732,3 +732,75 @@ test.describe('Snap cursor style', {tag:'@readonly'}, () => {
         await project.checkSnapEditSketchGeometryStyle(null);
     })
 })
+
+test.describe('Snap on intersections',
+    {
+        tag: ['@write'],
+    }, () => {
+
+        test('Snap on the crossing of two features', async ({ page }) => {
+            const project = new ProjectPage(page, 'form_edition_multilayer_snap');
+            await project.open();
+            const layerId = 'form_edition_snap_polygon_6f187b01_618b_4d0c_8149_d7008e94d2a0';
+
+            // The snapping and the popups need the layer to be displayed
+            await page.getByTestId('form_edition_snap_polygon').getByLabel('Polygon snap').click();
+
+            /**
+             * Create a square polygon of 150 pixels
+             * @param {number} x - The x of the upper left corner
+             * @param {number} y - The y of the upper left corner
+             */
+            const createSquare = async (x, y) => {
+                const formRequest = await project.openEditingFormWithLayer('Polygon snap');
+                await formRequest.response();
+                await project.waitForEditionDrawing();
+                await project.clickOnMap(x, y);
+                await project.clickOnMap(x + 150, y);
+                await project.clickOnMap(x + 150, y + 150);
+                await project.dblClickOnMap(x, y + 150);
+                await expect.poll(() => page.evaluate(() => lizMap.mainLizmap.edition.isDrawing)).toBe(false);
+                await project.editingSubmitForm();
+            };
+
+            // Two squares, whose outlines cross at (650, 225) and (575, 300)
+            await createSquare(500, 150);
+            await createSquare(575, 225);
+
+            // Draw a new polygon: the snap features are loaded with the form
+            const snapRequestPromise = project.waitForGetFeatureRequest('form_edition_snap_polygon');
+            const formRequest = await project.openEditingFormWithLayer('Polygon snap');
+            await formRequest.response();
+            await (await snapRequestPromise).response();
+            await project.waitForEditionDrawing();
+
+            // Near a crossing, the cursor snaps on it, with the intersection indicator
+            await project.map.hover({ position: { x: 655, y: 229 } });
+            await expect.poll(() => project.snapIndicatorShape()).toBe('cross');
+            const snapped = await page.evaluate(() => {
+                const map = lizMap.mainLizmap.map;
+                return map.getPixelFromCoordinate(lizMap.mainLizmap.edition.sketchCoordinate).map(Math.round);
+            });
+            expect(snapped).toEqual([650, 225]);
+
+            // Cancel the drawing and remove the squares
+            page.once('dialog', dialog => dialog.accept());
+            await project.editingSubmit('cancel').click();
+            await expect(page.locator('#edition-form-container')).toBeHidden();
+            for (const [x, y] of [[520, 170], [700, 350]]) {
+                const gfiPromise = project.waitForGetFeatureInfoRequest();
+                await project.clickOnMap(x, y);
+                await (await gfiPromise).response();
+                const feature = await project.identifyContentLocator('', layerId);
+                try {
+                    await expect(feature).toBeVisible({ timeout: 2000 });
+                } catch {
+                    await page.locator('#button-popupcontent').click();
+                    await expect(feature).toBeVisible();
+                }
+                page.once('dialog', dialog => dialog.accept());
+                await feature.locator('.feature-delete').click();
+                await expect(page.locator('.jelix-msg-item-success')).toHaveText('The feature has been deleted.');
+            }
+        });
+    });

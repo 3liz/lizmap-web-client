@@ -588,7 +588,8 @@ export default class Snapping {
      * Create the snap interactions from the configuration of the edited layer.
      * The options keep the meaning they had with OpenLayers 2:
      * - snap_vertices snaps to the points and to the end points of the lines
-     * - snap_intersections snaps to all the vertices
+     * - snap_intersections snaps to all the vertices, and to the crossings of the segments,
+     *   of one feature or of two features
      * - snap_segments snaps to the segments
      * each one with its own tolerance. The drawings are snapped with a fixed tolerance.
      * The priority follows this order: when a snap interaction moves the cursor,
@@ -626,6 +627,16 @@ export default class Snapping {
                     pixelTolerance: tolerance(config.snap_intersections_tolerance),
                 }, snapsEvent),
                 kind: () => SnapIndicator.Vertex,
+            });
+            snaps.push({
+                interaction: new FilteredSnap({
+                    source: this._snapSource,
+                    vertex: false,
+                    edge: false,
+                    intersection: true,
+                    pixelTolerance: tolerance(config.snap_intersections_tolerance),
+                }, snapsEvent),
+                kind: () => SnapIndicator.Intersection,
             });
         }
         if (config.snap_segments) {
