@@ -524,6 +524,9 @@ class PlotTest extends TestCase
         // each one after the name of its trace, containing the unit: no hover template
         $this->assertEquals('x unified', $plot->getLayout()['hovermode']);
         $this->assertEquals(-1, $plot->getLayout()['hoverlabel']['namelength']);
+        // The box of the hover is not transparent: light colors with the light theme
+        $this->assertEquals('white', $plot->getLayout()['hoverlabel']['bgcolor']);
+        $this->assertEquals(array('color' => 'rgb(51, 51, 51)'), $plot->getLayout()['hoverlabel']['font']);
         $this->assertArrayNotHasKey('hovertemplate', $bars);
         $this->assertArrayNotHasKey('hovertemplate', $line);
 
@@ -845,13 +848,18 @@ class PlotTest extends TestCase
     }
 
     /**
-     * Test that the dark theme of the project changes the text color.
+     * Test that the dark theme of the project changes the text color, and the colors of the hover box.
      */
     public function testDarkTheme(): void
     {
         $plot = PlotFactory::create($this->getProject('dark'), self::getPlotConfig('pie', 'sum'));
         $plot->buildTraces(self::getFeatures());
         $this->assertEquals(array('color' => 'white'), $plot->getData()[0]['outsidetextfont']);
+
+        // The hover of several traces: white text in a dark box
+        $plot = PlotFactory::create($this->getProject('dark'), self::getTwoTracesPlotConfig('bar', array(), array()));
+        $this->assertEquals('rgb(74, 74, 74)', $plot->getLayout()['hoverlabel']['bgcolor']);
+        $this->assertEquals(array('color' => 'white'), $plot->getLayout()['hoverlabel']['font']);
     }
 
     /**

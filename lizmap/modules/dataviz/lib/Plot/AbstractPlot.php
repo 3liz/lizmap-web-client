@@ -200,7 +200,7 @@ abstract class AbstractPlot
     {
         $this->project = $project;
 
-        // Only the dark theme changes the plots (text color)
+        // Only the dark theme changes the plots: the text colors, and the colors of the hover box
         $this->theme = $project->getOption('theme') === 'dark' ? 'dark' : 'light';
         $this->parsePlotConfig($plotConfig);
 
@@ -741,6 +741,11 @@ abstract class AbstractPlot
             $layout['hovermode'] = $this->isHorizontal() ? 'y unified' : 'x unified';
             // The trace names, with their unit, are not truncated
             $layout['hoverlabel']['namelength'] = -1;
+            // The box would be transparent, as the plot background: its colors follow the theme
+            $dark = $this->theme === 'dark';
+            $layout['hoverlabel']['bgcolor'] = $dark ? 'rgb(74, 74, 74)' : 'white';
+            $layout['hoverlabel']['bordercolor'] = $dark ? 'rgb(140, 140, 140)' : 'rgb(200, 200, 200)';
+            $layout['hoverlabel']['font'] = array('color' => $dark ? 'white' : 'rgb(51, 51, 51)');
         }
 
         // The axes of the values, when a secondary axis is used
