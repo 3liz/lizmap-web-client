@@ -35,14 +35,12 @@ class PlotForTests extends BarPlot
     }
 
     /**
-     * Tell if the features of the given raw traces must be sorted by X.
-     *
-     * @param list<int> $indexes the indexes of the raw traces
+     * Tell if the features of the raw traces must be sorted by X.
      *
      * @return bool true if the type of at least one trace needs features sorted by X
      */
-    public function isSortedByXForTracesForTests(array $indexes): bool
+    public function isRawSortedByXForTests(): bool
     {
-        return $this->isSortedByXForTraces($indexes);
+        return $this->isRawSortedByX();
     }
 }

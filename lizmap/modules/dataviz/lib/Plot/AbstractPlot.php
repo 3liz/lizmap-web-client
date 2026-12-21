@@ -397,7 +397,7 @@ abstract class AbstractPlot
             $sortBy = array();
             if ($aggregated) {
                 $sortBy = $this->getGroupFields();
-            } elseif ($this->isSortedByXForTraces($indexes)) {
+            } elseif ($this->isRawSortedByX()) {
                 $sortBy = $this->xFields;
             }
             $readFeatures = fn (): ?iterable => $reader->read($this->getPropertyNames(), $expFilter, $sortBy);
@@ -993,15 +993,17 @@ abstract class AbstractPlot
     }
 
     /**
-     * Tell if the features of the given raw traces must be sorted by X.
+     * Tell if the features of the raw traces must be sorted by X.
      *
-     * @param list<int> $indexes the indexes of the raw traces
+     * They are sorted if the type of at least one trace of the plot needs it, even
+     * an aggregated trace: Plotly orders the categories as they come in the first
+     * traces, so raw bars not sorted by X would make an aggregated line zigzag.
      *
      * @return bool true if the type of at least one trace needs features sorted by X
      */
-    protected function isSortedByXForTraces(array $indexes): bool
+    protected function isRawSortedByX(): bool
     {
-        foreach ($indexes as $i) {
+        foreach (array_keys($this->yFields) as $i) {
             $traceType = $this->traceTypes[$i] ?? static::TYPE;
             $sorted = $traceType === static::TYPE ? static::SORT_BY_X : PlotFactory::TYPES[$traceType]::isSortedByX();
             if ($sorted) {

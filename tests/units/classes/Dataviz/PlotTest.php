@@ -634,22 +634,38 @@ class PlotTest extends TestCase
     }
 
     /**
-     * Test that the features of a raw line combined in a bar plot are
-     * expected sorted by X, as in a scatter plot, to draw the line.
+     * Test that the features of the raw traces are sorted by X when a trace
+     * of the plot needs it, as a line: raw or aggregated, as Plotly orders
+     * the categories as they come in the first traces.
      */
     public function testRawLineSortedByX(): void
     {
         $this->assertTrue(ScatterPlot::isSortedByX());
         $this->assertFalse(BarPlot::isSortedByX());
 
-        // Raw bars are not sorted, a raw line is
+        // Raw bars alone are not sorted
+        $plot = new PlotForTests($this->getProject(), self::getTwoTracesPlotConfig(
+            'bar',
+            array('trace_aggregation' => 'no'),
+            array('trace_aggregation' => 'no'),
+        ));
+        $this->assertFalse($plot->isRawSortedByXForTests());
+
+        // With a raw line
         $plot = new PlotForTests($this->getProject(), self::getTwoTracesPlotConfig(
             'bar',
             array('trace_aggregation' => 'no'),
             array('trace_type' => 'scatter', 'trace_aggregation' => 'no'),
         ));
-        $this->assertFalse($plot->isSortedByXForTracesForTests(array(0)));
-        $this->assertTrue($plot->isSortedByXForTracesForTests(array(0, 1)));
+        $this->assertTrue($plot->isRawSortedByXForTests());
+
+        // With an aggregated line, after the raw bars
+        $plot = new PlotForTests($this->getProject(), self::getTwoTracesPlotConfig(
+            'bar',
+            array('trace_aggregation' => 'no'),
+            array('trace_type' => 'scatter', 'trace_aggregation' => 'avg'),
+        ));
+        $this->assertTrue($plot->isRawSortedByXForTests());
     }
 
     /**
