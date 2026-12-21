@@ -22,12 +22,12 @@ export default class GeometryCopyHandler {
     /**
      * Create the geometry copy handler
      * @param {object}  map     - The Lizmap map, an OpenLayers 10 map
-     * @param {object}  ol2Map  - The OpenLayers 2 map, receiving the clicks while editing
      * @param {Edition} edition - The Lizmap edition instance
      */
-    constructor(map, ol2Map, edition) {
-        this._map = ol2Map;
+    constructor(map, edition) {
+        this._map = map;
         this._edition = edition;
+        this._onMapClick = this._onMapClick.bind(this);
         this._active = false;
         this._featurePickerPopup = new FeaturePickerPopup(map);
 
@@ -60,11 +60,10 @@ export default class GeometryCopyHandler {
         this._edition.pauseDrawing();
 
         // Change cursor
-        $('#map').css('cursor', 'crosshair');
         $('#newOlMap').css('cursor', 'crosshair');
 
         // Register click handler
-        this._map.events.register('click', this, this._onMapClick);
+        this._map.on('singleclick', this._onMapClick);
 
         // Dispatch event
         mainEventDispatcher.dispatch({
@@ -84,10 +83,9 @@ export default class GeometryCopyHandler {
         this._edition.resumeDrawing();
 
         // Reset cursor
-        $('#map').css('cursor', 'default');
         $('#newOlMap').css('cursor', '');
 
-        this._map.events.unregister('click', this, this._onMapClick);
+        this._map.un('singleclick', this._onMapClick);
 
         // Hide popup if open
         this._featurePickerPopup.hide();
@@ -100,14 +98,13 @@ export default class GeometryCopyHandler {
 
     /**
      * Handle map click
-     * @param {object} event - Map click event
+     * @param {import('ol/MapBrowserEvent.js').default} event - Map click event
      */
     _onMapClick(event) {
-        const position = event.xy;
-        const coordinate = this._map.getLonLatFromPixel(position);
+        const position = { x: event.pixel[0], y: event.pixel[1] };
 
         // Query features at this position
-        this._queryFeaturesAtPosition(coordinate, position);
+        this._queryFeaturesAtPosition(event.coordinate, position);
     }
 
     /**
@@ -115,7 +112,7 @@ export default class GeometryCopyHandler {
      * to retrieve features suitable for copying.
      * Show feature selection popup accordingly or inform the user
      * if no suitable feature has been identified.
-     * @param {object} coordinate - Lon/lat coordinate
+     * @param {number[]} coordinate - Map coordinate
      * @param {object} pixelPosition - Pixel position
      * @returns {Promise<void>}
      */
@@ -203,18 +200,18 @@ export default class GeometryCopyHandler {
             }
         }
 
-        // Get map dimensions and extent from OL2 map
+        // Get map dimensions and extent
         const mapSize = this._map.getSize();
-        const extent = this._map.getExtent();
-        const projection = this._map.getProjection();
+        const view = this._map.getView();
+        const extent = view.calculateExtent(mapSize);
+        const projection = view.getProjection().getCode();
 
         // consider axis orientation for WMS getFeatureInfo request
-        // assumes that the old ol2 map is rendered with the same crs of the new ol map
-        const axisOrientation = mainLizmap.map.getView().getProjection().getAxisOrientation();
+        const axisOrientation = view.getProjection().getAxisOrientation();
 
         // get bbox parameter
         const bbox = axisOrientation == 'neu' ?
-            [extent.bottom, extent.left, extent.top, extent.right] : [extent.left, extent.bottom, extent.right, extent.top];
+            [extent[1], extent[0], extent[3], extent[2]] : extent;
 
         const wmsParams = {
             QUERY_LAYERS: layersNames.join(','),
@@ -223,8 +220,8 @@ export default class GeometryCopyHandler {
             INFO_FORMAT: 'text/html',
             CRS: projection,
             BBOX: bbox,
-            WIDTH: mapSize.w,
-            HEIGHT: mapSize.h,
+            WIDTH: mapSize[0],
+            HEIGHT: mapSize[1],
             FEATURE_COUNT: 100,
             I: Math.round(pixelPosition.x),
             J: Math.round(pixelPosition.y),
@@ -443,7 +440,7 @@ export default class GeometryCopyHandler {
         mainLizmap.featureStorage.copy([new Feature(featureData.geometry.clone())], {
             geometryType: featureData.geometryType,
             sourceLayer: featureData.layerName,
-            sourceCRS: this._map.projection
+            sourceCRS: this._map.getView().getProjection().getCode()
         });
 
         // Apply to current editing feature
