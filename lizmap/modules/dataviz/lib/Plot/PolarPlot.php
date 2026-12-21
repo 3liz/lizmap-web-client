@@ -17,6 +17,9 @@ class PolarPlot extends AbstractPlot
 {
     public const TYPE = 'polar';
 
+    /** The unit of the values is displayed */
+    protected const UNIT = true;
+
     protected const X_PROPERTY = 'r';
 
     protected const Y_PROPERTY = 't';

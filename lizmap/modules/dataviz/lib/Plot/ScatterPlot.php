@@ -17,6 +17,9 @@ class ScatterPlot extends AbstractPlot
 {
     public const TYPE = 'scatter';
 
+    /** The unit of the values is displayed */
+    protected const UNIT = true;
+
     protected const FEATURE_COLORS = self::FEATURE_COLORS_MARKER_COLOR;
 
     protected const SORT_BY_X = true;

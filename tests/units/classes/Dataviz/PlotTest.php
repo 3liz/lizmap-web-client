@@ -653,6 +653,23 @@ class PlotTest extends TestCase
     }
 
     /**
+     * Test that the unit is ignored by the plot types which do not display it,
+     * as the histograms displaying numbers of features.
+     */
+    public function testUnitIgnored(): void
+    {
+        foreach (array('histogram', 'histogram2d', 'box') as $type) {
+            $plotConfig = self::getPlotConfig($type, 'no', array(
+                'traces' => array((object) array('y_field' => 'value', 'trace_unit' => 'mm')),
+            ));
+            $plot = $this->buildPlot($plotConfig);
+            $trace = $plot->getData()[0];
+            $this->assertEquals('value', $trace['name'], $type);
+            $this->assertStringNotContainsString('mm', $trace['hovertemplate'] ?? '', $type);
+        }
+    }
+
+    /**
      * Test that box plots are never aggregated, as they display
      * the distribution of the values.
      */

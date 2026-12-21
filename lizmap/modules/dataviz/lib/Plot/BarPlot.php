@@ -17,6 +17,9 @@ class BarPlot extends AbstractPlot
 {
     public const TYPE = 'bar';
 
+    /** The unit of the values is displayed */
+    protected const UNIT = true;
+
     protected const FEATURE_COLORS = self::FEATURE_COLORS_MARKER_COLOR;
 
     /** The bars can be combined with lines */

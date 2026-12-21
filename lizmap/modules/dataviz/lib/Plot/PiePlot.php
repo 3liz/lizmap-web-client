@@ -17,6 +17,9 @@ class PiePlot extends AbstractPlot
 {
     public const TYPE = 'pie';
 
+    /** The unit of the values is displayed */
+    protected const UNIT = true;
+
     protected const AGGREGATION_MODE = self::AGGREGATION_ALWAYS;
 
     protected const FEATURE_COLORS = self::FEATURE_COLORS_MARKER_COLORS;

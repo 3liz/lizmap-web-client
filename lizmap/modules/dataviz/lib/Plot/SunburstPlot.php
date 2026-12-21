@@ -25,6 +25,9 @@ class SunburstPlot extends AbstractPlot
 {
     public const TYPE = 'sunburst';
 
+    /** The unit of the values is displayed */
+    protected const UNIT = true;
+
     /** Label of the root node */
     public const ROOT = 'Total';
 

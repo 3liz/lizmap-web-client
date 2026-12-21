@@ -102,6 +102,12 @@ abstract class AbstractPlot
     protected const SECONDARY_AXIS = false;
 
     /**
+     * @var bool The plot type displays the unit of the values. Not the histograms,
+     *           which display numbers of features, nor the box and HTML plots.
+     */
+    protected const UNIT = false;
+
+    /**
      * @var bool The legend displays the trace names. Otherwise, for example for a pie,
      *           it displays the categories, and the unit is not added to the trace name.
      */
@@ -620,7 +626,8 @@ abstract class AbstractPlot
                 $traceAggregations[] = self::emptyToNull($trace->trace_aggregation ?? null);
                 $traceTypes[] = self::emptyToNull($trace->trace_type ?? null);
                 $this->traceNames[] = self::emptyToNull(trim((string) ($trace->trace_name ?? '')));
-                $this->traceUnits[] = self::emptyToNull(trim((string) ($trace->trace_unit ?? '')));
+                // The unit is ignored by the plot types which do not display it
+                $this->traceUnits[] = static::UNIT ? self::emptyToNull(trim((string) ($trace->trace_unit ?? ''))) : null;
                 $traceAxes[] = ($trace->trace_axis ?? '') === 'secondary';
                 $this->reversedAxis[] = in_array($trace->trace_axis_reversed ?? false, array(true, 'true', 'True', 1, '1'), true);
             }
