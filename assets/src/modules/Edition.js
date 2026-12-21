@@ -100,7 +100,7 @@ export default class Edition {
 
     /**
      * The geometry being edited, in the map projection, null if there is none
-     * @type {import('ol/geom/Geometry.js').default|null}
+     * @type {Geometry|null}
      */
     get geometry() {
         const wkt = this._engine?.getGeometryWKT();
@@ -110,7 +110,7 @@ export default class Edition {
     /**
      * Replace the geometry being edited and update the form.
      * If the user is drawing, the drawing ends and the new geometry can be modified.
-     * @param {import('ol/geom/Geometry.js').default} geometry - The new geometry, in the map projection
+     * @param {Geometry} geometry - The new geometry, in the map projection
      */
     setGeometry(geometry) {
         this._drawingPaused = false;
