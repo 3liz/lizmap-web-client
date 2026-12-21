@@ -14,6 +14,13 @@ import {
     TraceGraph,
 } from './utils/Tracing.js';
 
+import { Feature } from 'ol';
+import { LineString } from 'ol/geom.js';
+import { Vector as VectorSource } from 'ol/source.js';
+import { Vector as VectorLayer } from 'ol/layer.js';
+import { Stroke, Style } from 'ol/style.js';
+import { getLength } from 'ol/sphere.js';
+
 /**
  * Default pixel tolerance to find the traced feature, when snapping has none
  * @type {number}
@@ -30,9 +37,10 @@ const DEFAULT_TOLERANCE_PX = 10;
  * An offset distance in meters shifts the traced route: positive to the left
  * of the drawing direction, negative to the right.
  *
- * The OL2 draw handler is wrapped: its modify and point callbacks preview and
- * add the traced vertices, insertXY and finalize, which add or finish without
- * these callbacks, first put the trace start back where it was fixed.
+ * The preview is a sketch transform of the edition engine: the geometry being drawn
+ * is displayed with the traced route between the trace start and the cursor.
+ * When a vertex is added by a click, the trace start and the clicked vertex are
+ * replaced by the traced route.
  * @class
  * @name EditionTrace
  */
@@ -40,11 +48,13 @@ export default class EditionTrace {
 
     /**
      * Create an edition trace instance
+     * @param {object}   map      - The Lizmap map, an OpenLayers 10 map
      * @param {Edition}  edition  - The edition module
      * @param {Snapping} snapping - The snapping module, providing the traced features
      * @param {object}   lizmap3  - The old lizmap object
      */
-    constructor(edition, snapping, lizmap3) {
+    constructor(map, edition, snapping, lizmap3) {
+        this._map = map;
         this._edition = edition;
         this._snapping = snapping;
         this._lizmap3 = lizmap3;
@@ -60,39 +70,43 @@ export default class EditionTrace {
         this._graph = null;
         // The missing snapping features message is displayed once per activation
         this._noFeatureNotified = false;
-        // Draw handlers already wrapped
-        this._wrappedHandlers = new WeakSet();
 
-        this._guideLayer = new OpenLayers.Layer.Vector('editiontracelayer', {
-            visibility: false,
-            displayInLayerSwitcher: false,
-            styleMap: new OpenLayers.StyleMap({
-                strokeColor: '#ff6f00',
-                strokeWidth: 3,
-                strokeOpacity: 0.9,
-                strokeDashstyle: 'dash',
-                pointRadius: 0,
+        this._guideFeature = new Feature();
+        this._guideLayer = new VectorLayer({
+            source: new VectorSource({ features: [this._guideFeature] }),
+            visible: false,
+            style: new Style({
+                stroke: new Stroke({
+                    color: 'rgba(255, 111, 0, 0.9)',
+                    width: 3,
+                    lineDash: [10, 10],
+                }),
             }),
+            properties: { name: 'editiontracelayer' },
         });
-        this._lizmap3.map.addLayer(this._guideLayer);
-        this._guideFeature = null;
+        map.addToolLayer(this._guideLayer);
 
         // Rebuild the paths and their network when the snapping features change
         const resetPaths = () => {
             this._paths = null;
             this._graph = null;
         };
-        const snapLayer = this._snapping.snapLayer;
-        snapLayer?.events.on({
-            featuresadded: resetPaths,
-            featuresremoved: resetPaths,
-            scope: this,
-        });
+        const snapSource = this._snapping.snapSource;
+        snapSource.on('addfeature', resetPaths);
+        snapSource.on('removefeature', resetPaths);
+        snapSource.on('clear', resetPaths);
+
+        // Preview the traced route in the geometry being drawn
+        this._edition.engine.sketchTransform = (coordinates) => this._previewTransform(coordinates);
+
+        mainEventDispatcher.addListener(
+            (evt) => this._onVertexAdded(evt.byClick),
+            'edition.sketch.vertexAdded'
+        );
 
         mainEventDispatcher.addListener(
             () => {
                 if (this._edition.drawFeatureActivated) {
-                    this._wrapDrawControl(this._edition.drawControl);
                     this._dropAnchor();
                 } else {
                     this.active = false;
@@ -224,12 +238,11 @@ export default class EditionTrace {
         this._dropAnchor();
         if (active) {
             this._noFeatureNotified = false;
-            // Keep the preview on top of the other layers
-            this._lizmap3.map.setLayerIndex(this._guideLayer, this._lizmap3.map.layers.length - 1);
             if (!this._snapping.active) {
                 this._snapping.active = true;
             }
         }
+        this._edition.engine.refreshSketch();
         this._dispatchChange();
     }
 
@@ -248,108 +261,43 @@ export default class EditionTrace {
     set offset(offset) {
         const value = parseFloat(offset);
         this._offset = isNaN(value) ? 0 : value;
+        this._edition.engine.refreshSketch();
         this._dispatchChange();
     }
 
     /**
-     * The OL2 draw handler of the edition
-     * @type {object|undefined}
+     * Display the geometry being drawn with the traced route between the trace start and the cursor
+     * @param {Array<number[]>} coordinates - The fixed vertices followed by the cursor position
+     * @returns {Array<number[]>} The coordinates to display
      * @private
      */
-    get _drawHandler() {
-        return this._edition.drawControl?.handler;
-    }
-
-    /**
-     * Wrap the draw handler:
-     * - the modify callback, called when the sketch point moves, previews the traced path
-     * - the point callback, called when a vertex is added by a click, adds the traced vertices
-     * - insertXY, which adds a vertex from its coordinates, and finalize, which finishes or
-     *   cancels the sketch, put the trace start back where it was fixed: they do not call
-     *   the point callback, the previewed path is not added
-     * @param {object} drawControl - The OL2 DrawFeature control
-     * @private
-     */
-    _wrapDrawControl(drawControl) {
-        const handler = drawControl?.handler;
-        if (!handler?.callbacks || this._wrappedHandlers.has(handler)) {
-            return;
+    _previewTransform(coordinates) {
+        const anchor = this._anchor;
+        if (!this._active || !anchor) {
+            return coordinates;
         }
-        this._wrappedHandlers.add(handler);
-
-        const self = this;
-        const originalModify = handler.callbacks.modify;
-        handler.callbacks.modify = function (vertex, ...args) {
-            // Snapping, triggered by the original callback, moves the cursor on the feature first
-            if (originalModify) {
-                originalModify.call(this, vertex, ...args);
-            }
-            self._onSketchModified(handler, vertex);
-        };
-
-        const originalPoint = handler.callbacks.point;
-        handler.callbacks.point = function (...args) {
-            self._onPointAdded(handler);
-            if (originalPoint) {
-                originalPoint.call(this, ...args);
-            }
-        };
-
-        const originalInsertXY = handler.insertXY;
-        handler.insertXY = function (...args) {
-            self._dropAnchor();
-            const result = originalInsertXY.apply(this, args);
-            self._onVertexInserted(handler);
-            return result;
-        };
-
-        const originalFinalize = handler.finalize;
-        handler.finalize = function (...args) {
-            self._dropAnchor();
-            return originalFinalize.apply(this, args);
-        };
-    }
-
-    /**
-     * Index of the last fixed vertex in the sketch
-     * @param {object} handler - The OL2 draw handler
-     * @returns {number} the index, -1 if there is none
-     * @private
-     */
-    _lastFixedIndex(handler) {
-        return handler.line ? handler.getCurrentPointIndex() - 1 : -1;
-    }
-
-    /**
-     * Preview the traced path between the trace start and the cursor
-     * @param {object} handler - The OL2 draw handler
-     * @param {object} vertex  - The sketch point, OL2 point geometry
-     * @private
-     */
-    _onSketchModified(handler, vertex) {
-        if (!this._active || !this._anchor) {
-            return;
-        }
-        const components = handler.line.geometry.components;
-        if (components[this._lastFixedIndex(handler)] !== this._anchor.point) {
-            // The trace start is not the last fixed vertex anymore (undo, new geometry)
+        if (anchor.index > coordinates.length - 1) {
+            // The trace start has been removed
             this._dropAnchor();
-            return;
+            return coordinates;
+        }
+        if (anchor.index !== coordinates.length - 2) {
+            // The trace start is not followed by the cursor: a vertex is being added
+            // or the drawing finishes, the preview is kept for the added vertex
+            return coordinates;
         }
 
-        this._restoreAnchorVertex();
         this._preview = null;
-
+        const cursor = coordinates[coordinates.length - 1];
         const graph = this._getGraph();
         const tolerance = this._tolerance();
-        const anchor = this._anchor;
         if (anchor.graph !== graph) {
             // The snapping features changed: locate the trace start on their new network
             anchor.graph = graph;
             anchor.location = graph.locate(anchor.raw, tolerance);
             anchor.tree = null;
         }
-        const target = anchor.location ? graph.locate([vertex.x, vertex.y], tolerance) : null;
+        const target = anchor.location ? graph.locate([cursor[0], cursor[1]], tolerance) : null;
         if (target) {
             // One shortest path search per trace start, the routes to the cursor are read from it
             anchor.tree ??= graph.shortestPathTree(anchor.location);
@@ -357,71 +305,64 @@ export default class EditionTrace {
         const traced = target ? graph.route(anchor.tree, target) : null;
         if (!traced || traced.coords.length < 2) {
             this._drawGuide(null);
-            return;
+            return coordinates;
         }
 
         const offsetPath = this._offsetPath(traced);
 
         // Join with the previous traced part
-        if (this._anchor.lastSegment) {
-            const corner = intersectLines(this._anchor.lastSegment, [offsetPath[0], offsetPath[1]]);
+        if (anchor.lastSegment) {
+            const corner = intersectLines(anchor.lastSegment, [offsetPath[0], offsetPath[1]]);
             const first = traced.segments[0];
             const maxJoin = 5 * Math.abs(this._offset * this._mapUnitsPerMeter(first.path, first.segment));
-            if (corner && Math.hypot(corner[0] - this._anchor.original[0], corner[1] - this._anchor.original[1]) <= maxJoin) {
+            if (corner && Math.hypot(corner[0] - anchor.original[0], corner[1] - anchor.original[1]) <= maxJoin) {
                 offsetPath[0] = corner;
             } else {
-                offsetPath[0] = this._anchor.original;
+                offsetPath[0] = anchor.original;
             }
         }
 
-        // Move the trace start and the sketch point
-        this._setVertex(this._anchor.point, offsetPath[0]);
-        const end = offsetPath[offsetPath.length - 1];
-        vertex.x = end[0];
-        vertex.y = end[1];
-
         this._preview = {
-            anchorPoint: this._anchor.point,
             graph: graph,
             location: target,
             offsetPath: offsetPath,
         };
         this._drawGuide(offsetPath);
+        return coordinates.slice(0, anchor.index).concat(offsetPath);
     }
 
     /**
-     * A vertex has been fixed by a click: add the previewed traced vertices,
-     * then make the fixed vertex the next trace start
-     * @param {object} handler - The OL2 draw handler
+     * A vertex has been added: by a click, the previewed traced route replaces the trace start
+     * and the clicked vertex, then the last vertex becomes the next trace start
+     * @param {boolean} byClick - The vertex has been added by a click, not from its coordinates
      * @private
      */
-    _onPointAdded(handler) {
-        if (!this._active || !handler.line) {
+    _onVertexAdded(byClick) {
+        if (!this._active) {
             return;
         }
-        const geometry = handler.line.geometry;
-        const fixedIndex = this._lastFixedIndex(handler);
+        const vertices = this._edition.sketchVertices;
+        const fixedIndex = vertices.length - 1;
         const preview = this._preview;
         const anchor = this._anchor;
+        this._preview = null;
+        this._drawGuide(null);
+        if (fixedIndex < 0) {
+            this._anchor = null;
+            return;
+        }
 
-        if (preview && anchor && preview.anchorPoint === anchor.point && geometry.components[fixedIndex - 1] === anchor.point) {
-            const anchorIndex = fixedIndex - 1;
+        if (byClick && preview && anchor && anchor.index === fixedIndex - 1) {
             const offsetPath = preview.offsetPath;
-            // Intermediate vertices between the trace start and the fixed vertex
-            for (let k = 1; k < offsetPath.length - 1; k++) {
-                geometry.addComponent(
-                    new OpenLayers.Geometry.Point(offsetPath[k][0], offsetPath[k][1]),
-                    anchorIndex + k
-                );
-            }
-            const endPoint = geometry.components[anchorIndex + offsetPath.length - 1];
-            const end = offsetPath[offsetPath.length - 1];
-            this._setVertex(endPoint, end);
-            geometry.clearBounds();
+            const coordinates = vertices.slice(0, anchor.index).concat(offsetPath);
+            // No preview while the vertices are replaced
+            this._anchor = null;
+            this._edition.engine.replaceSketchVertices(coordinates);
 
             // The next trace starts where this one ends on the network
+            const end = offsetPath[offsetPath.length - 1];
             this._anchor = {
-                point: endPoint,
+                index: coordinates.length - 1,
                 original: end,
                 raw: preview.location.coord,
                 graph: preview.graph,
@@ -430,24 +371,10 @@ export default class EditionTrace {
                 lastSegment: [offsetPath[offsetPath.length - 2], end],
             };
         } else {
-            this._restoreAnchorVertex();
-            this._anchor = this._createAnchor(geometry.components[fixedIndex]);
-            if (!this._anchor) {
+            this._anchor = this._createAnchor(fixedIndex, vertices[fixedIndex]);
+            if (!this._anchor && byClick) {
                 this._notifyMissingFeatures();
             }
-        }
-        this._preview = null;
-        this._drawGuide(null);
-    }
-
-    /**
-     * A vertex has been added from its coordinates: it can start a trace
-     * @param {object} handler - The OL2 draw handler
-     * @private
-     */
-    _onVertexInserted(handler) {
-        if (this._active && handler.line) {
-            this._anchor = this._createAnchor(handler.line.geometry.components[this._lastFixedIndex(handler)]);
         }
     }
 
@@ -465,22 +392,23 @@ export default class EditionTrace {
 
     /**
      * Create a trace start from a fixed vertex lying on snapping features
-     * @param {object} vertex - The OL2 point geometry
+     * @param {number}   index  - The index of the vertex in the geometry being drawn
+     * @param {number[]} vertex - The vertex
      * @returns {object|null} the trace start, null if the vertex is not on a feature
      * @private
      */
-    _createAnchor(vertex) {
+    _createAnchor(index, vertex) {
         if (!vertex) {
             return null;
         }
-        const coord = [vertex.x, vertex.y];
+        const coord = [vertex[0], vertex[1]];
         const graph = this._getGraph();
         const location = graph.locate(coord, this._tolerance());
         if (!location) {
             return null;
         }
         return {
-            point: vertex,
+            index: index,
             original: coord,
             raw: location.coord,
             graph: graph,
@@ -503,48 +431,13 @@ export default class EditionTrace {
     }
 
     /**
-     * Put the trace start vertex back where it was fixed, and forget the trace start
+     * Forget the trace start and the preview
      * @private
      */
     _dropAnchor() {
-        const moved = this._restoreAnchorVertex();
         this._anchor = null;
         this._preview = null;
         this._drawGuide(null);
-        if (moved && this._drawHandler?.line) {
-            this._drawHandler.drawFeature();
-        }
-    }
-
-    /**
-     * Put the trace start vertex back where it was fixed.
-     * The vertex is tracked as an object: once removed from the sketch, moving it has no effect.
-     * @returns {boolean} true if the vertex has been moved
-     * @private
-     */
-    _restoreAnchorVertex() {
-        if (!this._anchor) {
-            return false;
-        }
-        return this._setVertex(this._anchor.point, this._anchor.original);
-    }
-
-    /**
-     * Move an OL2 point
-     * @param {object}   point - OL2 point geometry
-     * @param {number[]} coord - the new coordinate
-     * @returns {boolean} true if the point has been moved
-     * @private
-     */
-    _setVertex(point, coord) {
-        if (!point || (point.x === coord[0] && point.y === coord[1])) {
-            return false;
-        }
-        point.x = coord[0];
-        point.y = coord[1];
-        point.clearBounds();
-        point.parent?.clearBounds();
-        return true;
     }
 
     /**
@@ -570,8 +463,7 @@ export default class EditionTrace {
      * The scale is measured perpendicular to the segment, the offset direction,
      * because it differs from the scale along the segment in a geographic projection
      * and, slightly, in EPSG:3857.
-     * The probe is centered on the middle of the segment and spans about 100 pixels:
-     * OpenLayers rounds geodesic distances to the millimeter, so a short probe is imprecise.
+     * The probe is centered on the middle of the segment and spans about 100 pixels.
      * The scale is cached on the path, rebuilt when the snapping features change.
      * @param {object} path    - the path
      * @param {number} segment - the segment index
@@ -590,14 +482,15 @@ export default class EditionTrace {
         const planar = Math.hypot(dx, dy);
         let scale = 1;
         if (planar > 0) {
-            const halfProbe = 50 * this._lizmap3.map.getResolution();
+            const view = this._map.getView();
+            const halfProbe = 50 * view.getResolution();
             const nx = -dy / planar;
             const ny = dx / planar;
             const middle = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-            const geodesic = new OpenLayers.Geometry.LineString([
-                new OpenLayers.Geometry.Point(middle[0] - nx * halfProbe, middle[1] - ny * halfProbe),
-                new OpenLayers.Geometry.Point(middle[0] + nx * halfProbe, middle[1] + ny * halfProbe),
-            ]).getGeodesicLength(this._lizmap3.map.getProjectionObject());
+            const geodesic = getLength(new LineString([
+                [middle[0] - nx * halfProbe, middle[1] - ny * halfProbe],
+                [middle[0] + nx * halfProbe, middle[1] + ny * halfProbe],
+            ]), { projection: view.getProjection() });
             if (geodesic > 0) {
                 scale = 2 * halfProbe / geodesic;
             }
@@ -613,7 +506,7 @@ export default class EditionTrace {
      */
     _tolerance() {
         const pixels = parseFloat(this._snapping.config?.snap_segments_tolerance) || DEFAULT_TOLERANCE_PX;
-        return pixels * this._lizmap3.map.getResolution();
+        return pixels * this._map.getView().getResolution();
     }
 
     /**
@@ -624,9 +517,10 @@ export default class EditionTrace {
     _getPaths() {
         if (this._paths === null) {
             this._paths = [];
-            for (const feature of this._snapping.snapLayer?.features ?? []) {
-                if (feature.geometry) {
-                    this._collectPaths(feature.geometry, this._paths);
+            for (const feature of this._snapping.snapSource.getFeatures()) {
+                const geometry = feature.getGeometry();
+                if (geometry) {
+                    this._collectPaths(geometry, this._paths);
                 }
             }
         }
@@ -634,17 +528,17 @@ export default class EditionTrace {
     }
 
     /**
-     * Collect the paths of an OL2 geometry
-     * @param {object} geometry - OL2 geometry
-     * @param {Array}  paths    - The array to fill
+     * Collect the paths of a geometry
+     * @param {import('ol/geom/Geometry.js').default} geometry - The geometry
+     * @param {Array} paths - The array to fill
      * @private
      */
     _collectPaths(geometry, paths) {
-        switch (geometry.CLASS_NAME) {
-            case 'OpenLayers.Geometry.LineString':
-            case 'OpenLayers.Geometry.LinearRing': {
-                const points = geometry.components.map(p => [p.x, p.y]);
-                let closed = geometry.CLASS_NAME === 'OpenLayers.Geometry.LinearRing';
+        switch (geometry.getType()) {
+            case 'LineString':
+            case 'LinearRing': {
+                const points = geometry.getCoordinates().map(c => [c[0], c[1]]);
+                let closed = geometry.getType() === 'LinearRing';
                 const first = points[0];
                 const last = points[points.length - 1];
                 if (points.length > 2 && first[0] === last[0] && first[1] === last[1]) {
@@ -656,40 +550,41 @@ export default class EditionTrace {
                 }
                 break;
             }
-            case 'OpenLayers.Geometry.Polygon':
-            case 'OpenLayers.Geometry.MultiLineString':
-            case 'OpenLayers.Geometry.MultiPolygon':
-            case 'OpenLayers.Geometry.Collection':
-                for (const component of geometry.components) {
-                    this._collectPaths(component, paths);
+            case 'Polygon':
+                for (const ring of geometry.getLinearRings()) {
+                    this._collectPaths(ring, paths);
+                }
+                break;
+            case 'MultiLineString':
+                for (const line of geometry.getLineStrings()) {
+                    this._collectPaths(line, paths);
+                }
+                break;
+            case 'MultiPolygon':
+                for (const polygon of geometry.getPolygons()) {
+                    this._collectPaths(polygon, paths);
+                }
+                break;
+            case 'GeometryCollection':
+                for (const part of geometry.getGeometries()) {
+                    this._collectPaths(part, paths);
                 }
                 break;
         }
     }
 
     /**
-     * Draw the previewed traced path, with a single feature updated in place
+     * Draw the previewed traced path
      * @param {number[][]|null} coords - the path to draw, null to hide it
      * @private
      */
     _drawGuide(coords) {
         if (!coords || coords.length < 2) {
-            this._guideLayer.setVisibility(false);
+            this._guideLayer.setVisible(false);
             return;
         }
-        const geometry = new OpenLayers.Geometry.LineString(
-            coords.map(c => new OpenLayers.Geometry.Point(c[0], c[1]))
-        );
-        if (this._guideFeature === null) {
-            this._guideFeature = new OpenLayers.Feature.Vector(geometry);
-            this._guideLayer.addFeatures([this._guideFeature]);
-        } else {
-            // Remove the rendered previous geometry before drawing the new one
-            this._guideLayer.eraseFeatures([this._guideFeature]);
-            this._guideFeature.geometry = geometry;
-            this._guideLayer.drawFeature(this._guideFeature);
-        }
-        this._guideLayer.setVisibility(true);
+        this._guideFeature.setGeometry(new LineString(coords));
+        this._guideLayer.setVisible(true);
     }
 
     /**
