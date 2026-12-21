@@ -118,14 +118,14 @@ async function openTracing(page, { editionLayer, snapLayer = 'polygon_2154', geo
 
     // Square around the map center, in map projection
     const square = await page.evaluate(({ half, shift }) => {
-        const map = globalThis.lizMap.map;
-        const center = map.getCenter();
-        const resolution = map.getResolution();
+        const view = globalThis.lizMap.mainLizmap.map.getView();
+        const center = view.getCenter();
+        const resolution = view.getResolution();
         return {
-            xmin: center.lon + (shift - half) * resolution,
-            ymin: center.lat - half * resolution,
-            xmax: center.lon + (shift + half) * resolution,
-            ymax: center.lat + half * resolution,
+            xmin: center[0] + (shift - half) * resolution,
+            ymin: center[1] - half * resolution,
+            xmax: center[0] + (shift + half) * resolution,
+            ymax: center[1] + half * resolution,
         };
     }, { half: HALF, shift });
 
@@ -171,18 +171,18 @@ async function openTracing(page, { editionLayer, snapLayer = 'polygon_2154', geo
         await expect(offsetInput).toBeVisible();
         await snapResponsePromise;
         await expect.poll(() => page.evaluate(
-            () => globalThis.lizMap.mainLizmap.snapping.snapLayer.features.length
+            () => globalThis.lizMap.mainLizmap.snapping.snapSource.getFeatures().length
         )).toBe(snapGeometries.length);
         await offsetInput.fill(String(offset));
         await offsetInput.press('Enter');
     }
 
     const center = await page.evaluate(() => {
-        const map = globalThis.lizMap.map;
-        const pixel = map.getPixelFromLonLat(map.getCenter());
-        return { x: pixel.x, y: pixel.y };
+        const map = globalThis.lizMap.mainLizmap.map;
+        const pixel = map.getPixelFromCoordinate(map.getView().getCenter());
+        return { x: pixel[0], y: pixel[1] };
     });
-    const mapBox = await project.mapOl2.boundingBox();
+    const mapBox = await project.map.boundingBox();
     expect(mapBox).not.toBeNull();
 
     const move = async (dx, dy) => {
@@ -200,11 +200,11 @@ async function openTracing(page, { editionLayer, snapLayer = 'polygon_2154', geo
         move,
         click: async (dx, dy) => {
             await move(dx, dy);
-            await project.clickOnMapLegacy(center.x + dx, center.y + dy);
+            await project.clickOnMap(center.x + dx, center.y + dy);
         },
         dblclick: async (dx, dy) => {
             await move(dx, dy);
-            await project.dblClickOnMapLegacy(center.x + dx, center.y + dy);
+            await project.dblClickOnMap(center.x + dx, center.y + dy);
         },
     };
 }
@@ -216,21 +216,37 @@ async function openTracing(page, { editionLayer, snapLayer = 'polygon_2154', geo
  */
 async function drawnGeometry(page) {
     return page.evaluate(() => {
-        const geometries = globalThis.lizMap.mainLizmap.edition.editLayer.features
-            .map(feature => feature.geometry)
-            .filter(geometry => geometry && geometry.CLASS_NAME !== 'OpenLayers.Geometry.Point');
-        const geometry = geometries[geometries.length - 1];
-        if (!geometry) {
+        const geometry = globalThis.lizMap.mainLizmap.edition.geometry;
+        if (!geometry || geometry.getType() === 'Point') {
             return null;
         }
-        const line = geometry.CLASS_NAME === 'OpenLayers.Geometry.Polygon' ? geometry.components[0] : geometry;
-        return { type: geometry.CLASS_NAME, points: line.components.map(p => [p.x, p.y]) };
+        const coordinates = geometry.getCoordinates();
+        const line = geometry.getType() === 'Polygon' ? coordinates[0] : coordinates;
+        return { type: geometry.getType(), points: line.map(p => [p[0], p[1]]) };
+    });
+}
+
+/**
+ * Coordinates of the geometry being drawn, as displayed: the line, or the polygon exterior ring
+ * @param {import('@playwright/test').Page} page - the page
+ * @returns {Promise<number[][]>} the displayed coordinates, the cursor position included
+ */
+async function sketchPoints(page) {
+    return page.evaluate(() => {
+        const draw = globalThis.lizMap.mainLizmap.edition.engine.interactions[0];
+        const features = draw?.getOverlay().getSource().getFeatures() ?? [];
+        const polygon = features.find(feature => feature.getGeometry()?.getType() === 'Polygon');
+        if (polygon) {
+            return polygon.getGeometry().getCoordinates()[0];
+        }
+        const line = features.find(feature => feature.getGeometry()?.getType() === 'LineString');
+        return line ? line.getGeometry().getCoordinates() : [];
     });
 }
 
 /**
  * Map units for a meter, measured in a direction around a point.
- * OpenLayers rounds geodesic distances to the millimeter: use a long centered probe.
+ * The geodesic length is the haversine distance of ol/sphere, measured on a long centered probe.
  * @param {import('@playwright/test').Page} page - the page
  * @param {number[]} point     - the point
  * @param {number[]} direction - the unit direction
@@ -238,15 +254,17 @@ async function drawnGeometry(page) {
  */
 async function mapUnitsPerMeter(page, point, direction) {
     return page.evaluate(({ point, direction }) => {
-        const OpenLayers = globalThis.OpenLayers;
-        const map = globalThis.lizMap.map;
-        const half = 50 * map.getResolution();
+        const edition = globalThis.lizMap.mainLizmap.edition;
+        const half = 50 * globalThis.lizMap.mainLizmap.map.getView().getResolution();
         const [x, y] = point;
         const [dx, dy] = direction;
-        return 2 * half / new OpenLayers.Geometry.LineString([
-            new OpenLayers.Geometry.Point(x - dx * half, y - dy * half),
-            new OpenLayers.Geometry.Point(x + dx * half, y + dy * half),
-        ]).getGeodesicLength(map.getProjectionObject());
+        const [lon1, lat1] = edition.toProjection([x - dx * half, y - dy * half], '4326');
+        const [lon2, lat2] = edition.toProjection([x + dx * half, y + dy * half], '4326');
+        const toRadians = degrees => degrees * Math.PI / 180;
+        const a = Math.sin(toRadians(lat2 - lat1) / 2) ** 2
+            + Math.sin(toRadians(lon2 - lon1) / 2) ** 2 * Math.cos(toRadians(lat1)) * Math.cos(toRadians(lat2));
+        const length = 2 * 6371008.8 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return 2 * half / length;
     }, { point, direction });
 }
 
@@ -279,8 +297,9 @@ test.describe('Edition trace @readonly', () => {
                 await move(dx, dy);
             }
             await expect.poll(() => page.evaluate(
-                () => globalThis.lizMap.map.getLayersByName('editiontracelayer')[0].features.length
-            )).toBe(1);
+                () => globalThis.lizMap.mainLizmap.map.getAllLayers()
+                    .find(layer => layer.get('name') === 'editiontracelayer').getVisible()
+            )).toBe(true);
             // Trace end on the right edge
             await dblclick(HALF, -50);
 
@@ -293,7 +312,7 @@ test.describe('Edition trace @readonly', () => {
             const rightOffset = offset * await mapUnitsPerMeter(page, at(square, 1, 0.5), [1, 0]);
 
             const drawn = await drawnGeometry(page);
-            expect(drawn?.type).toBe('OpenLayers.Geometry.LineString');
+            expect(drawn?.type).toBe('LineString');
             // Trace start, square corner, trace end
             expect(drawn?.points).toHaveLength(3);
             // @ts-ignore
@@ -407,7 +426,7 @@ test.describe('Edition trace @readonly', () => {
         await dblclick(0, 0);
 
         const drawn = await drawnGeometry(page);
-        expect(drawn?.type).toBe('OpenLayers.Geometry.Polygon');
+        expect(drawn?.type).toBe('Polygon');
         // Trace start, bottom right corner, trace end, free vertex, closing vertex
         expect(drawn?.points).toHaveLength(5);
         // @ts-ignore
@@ -445,9 +464,7 @@ test.describe('Edition trace @readonly', () => {
         const { square, traceButton, click, move, dblclick } = await openTracing(
             page, { editionLayer: 'line_2154', offset }
         );
-        const firstVertexY = () => page.evaluate(
-            () => globalThis.lizMap.mainLizmap.edition.drawControl.handler.line.geometry.components[0].y
-        );
+        const firstVertexY = async () => (await sketchPoints(page))[0][1];
 
         // The trace start is on the bottom edge
         await click(-50, HALF);
@@ -607,9 +624,7 @@ test.describe('Edition trace @readonly', () => {
         await click(-50, HALF);
         // The preview moves the trace start to the offset
         await move(HALF, 50);
-        const traceStartY = () => page.evaluate(
-            () => globalThis.lizMap.mainLizmap.edition.drawControl.handler.line.geometry.components[1].y
-        );
+        const traceStartY = async () => (await sketchPoints(page))[1][1];
         expect(await traceStartY()).toBeGreaterThan(square.ymin + TOLERANCE);
 
         // Finish without a click on the map: the previewed trace is not added

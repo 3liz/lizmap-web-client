@@ -79,9 +79,7 @@ const LAYERS_4326 = {
 }
 
 /**
- * Pixel positions on the OL2 map used as source / target drawing locations.
- * Both OL2 (#map) and OL6 (#newOlMap) share the same pixel coordinate space
- * since they overlay each other — confirmed by existing editing-geometry.spec.js.
+ * Pixel positions on the map used as source / target drawing locations.
  *
  * SRC_*: position used to draw the source feature that will be copied FROM.
  * TGT_*: position used to draw the target feature that will be copied INTO.
@@ -96,7 +94,7 @@ const EMPTY_X = 550, EMPTY_Y = 200;
 // ---------------------------------------------------------------------------
 
 /**
- * Draw a geometry on the OL2 map at the given coordinates.
+ * Draw a geometry on the map at the given coordinates.
  * Mimics the patterns from editing-geometry.spec.js.
  *
  * @param {ProjectPage} project
@@ -106,14 +104,14 @@ const EMPTY_X = 550, EMPTY_Y = 200;
  */
 async function drawGeometry(project, geomType, x, y) {
     if (geomType === 'point') {
-        await project.clickOnMapLegacy(x, y);
+        await project.clickOnMap(x, y);
     } else if (geomType === 'line') {
-        await project.clickOnMapLegacy(x, y);
-        await project.dblClickOnMapLegacy(x + 60, y);
+        await project.clickOnMap(x, y);
+        await project.dblClickOnMap(x + 60, y);
     } else if (geomType === 'polygon') {
-        await project.clickOnMapLegacy(x, y);
-        await project.clickOnMapLegacy(x + 60, y);
-        await project.dblClickOnMapLegacy(x + 30, y + 50);
+        await project.clickOnMap(x, y);
+        await project.clickOnMap(x + 60, y);
+        await project.dblClickOnMap(x + 30, y + 50);
     }
 }
 
@@ -396,10 +394,10 @@ test.describe('Copy-paste geometry — copy mode activation / deactivation',
                 // Button must gain the 'active' CSS class
                 await expect(btn).toHaveClass(/active/);
 
-                // OL2 map cursor must change to crosshair
-                // GeometryCopyHandler.activate() does: $('#map').css('cursor', 'crosshair')
+                // Map cursor must change to crosshair
+                // GeometryCopyHandler.activate() does: $('#newOlMap').css('cursor', 'crosshair')
                 const mapCursor = await page.evaluate(
-                    () => /** @type {HTMLElement} */ (document.querySelector('#map')).style.cursor,
+                    () => /** @type {HTMLElement} */ (document.querySelector('#newOlMap')).style.cursor,
                 );
                 expect(mapCursor).toBe('crosshair');
 
@@ -434,11 +432,11 @@ test.describe('Copy-paste geometry — copy mode activation / deactivation',
                 await expect(btn).not.toHaveClass(/active/);
 
                 // Cursor must revert
-                // GeometryCopyHandler.deactivate() does: $('#map').css('cursor', 'default')
+                // GeometryCopyHandler.deactivate() does: $('#newOlMap').css('cursor', '')
                 const mapCursor = await page.evaluate(
-                    () => /** @type {HTMLElement} */ (document.querySelector('#map')).style.cursor,
+                    () => /** @type {HTMLElement} */ (document.querySelector('#newOlMap')).style.cursor,
                 );
-                expect(mapCursor).toBe('default');
+                expect(mapCursor).toBe('');
 
                 // Cleanup
                 await cancelEditForm(project);
@@ -469,11 +467,11 @@ test.describe('Copy-paste geometry — copy mode activation / deactivation',
                 await cancelEditForm(project);
 
                 // After the form closes, copy mode must be off.
-                // We can verify via the cursor on #map.
+                // We can verify via the cursor on #newOlMap.
                 const mapCursor = await page.evaluate(
-                    () => /** @type {HTMLElement} */ (document.querySelector('#map')).style.cursor,
+                    () => /** @type {HTMLElement} */ (document.querySelector('#newOlMap')).style.cursor,
                 );
-                expect(mapCursor).toBe('default');
+                expect(mapCursor).toBe('');
 
                 // Cleanup
                 await deleteFeature(project, SRC_X, SRC_Y, ids['id'], LAYERS.polygon.id);
@@ -518,7 +516,7 @@ test.describe('Copy-paste geometry — feature picker popup',
 
                     // Click on the map where the source feature lives
                     // GeometryCopyHandler._onMapClick fires → WMS GetFeatureInfo POST
-                    await project.clickOnMapLegacy(SRC_X, SRC_Y);
+                    await project.clickOnMap(SRC_X, SRC_Y);
                     // Wait for the WMS request to complete so the response is processed
                     await (await gfiRequestPromise).response();
 
@@ -579,7 +577,7 @@ test.describe('Copy-paste geometry — feature picker popup',
                     await expect(btn).toHaveClass(/active/);
 
                     // Click again on the same point and wait for a new popup request
-                    await project.clickOnMapLegacy(SRC_X, SRC_Y);
+                    await project.clickOnMap(SRC_X, SRC_Y);
                     await (await gfiRequestPromise).response();
 
                     // Test the same popup locator
@@ -611,7 +609,7 @@ test.describe('Copy-paste geometry — feature picker popup',
                     await page.getByLabel(editLayer.name).uncheck();
 
                     // query map
-                    await project.clickOnMapLegacy(SRC_X, SRC_Y);
+                    await project.clickOnMap(SRC_X, SRC_Y);
                     await (await gfiRequestPromise).response();
 
                     // wait for feature-picker-popup
@@ -661,7 +659,7 @@ test.describe('Copy-paste geometry — feature picker popup',
                 const gfiRequestPromise = waitForCopyModeGFIRequest(page);
 
                 // Click a corner far from any drawn feature
-                await project.clickOnMapLegacy(EMPTY_X, EMPTY_Y);
+                await project.clickOnMap(EMPTY_X, EMPTY_Y);
 
                 const gfiRequest = await gfiRequestPromise;
                 await gfiRequest.response();
@@ -696,7 +694,7 @@ test.describe('Copy-paste geometry — feature picker popup',
                 await expect(btn).toHaveClass(/active/);
 
                 const gfiRequestPromise = waitForCopyModeGFIRequest(page);
-                await project.clickOnMapLegacy(SRC_X, SRC_Y);
+                await project.clickOnMap(SRC_X, SRC_Y);
                 const gfiReq = await gfiRequestPromise;
                 await gfiReq.response();
 
@@ -737,7 +735,7 @@ test.describe('Copy-paste geometry — feature picker popup',
                 await expect(btn).toHaveClass(/active/);
 
                 const gfiRequestPromise = waitForCopyModeGFIRequest(page);
-                await project.clickOnMapLegacy(SRC_X, SRC_Y);
+                await project.clickOnMap(SRC_X, SRC_Y);
                 const gfiReq = await gfiRequestPromise;
                 await gfiReq.response();
 
@@ -812,7 +810,7 @@ test.describe('Copy-paste geometry — geometry type filtering',
                     // WMS returns the source feature but _geometryTypesMatch() filters it out
                     // because source.geomType ≠ editLayer.geomType.
                     const gfiRequestPromise = waitForCopyModeGFIRequest(page);
-                    await project.clickOnMapLegacy(SRC_X, SRC_Y);
+                    await project.clickOnMap(SRC_X, SRC_Y);
                     await (await gfiRequestPromise).response();
 
                     // No picker popup — all features were filtered out
@@ -846,8 +844,10 @@ test.describe('Copy-paste geometry — geometry type filtering',
                     await btn.click();
                     await expect(btn).toHaveClass(/active/);
 
-                    await project.clickOnMapLegacy(SRC_X, SRC_Y);
-                    await (await gfiRequestPromise).response();
+                    // Wait for the request of this click: the next click on the map would be a double click
+                    const secondGfiRequestPromise = waitForCopyModeGFIRequest(page);
+                    await project.clickOnMap(SRC_X, SRC_Y);
+                    await (await secondGfiRequestPromise).response();
 
                     // No picker popup — all features were filtered out
                     await expect(page.locator('#feature-picker-popup')).toHaveCount(0);
@@ -957,7 +957,7 @@ test.describe('Copy-paste geometry — full copy workflow',
 
             // Step 5a: click at S's position to trigger WMS GetFeatureInfo
             const gfiRequestPromise = waitForCopyModeGFIRequest(page);
-            await project.clickOnMapLegacy(SRC_X, SRC_Y);
+            await project.clickOnMap(SRC_X, SRC_Y);
             const gfiReq = await gfiRequestPromise;
             await gfiReq.response();
 
@@ -1042,7 +1042,7 @@ test.describe('Copy-paste geometry — edge cases',
                 await expect(btn).toHaveClass(/active/);
 
                 const gfi1Promise = waitForCopyModeGFIRequest(page);
-                await project.clickOnMapLegacy(SRC_X, SRC_Y);
+                await project.clickOnMap(SRC_X, SRC_Y);
                 await (await gfi1Promise).response();
 
                 const popup = page.locator('#feature-picker-popup');
@@ -1056,7 +1056,7 @@ test.describe('Copy-paste geometry — edge cases',
 
                 // ---- Second activation: same click position, should work again ----
                 const gfi2Promise = waitForCopyModeGFIRequest(page);
-                await project.clickOnMapLegacy(SRC_X, SRC_Y);
+                await project.clickOnMap(SRC_X, SRC_Y);
                 await (await gfi2Promise).response();
 
                 await expect(popup).toBeVisible({ timeout: 5_000 });
@@ -1098,9 +1098,9 @@ test.describe('Copy-paste geometry — edge cases',
                 await expect(btn).not.toHaveClass(/active/);
 
                 const mapCursor = await page.evaluate(
-                    () => /** @type {HTMLElement} */ (document.querySelector('#map')).style.cursor,
+                    () => /** @type {HTMLElement} */ (document.querySelector('#newOlMap')).style.cursor,
                 );
-                expect(mapCursor).toBe('default');
+                expect(mapCursor).toBe('');
 
                 // Cleanup
                 await cancelEditForm(project);
@@ -1159,7 +1159,7 @@ test.describe('Copy-paste geometry — user-facing messages (_notify)',
                 // will be empty so GeometryCopyHandler._handleWMSResponse goes through
                 // the "no compatible features" branch and calls _notify(...).
                 const gfiRequestPromise = waitForCopyModeGFIRequest(page);
-                await project.clickOnMapLegacy(EMPTY_X, EMPTY_Y);
+                await project.clickOnMap(EMPTY_X, EMPTY_Y);
                 await (await gfiRequestPromise).response();
 
                 // The message element must exist, be visible, and carry the
@@ -1210,7 +1210,7 @@ test.describe('Copy-paste geometry — user-facing messages (_notify)',
                 await expect(btn).toHaveClass(/active/);
 
                 const gfi1Promise = waitForCopyModeGFIRequest(page);
-                await project.clickOnMapLegacy(EMPTY_X, EMPTY_Y);
+                await project.clickOnMap(EMPTY_X, EMPTY_Y);
                 await (await gfi1Promise).response();
 
                 await expect(message).toHaveCount(1);
@@ -1233,7 +1233,7 @@ test.describe('Copy-paste geometry — user-facing messages (_notify)',
                 await expect(btn).toHaveClass(/active/);
 
                 const gfi2Promise = waitForCopyModeGFIRequest(page);
-                await project.clickOnMapLegacy(EMPTY_X, EMPTY_Y);
+                await project.clickOnMap(EMPTY_X, EMPTY_Y);
                 await (await gfi2Promise).response();
 
                 // After the second call the count must still be exactly 1:
@@ -1316,7 +1316,7 @@ test.describe('Check copy handler on 4326 project for axis orientation adjustmen
                     const gfiRequestPromise = waitForCopyModeGFIRequest(page);
 
                     // Click on the map
-                    await project.clickOnMapLegacy(SRC_X, SRC_Y);
+                    await project.clickOnMap(SRC_X, SRC_Y);
 
                     // Wait for the WMS GetFeatureInfo request
                     const gfiRequest = await gfiRequestPromise;
