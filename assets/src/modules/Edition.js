@@ -7,7 +7,21 @@
  */
 
 import { mainEventDispatcher } from '../modules/Globals.js';
+import { createEnum } from './utils/Enums.js';
 import WKT from 'ol/format/WKT.js';
+
+/**
+ * The kind of snap shown on the sketch geometry
+ * @enum {string}
+ * @property {string} Vertex       - snapped to a vertex or a point
+ * @property {string} Edge         - snapped to a segment
+ * @property {string} Intersection - snapped to an intersection
+ */
+export const SnapIndicator = createEnum({
+    'Vertex': 'vertex',
+    'Edge': 'edge',
+    'Intersection': 'intersection',
+});
 
 /**
  * The engine editing the geometry on the map.
@@ -50,6 +64,36 @@ export default class Edition {
         if (lizmap3.editionEngine) {
             this.setEngine(lizmap3.editionEngine);
         }
+
+        // OpenLayers 2 sketch geometry styles of the snap indicators
+        this._snapIndicatorStyles = {
+            // snapping to vertices/points
+            [SnapIndicator.Vertex]: {
+                graphicName: "square",
+                pointRadius: 6,
+                fill:false,
+                strokeColor: "#FF7F00",
+                strokeWidth: 3
+            },
+            // snapping to segments edges
+            [SnapIndicator.Edge]: {
+                graphicName: "circle",
+                pointRadius: 6,
+                fill:false,
+                strokeColor: "#FF7F00",
+                strokeWidth: 3
+            },
+            // snapping to intersections
+            [SnapIndicator.Intersection]: {
+                graphicName: "cross",
+                pointRadius: 8,
+                rotation: 45,
+                fillColor: "#FF7F00",
+                strokeColor: "#FF7F00",
+                strokeWidth: 1,
+                strokeOpacity: 1
+            },
+        };
 
         lizmap3.events.on({
             lizmapeditiondrawfeatureactivated: (properties) => {
@@ -220,6 +264,15 @@ export default class Edition {
      */
     get lastActiveVertex(){
         return this._lastActiveVertex;
+    }
+
+    /**
+     * Shows the kind of snap on the sketch geometry, in both drawing mode and edit mode.
+     * @param {SnapIndicator|null} snapIndicator - the kind of snap, null when nothing is snapped
+     * @returns {void}
+     */
+    setSnapIndicator(snapIndicator) {
+        this.setOL2SketchGeometryStyle(snapIndicator ? this._snapIndicatorStyles[snapIndicator] : null);
     }
 
     /**
