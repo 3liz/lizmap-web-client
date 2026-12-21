@@ -619,13 +619,18 @@ class PlotTest extends TestCase
         $this->assertEquals('%{label}<br>%{value:.1f} mm<br>%{percentEntry:,.0%}', $plot->getData()[0]['hovertemplate']);
         $this->assertEquals('value', $plot->getData()[0]['name']);
 
-        // Bars on both axes are side by side: one group per trace, or per axis if stacked
+        // Bars on both axes are side by side: one group per trace
         $plotConfig = self::getTwoTracesPlotConfig('bar', array(), $secondary);
         $plot = $this->buildPlot($plotConfig, self::getSortedFeatures());
         $this->assertSame(array('0', '1'), array_column($plot->getData(), 'offsetgroup'));
+
+        // Stacked bars: Plotly ignores the groups, each stack has its width and offset,
+        // in categories: the primary axis before the category, the secondary one after
         $plotConfig['plot']['stacked'] = true;
         $plot = $this->buildPlot($plotConfig, self::getSortedFeatures());
-        $this->assertSame(array('primary', 'secondary'), array_column($plot->getData(), 'offsetgroup'));
+        $this->assertSame(array(), array_column($plot->getData(), 'offsetgroup'));
+        $this->assertSame(array(0.4, 0.4), array_column($plot->getData(), 'width'));
+        $this->assertSame(array(-0.4, 0), array_column($plot->getData(), 'offset'));
 
         // The unit is text, not HTML
         // A single trace: the hover of the trace, with the category and the value
@@ -634,6 +639,59 @@ class PlotTest extends TestCase
         )));
         $this->assertEquals('%{x}<br>%{y} &lt;b&gt;', $plot->getData()[0]['hovertemplate']);
         $this->assertArrayNotHasKey('hovermode', $plot->getLayout());
+    }
+
+    /**
+     * Test the stacked bars on both axes, with dates as categories: the width
+     * of the stacks is in milliseconds, from the smallest gap between two dates.
+     */
+    public function testStackedBarsOnBothAxesWithDates(): void
+    {
+        $features = array();
+        foreach (array('2026-01-01', '2026-02-01', '2026-03-01') as $date) {
+            $features[] = (object) array(
+                'type' => 'Feature',
+                'properties' => (object) array('category' => $date, 'value' => 1, 'color' => null, 'parent' => null),
+            );
+        }
+        $plotConfig = self::getTwoTracesPlotConfig('bar', array(), array('trace_axis' => 'secondary'), array('stacked' => true));
+        $plot = $this->buildPlot($plotConfig, $features);
+
+        // 40 % of February, the smallest gap: 28 days
+        $width = 0.4 * (28 * 86400000);
+        $this->assertEquals(array($width, $width), array_column($plot->getData(), 'width'));
+        $this->assertEquals(array(-$width, 0), array_column($plot->getData(), 'offset'));
+    }
+
+    /**
+     * Test the step between two categories, as guessed by Plotly from the type of the values.
+     */
+    public function testCategoryStep(): void
+    {
+        // Text: categories, one unit apart
+        $this->assertSame(1.0, PlotForTests::getCategoryStepForTests(array('A', 'B', null)));
+
+        // Numbers, read in a column without keeping them
+        $column = new JsonColumn();
+        foreach (array(10, 30, 50) as $value) {
+            $column->append($value);
+        }
+        $this->assertSame(20.0, PlotForTests::getCategoryStepForTests($column));
+
+        // Numbers not sorted, also as strings: sorted first
+        $this->assertSame(5.0, PlotForTests::getCategoryStepForTests(array('35', 30, 10, 30)));
+
+        // Dates, with a time: in milliseconds
+        $this->assertSame(3600000.0, PlotForTests::getCategoryStepForTests(array('2026-01-01T10:00:00', '2026-01-01 11:00', '2026-01-02')));
+
+        // A single value: one day for a date, one unit for a number
+        $this->assertSame(86400000.0, PlotForTests::getCategoryStepForTests(array('2026-01-01')));
+        $this->assertSame(1.0, PlotForTests::getCategoryStepForTests(array(2026)));
+        $this->assertSame(1.0, PlotForTests::getCategoryStepForTests(array()));
+
+        // Numbers and dates mixed, or an invalid date: categories
+        $this->assertSame(1.0, PlotForTests::getCategoryStepForTests(array(10, '2026-01-01')));
+        $this->assertSame(1.0, PlotForTests::getCategoryStepForTests(array('2026-13-45', '2026-01-01')));
     }
 
     /**
@@ -659,6 +717,15 @@ class PlotTest extends TestCase
             'bar',
             array('trace_aggregation' => 'no'),
             array('trace_type' => 'scatter', 'trace_aggregation' => 'no'),
+        ));
+        $this->assertTrue($plot->isRawSortedByXForTests());
+
+        // Raw stacked bars on both axes, to compute the step between two categories
+        $plot = new PlotForTests($this->getProject(), self::getTwoTracesPlotConfig(
+            'bar',
+            array('trace_aggregation' => 'no'),
+            array('trace_aggregation' => 'no', 'trace_axis' => 'secondary'),
+            array('stacked' => true),
         ));
         $this->assertTrue($plot->isRawSortedByXForTests());
 

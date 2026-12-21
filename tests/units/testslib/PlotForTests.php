@@ -43,4 +43,16 @@ class PlotForTests extends BarPlot
     {
         return $this->isRawSortedByX();
     }
+
+    /**
+     * Get the step between two categories, in the unit of the category axis.
+     *
+     * @param array|JsonColumn $column the category values
+     *
+     * @return float the step between two categories
+     */
+    public static function getCategoryStepForTests(array|JsonColumn $column): float
+    {
+        return self::getCategoryStep($column);
+    }
 }

@@ -108,6 +108,15 @@ abstract class AbstractPlot
     protected const UNIT = false;
 
     /**
+     * @var float The width of the stacked bars of each value axis, relative to the
+     *            step between two categories, when bars are stacked on both axes
+     */
+    private const STACKED_BARS_WIDTH = 0.4;
+
+    /** @var int The step between two dates, in milliseconds, when it can not be computed: one day */
+    private const DEFAULT_DATE_STEP = 86400000;
+
+    /**
      * @var bool The legend displays the trace names. Otherwise, for example for a pie,
      *           it displays the categories, and the unit is not added to the trace name.
      */
@@ -422,7 +431,7 @@ abstract class AbstractPlot
             }
             $traces += $kindTraces;
         }
-        $this->data = self::orderTraces($traces);
+        $this->data = $this->finalizeTraces($traces);
 
         return true;
     }
@@ -463,7 +472,7 @@ abstract class AbstractPlot
             }
             $traces += $kindTraces;
         }
-        $this->data = self::orderTraces($traces);
+        $this->data = $this->finalizeTraces($traces);
 
         return true;
     }
@@ -1002,12 +1011,17 @@ abstract class AbstractPlot
      *
      * They are sorted if the type of at least one trace of the plot needs it, even
      * an aggregated trace: Plotly orders the categories as they come in the first
-     * traces, so raw bars not sorted by X would make an aggregated line zigzag.
+     * traces, so raw bars not sorted by X would make an aggregated line zigzag. They
+     * are also sorted for stacked bars on both axes, see getCategoryStep().
      *
      * @return bool true if the type of at least one trace needs features sorted by X
      */
     protected function isRawSortedByX(): bool
     {
+        // The step between two categories is computed without keeping them in memory
+        if ($this->hasStackedBarsOnBothAxes()) {
+            return true;
+        }
         foreach (array_keys($this->yFields) as $i) {
             $traceType = $this->traceTypes[$i] ?? static::TYPE;
             $sorted = $traceType === static::TYPE ? static::SORT_BY_X : PlotFactory::TYPES[$traceType]::isSortedByX();
@@ -1048,6 +1062,235 @@ abstract class AbstractPlot
             // Invalid or truncated GeoJSON
             return null;
         }
+    }
+
+    /**
+     * Finalize the traces built by kind: place the stacked bars, then order the traces.
+     *
+     * @param array<int, array> $traces the traces by index
+     *
+     * @return list<array> the traces, in the order of their index
+     */
+    private function finalizeTraces(array $traces): array
+    {
+        if ($this->hasStackedBarsOnBothAxes()) {
+            $traces = $this->placeStackedBars($traces);
+        }
+
+        return self::orderTraces($traces);
+    }
+
+    /**
+     * Tell if bars are stacked on both the primary and the secondary axes.
+     *
+     * @return bool true for a stacked bar plot with bar traces on both axes
+     */
+    private function hasStackedBarsOnBothAxes(): bool
+    {
+        return $this->stacked && static::TYPE === BarPlot::TYPE && $this->hasBarsOnBothAxes();
+    }
+
+    /**
+     * Place the stacks of bars of each value axis side by side.
+     *
+     * Plotly ignores the offset groups of stacked bars: the stack of the secondary
+     * axis would be drawn over the stack of the primary axis. Each stack gets an
+     * explicit width and offset instead, in the unit of the category axis: the stack
+     * of the primary axis before the category, the one of the secondary axis after.
+     *
+     * @param array<int, array> $traces the traces by index
+     *
+     * @return array<int, array> the traces, with the width and the offset of the bars
+     */
+    private function placeStackedBars(array $traces): array
+    {
+        // The categories of the bars, to get the step between two of them. The raw and the
+        // aggregated traces have the same distinct X values: the shortest column is read.
+        $categories = null;
+        foreach ($traces as $i => $trace) {
+            if ($this->traceTypes[$i] === BarPlot::TYPE) {
+                list($categoryProperty) = $this->getAxisProperties($trace);
+                $column = $trace[$categoryProperty] ?? array();
+                if ($categories === null || count($column) < count($categories)) {
+                    $categories = $column;
+                }
+            }
+        }
+        $width = self::STACKED_BARS_WIDTH * self::getCategoryStep($categories ?? array());
+
+        // The stack of the primary axis before the category, the other one after
+        foreach ($traces as $i => $trace) {
+            if ($this->traceTypes[$i] === BarPlot::TYPE) {
+                $traces[$i]['width'] = $width;
+                $traces[$i]['offset'] = ($this->secondaryAxis[$i] ?? false) ? 0 : -$width;
+            }
+        }
+
+        return $traces;
+    }
+
+    /**
+     * Get the step between two categories, in the unit of the category axis, as Plotly guesses it.
+     *
+     * Plotly displays numbers on a linear axis, dates on a date axis in milliseconds,
+     * and other values as categories, one unit apart. For numbers and dates, the step
+     * is the smallest gap between two distinct values.
+     *
+     * The values are read without being kept in memory, unless they are not sorted.
+     *
+     * @param array|JsonColumn $column the category values
+     *
+     * @return float the step between two categories
+     */
+    protected static function getCategoryStep(array|JsonColumn $column): float
+    {
+        // Read the values once: the kind of the axis, and the smallest gap,
+        // as the values are usually sorted by X
+        $kind = null;
+        $step = null;
+        $previous = null;
+        $sorted = true;
+        foreach ($column as $value) {
+            list($valueKind, $number) = self::toAxisValue($value);
+            if ($number === null) {
+                continue;
+            }
+            // Text, or another kind than the previous values: categories, one unit apart
+            if ($valueKind === null || ($kind !== null && $valueKind !== $kind)) {
+                return 1.0;
+            }
+            $kind = $valueKind;
+            if ($sorted && $previous !== null) {
+                if ($number < $previous) {
+                    $sorted = false;
+                } elseif ($number > $previous && ($step === null || $number - $previous < $step)) {
+                    $step = $number - $previous;
+                }
+            }
+            $previous = $number;
+        }
+
+        // The values are not sorted: they are read again, and sorted
+        if (!$sorted) {
+            $numbers = array();
+            foreach ($column as $value) {
+                $number = self::toAxisValue($value)[1];
+                if ($number !== null) {
+                    $numbers[] = $number;
+                }
+            }
+            sort($numbers);
+            $step = self::getSmallestGap($numbers);
+        }
+        if ($step !== null) {
+            return $step;
+        }
+
+        // A single value: one day for dates, one unit otherwise
+        return $kind === 'date' ? (float) self::DEFAULT_DATE_STEP : 1.0;
+    }
+
+    /**
+     * Convert a category value to a number in the unit of the axis, as Plotly guesses it.
+     *
+     * @param mixed $value the category value
+     *
+     * @return array{0: null|string, 1: null|float} the kind of the value, "number" or "date",
+     *                                              null for text, and the number, dates in
+     *                                              milliseconds, null for an empty value or text
+     */
+    private static function toAxisValue(mixed $value): array
+    {
+        if ($value === null || $value === '') {
+            return array(null, null);
+        }
+        if (is_int($value) || is_float($value) || (is_string($value) && is_numeric($value))) {
+            return array('number', (float) $value);
+        }
+        $milliseconds = is_string($value) ? self::dateToMilliseconds($value) : null;
+        if ($milliseconds !== null) {
+            return array('date', (float) $milliseconds);
+        }
+
+        // Text: a category
+        return array(null, 0.0);
+    }
+
+    /**
+     * Get the smallest gap between two distinct sorted numbers.
+     *
+     * @param list<float> $numbers the numbers, in ascending order
+     *
+     * @return null|float the smallest gap, null if there are less than two distinct numbers
+     */
+    private static function getSmallestGap(array $numbers): ?float
+    {
+        $step = null;
+        for ($i = 1; $i < count($numbers); ++$i) {
+            $gap = $numbers[$i] - $numbers[$i - 1];
+            if ($gap > 0 && ($step === null || $gap < $step)) {
+                $step = $gap;
+            }
+        }
+
+        return $step;
+    }
+
+    /**
+     * Convert a date, as read by Plotly, to milliseconds since 1970.
+     *
+     * The date may have a time, the fractional seconds and the time zone are ignored.
+     *
+     * @param string $value the value
+     *
+     * @return null|int the milliseconds, null if the value is not a valid date
+     */
+    private static function dateToMilliseconds(string $value): ?int
+    {
+        // The values are usually sorted: the same date is often converted several times in a row
+        static $lastValue = null;
+        static $lastResult = null;
+        if ($value === $lastValue) {
+            return $lastResult;
+        }
+        $lastValue = $value;
+        $lastResult = self::parseDateToMilliseconds($value);
+
+        return $lastResult;
+    }
+
+    /**
+     * Parse a date, as read by Plotly, to milliseconds since 1970.
+     *
+     * @param string $value the value
+     *
+     * @return null|int the milliseconds, null if the value is not a valid date
+     */
+    private static function parseDateToMilliseconds(string $value): ?int
+    {
+        if (!preg_match('/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2})(:\d{2})?)?/', $value, $matches)) {
+            return null;
+        }
+        $dateTime = $matches[1].' '.(($matches[2] ?? '') ?: '00:00').(($matches[3] ?? '') ?: ':00');
+        $date = \DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $dateTime, self::getUtc());
+        $errors = \DateTimeImmutable::getLastErrors();
+        if ($date === false || ($errors !== false && $errors['warning_count'] > 0)) {
+            return null;
+        }
+
+        return $date->getTimestamp() * 1000;
+    }
+
+    /**
+     * Get the UTC time zone, created only once.
+     *
+     * @return \DateTimeZone the UTC time zone
+     */
+    private static function getUtc(): \DateTimeZone
+    {
+        static $utc = null;
+
+        return $utc ??= new \DateTimeZone('UTC');
     }
 
     /**
@@ -1672,12 +1915,10 @@ abstract class AbstractPlot
             $trace[$this->isHorizontal() ? 'xaxis' : 'yaxis'] = $this->isHorizontal() ? 'x2' : 'y2';
         }
 
-        // Bars on both axes would be drawn over each other: each trace, or each
-        // axis for stacked bars, is in its own group to draw them side by side
-        if ($traceType === BarPlot::TYPE && $this->hasBarsOnBothAxes()) {
-            $secondary = $this->secondaryAxis[$index] ?? false;
-            $stacked = $this->stacked && static::TYPE === BarPlot::TYPE;
-            $trace['offsetgroup'] = $stacked ? ($secondary ? 'secondary' : 'primary') : (string) $index;
+        // Bars on both axes would be drawn over each other: each trace is in its own
+        // group to draw them side by side. Stacked bars are placed by placeStackedBars().
+        if ($traceType === BarPlot::TYPE && $this->hasBarsOnBothAxes() && !$this->hasStackedBarsOnBothAxes()) {
+            $trace['offsetgroup'] = (string) $index;
         }
 
         // Set the trace color, in the property used by the plot type
