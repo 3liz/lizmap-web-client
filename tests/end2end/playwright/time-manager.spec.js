@@ -371,5 +371,40 @@ test.describe('Time Manager @readonly', () => {
         responseExpect(getMapNoFilterResponse).toBeImagePng();
     });
 
+    test('Remove the time filter from the legend panel', async ({ page }) => {
+        // The project has no attribute table layer: attributeTable.js is not loaded
+        const project = new ProjectPage(page, 'time_manager');
+        await project.open();
 
+        // Open the time manager, it filters the layer
+        const getFilterTokenRequestPromise = project.waitForGetFilterTokenRequest();
+        await page.locator('#button-timemanager').click();
+        await getFilterTokenRequestPromise;
+        let getMapRequestPromise = project.waitForGetMapRequest();
+        let getMapRequest = await getMapRequestPromise;
+        requestExpect(getMapRequest).toContainParametersInUrl({
+            'FILTERTOKEN': /^[a-zA-Z0-9]{32}$/,
+        });
+
+        if (!await project.treeView.isVisible()) {
+            await project.switcher.click();
+        }
+        const layer = project.treeView.getByTestId('time_manager');
+        await expect(layer.locator('.node')).toContainClass('filtered');
+
+        // Remove the filter with the legend icon
+        getMapRequestPromise = project.waitForGetMapRequest();
+        await layer.locator('.icon-filter').click();
+        getMapRequest = await getMapRequestPromise;
+        requestExpect(getMapRequest).toContainParametersInUrl({
+            'LAYERS': 'time_manager_layer',
+        });
+        requestExpect(getMapRequest).not.toContainParametersInUrl({
+            'FILTERTOKEN': /^[a-zA-Z0-9]{32}$/,
+        });
+        responseExpect(await getMapRequest.response()).toBeImagePng();
+
+        await expect(layer.locator('.node')).not.toContainClass('filtered');
+        await expect(layer.locator('.icon-filter')).toHaveCount(0);
+    });
 });

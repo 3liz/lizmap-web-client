@@ -3,7 +3,6 @@ import { test, expect } from '@playwright/test';
 import { expect as requestExpect } from './fixtures/expect-request.js';
 import { expect as responseExpect } from './fixtures/expect-response.js';
 import { FormFilterPage } from './pages/formfilterpage';
-import { ProjectPage } from './pages/project';
 
 // Layer name as in treeview data-testid
 const LAYER_NAME = 'form filter (à)';
@@ -704,21 +703,22 @@ test.describe('Form filter with several layers @readonly', () => {
     });
 });
 
-test.describe('Form filter - Legend panel interactions', () => {
+test.describe('Form filter - Legend panel interactions @readonly', () => {
     test.beforeEach(async ({ page }) => {
-        const project = new ProjectPage(page, 'form_filter');
+        const project = new FormFilterPage(page, 'form_filter');
         await project.open();
-        // Open the form filter panel
-        await page.locator('#button-filter').click();
+        await project.openFormFilterPanel();
+        await expect(project.formFilterPanel).toBeVisible();
     });
 
     test('Deactivate all filters button in legend panel clears the active filter', async ({ page }) => {
+        const project = new FormFilterPage(page, 'form_filter');
         const getMapPromise = page.waitForRequest(/GetMap/);
         await page.locator('#liz-filter-field-test_filter').selectOption('_uvres_d_art_et_monuments_de_l_espace_urbain');
         await getMapPromise;
 
         // Switch to the layer panel (switcher) — opening the filter panel hid it
-        await page.locator('#button-switcher').click();
+        await project.switcher.click();
 
         await expect(page.locator('#layerActionUnfilter')).toBeVisible();
         await expect(page.getByTestId(LAYER_NAME).locator('.node')).toContainClass('filtered');
@@ -732,12 +732,13 @@ test.describe('Form filter - Legend panel interactions', () => {
     });
 
     test('Per-layer filter icon in legend removes the filter for that layer', async ({ page }) => {
+        const project = new FormFilterPage(page, 'form_filter');
         const getMapPromise = page.waitForRequest(/GetMap/);
         await page.locator('#liz-filter-field-test_filter').selectOption('_uvres_d_art_et_monuments_de_l_espace_urbain');
         await getMapPromise;
 
         // Switch to the layer panel (switcher) — opening the filter panel hid it
-        await page.locator('#button-switcher').click();
+        await project.switcher.click();
 
         await expect(page.getByTestId(LAYER_NAME).locator('.icon-filter')).toBeVisible();
 
