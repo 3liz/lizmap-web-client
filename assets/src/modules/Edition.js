@@ -44,7 +44,7 @@ export default class Edition {
      * Create an edition instance
      * @param {object}      lizmap3     - The old lizmap object
      * @param {object}      map         - The Lizmap map, an OpenLayers 10 map
-     * @param {import('./Geolocation.js').default} geolocation - The geolocation module, vertices can be added at its position
+     * @param {Geolocation} geolocation - The geolocation module, vertices can be added at its position
      */
     constructor(lizmap3, map, geolocation) {
         this._lizmap3 = lizmap3;
@@ -145,7 +145,7 @@ export default class Edition {
 
     /**
      * The geometry being edited, null if there is none
-     * @type {import('ol/geom/Geometry.js').default|null}
+     * @type {Geometry|null}
      */
     get geometry() {
         return this._engine.geometry?.clone() ?? null;
@@ -154,7 +154,7 @@ export default class Edition {
     /**
      * Replace the geometry being edited.
      * If the user is drawing, the drawing ends and the new geometry can be modified.
-     * @param {import('ol/geom/Geometry.js').default} geometry - The new geometry
+     * @param {Geometry} geometry - The new geometry
      */
     setGeometry(geometry) {
         this._drawingPaused = false;
@@ -272,7 +272,7 @@ export default class Edition {
 
     /**
      * Write a geometry as WKT in a projection
-     * @param {import('ol/geom/Geometry.js').default|null} geometry - The geometry, the edited one if null
+     * @param {Geometry|null} geometry - The geometry, the edited one if null
      * @param {string} srid - The SRID of the projection
      * @returns {string} The WKT, empty if there is no geometry
      */
@@ -291,7 +291,7 @@ export default class Edition {
      * Read a geometry from WKT in a projection
      * @param {string} wkt  - The WKT
      * @param {string} srid - The SRID of the projection
-     * @returns {import('ol/geom/Geometry.js').default|null} The geometry in the map projection, null if the WKT is empty
+     * @returns {Geometry|null} The geometry in the map projection, null if the WKT is empty
      */
     geometryFromWKT(wkt, srid) {
         if (!wkt || !wkt.trim()) {
@@ -396,7 +396,7 @@ export default class Edition {
      * Keep the largest part of the last split as the edited geometry
      * @param {boolean} keepOthers - The other parts become new features, displayed until
      *                               the form is saved, or they are dropped
-     * @returns {Array<import('ol/geom/Geometry.js').default>} The geometries of the other parts
+     * @returns {Array<Geometry>} The geometries of the other parts
      */
     applySplit(keepOthers) {
         const size = (geometry) => geometry.getType().includes('Polygon') ? geometry.getArea() : geometry.getLength();
@@ -414,7 +414,7 @@ export default class Edition {
 
     /**
      * Display the parts created by the splits
-     * @param {Array<import('ol/geom/Geometry.js').default>} geometries - The parts
+     * @param {Array<Geometry>} geometries - The parts
      */
     setSplitParts(geometries) {
         this._engine.setSplitParts(geometries);
@@ -447,7 +447,7 @@ export default class Edition {
 
     /**
      * Is a map event snapped by the snapping, depending on the edition tool
-     * @param {import('ol/MapBrowserEvent.js').default} evt - The map event
+     * @param {MapBrowserEvent} evt - The map event
      * @returns {boolean} The event is snapped
      */
     snapsEvent(evt) {
@@ -466,7 +466,7 @@ export default class Edition {
     /**
      * Set the style of the edit layer or of the split layer
      * @param {string} layer - edit or split
-     * @param {import('ol/style/Style.js').StyleLike|import('ol/style/flat.js').FlatStyleLike} style - The style
+     * @param {Style|Array<Style>|Function|object} style - The style
      */
     setLayerStyle(layer, style) {
         const olLayer = layer === 'split' ? this._engine.splitLayer : this._engine.layer;

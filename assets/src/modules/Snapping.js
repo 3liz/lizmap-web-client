@@ -23,7 +23,7 @@ import Digitizing from './Digitizing.js';
 
 /**
  * The end points of a line
- * @param {import('ol/geom/LineString.js').default} line - The line
+ * @param {LineString} line - The line
  * @returns {Array<Array<number[]>>} One segment of one coordinate per end point
  */
 const lineEndPoints = (line) => {
@@ -34,7 +34,7 @@ const lineEndPoints = (line) => {
 /**
  * Segmenters of the snap interaction keeping the points and the end points of the lines,
  * the nodes snapped by the OpenLayers 2 snapping control
- * @type {import('ol/interaction/Snap.js').Segmenters}
+ * @type {object}
  */
 const END_POINT_SEGMENTERS = {
     Point: (geometry) => [[geometry.getCoordinates()]],
@@ -55,8 +55,8 @@ const END_POINT_SEGMENTERS = {
 class FilteredSnap extends Snap {
     /**
      * Create the snap interaction
-     * @param {import('ol/interaction/Snap.js').Options} options - The snap options
-     * @param {function(import('ol/MapBrowserEvent.js').default): boolean} filter - Is a map event snapped
+     * @param {object} options - The snap options
+     * @param {function(MapBrowserEvent): boolean} filter - Is a map event snapped
      */
     constructor(options, filter) {
         super(options);
@@ -65,7 +65,7 @@ class FilteredSnap extends Snap {
 
     /**
      * Snap the map event if the filter selects it
-     * @param {import('ol/MapBrowserEvent.js').default} evt - The map event
+     * @param {MapBrowserEvent} evt - The map event
      * @returns {boolean} The event propagates to the other interactions
      */
     handleEvent(evt) {

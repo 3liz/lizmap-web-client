@@ -529,7 +529,7 @@ export default class EditionTrace {
 
     /**
      * Collect the paths of a geometry
-     * @param {import('ol/geom/Geometry.js').default} geometry - The geometry
+     * @param {Geometry} geometry - The geometry
      * @param {Array} paths - The array to fill
      * @private
      */

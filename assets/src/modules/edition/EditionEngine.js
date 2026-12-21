@@ -41,7 +41,7 @@ export const EditionTool = createEnum({
 
 /**
  * The OpenLayers geometry type drawn for each Lizmap edition geometry type
- * @type {{[key: string]: string}}
+ * @type {object}
  */
 const DRAW_TYPES = {
     point: 'Point',
@@ -58,7 +58,7 @@ const SNAP_COLOR = '#ff7f00';
 
 /**
  * The line strings of a line or polygon geometry: its lines or its rings
- * @param {import('ol/geom/Geometry.js').default} geometry - The geometry
+ * @param {Geometry} geometry - The geometry
  * @returns {Array<{coordinates: Array<number[]>, closed: boolean}>} The coordinates of the line strings,
  *                                                                   closed for the rings
  */
@@ -200,7 +200,7 @@ export default class EditionEngine {
 
     /**
      * The map interactions of the active tool
-     * @type {Array<import('ol/interaction/Interaction.js').default>}
+     * @type {Array<Interaction>}
      */
     get interactions() {
         return this._interactions;
@@ -216,7 +216,7 @@ export default class EditionEngine {
 
     /**
      * The edited geometry
-     * @type {import('ol/geom/Geometry.js').default|null}
+     * @type {Geometry|null}
      */
     get geometry() {
         return this.feature?.getGeometry() ?? null;
@@ -246,7 +246,7 @@ export default class EditionEngine {
     /**
      * Replace the edited geometry.
      * If the user is drawing, the drawing ends as if the geometry had been drawn.
-     * @param {import('ol/geom/Geometry.js').default} geometry - The geometry
+     * @param {Geometry} geometry - The geometry
      */
     setGeometry(geometry) {
         const feature = this.feature;
@@ -434,7 +434,7 @@ export default class EditionEngine {
      * Is a map event snapped by the snapping.
      * The drawing tools snap every event. The node tool picks the vertex under the cursor,
      * then snaps it while it is moved. The other tools do not snap.
-     * @param {import('ol/MapBrowserEvent.js').default} evt - The map event
+     * @param {MapBrowserEvent} evt - The map event
      * @returns {boolean} The event is snapped
      */
     snapsEvent(evt) {
@@ -503,7 +503,7 @@ export default class EditionEngine {
 
     /**
      * The parts created by the splits, kept until the form is saved
-     * @type {Array<import('ol/geom/Geometry.js').default>}
+     * @type {Array<Geometry>}
      */
     get splitParts() {
         return this._splitSource.getFeatures().map(feature => feature.getGeometry());
@@ -511,7 +511,7 @@ export default class EditionEngine {
 
     /**
      * Replace the parts created by the splits
-     * @param {Array<import('ol/geom/Geometry.js').default>} geometries - The parts
+     * @param {Array<Geometry>} geometries - The parts
      */
     setSplitParts(geometries) {
         this._splitSource.clear();
@@ -520,7 +520,7 @@ export default class EditionEngine {
 
     /**
      * The parts of the edited geometry cut by the last split line
-     * @type {Array<import('ol/geom/Geometry.js').default>}
+     * @type {Array<Geometry>}
      */
     get lastSplit() {
         return this._lastSplit;
@@ -581,8 +581,8 @@ export default class EditionEngine {
      * The geometry function of the draw interaction: builds the sketch geometry,
      * applies the forced vertex and the sketch transform, and tells what changed
      * @param {Array} coordinates - The coordinates of the sketch, see ol/interaction/Draw
-     * @param {import('ol/geom/SimpleGeometry.js').default} [geometry] - The sketch geometry to update
-     * @returns {import('ol/geom/SimpleGeometry.js').default} The sketch geometry
+     * @param {SimpleGeometry} [geometry] - The sketch geometry to update
+     * @returns {SimpleGeometry} The sketch geometry
      * @private
      */
     _sketchGeometry(coordinates, geometry) {

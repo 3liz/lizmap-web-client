@@ -98,7 +98,7 @@ export default class GeometryCopyHandler {
 
     /**
      * Handle map click
-     * @param {import('ol/MapBrowserEvent.js').default} event - Map click event
+     * @param {MapBrowserEvent} event - Map click event
      */
     _onMapClick(event) {
         const position = { x: event.pixel[0], y: event.pixel[1] };
