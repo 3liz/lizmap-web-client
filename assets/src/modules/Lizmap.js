@@ -188,7 +188,7 @@ export default class Lizmap {
                     this.geolocationSurvey = new GeolocationSurvey(this.geolocation, this.edition);
                     this.digitizing = new Digitizing(this.map, this.lizmap3);
                     this.selectionTool = new SelectionTool(this.map, this.digitizing, this.initialConfig, this.state, this.docks, this.lizmap3);
-                    this.snapping = new Snapping(this.edition, this.state.rootMapGroup, this.state.layerTree, this.lizmap3, this.digitizing);
+                    this.snapping = new Snapping(this.map, this.edition, this.state.rootMapGroup, this.state.layerTree, this.lizmap3, this.digitizing);
                     this.editionTrace = new EditionTrace(this.edition, this.snapping, this.lizmap3);
                     this.action = new Action(this.map, this.selectionTool, this.digitizing, this.docks, this.lizmap3);
                     this.geometryCopyHandler = new GeometryCopyHandler(this.map, this._lizmap3.map, this.edition);

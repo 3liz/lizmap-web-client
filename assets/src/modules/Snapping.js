@@ -15,10 +15,66 @@ import { GeoJSON } from 'ol/format.js';
 import { Vector as VectorSource } from 'ol/source.js';
 import { Feature } from 'ol';
 import { fromCircle } from 'ol/geom/Polygon.js';
+import { Snap } from 'ol/interaction.js';
 import {
     Circle as CircleGeom,
 } from 'ol/geom.js';
 import Digitizing from './Digitizing.js';
+
+/**
+ * The end points of a line
+ * @param {import('ol/geom/LineString.js').default} line - The line
+ * @returns {Array<Array<number[]>>} One segment of one coordinate per end point
+ */
+const lineEndPoints = (line) => {
+    const coordinates = line.getCoordinates();
+    return coordinates.length ? [[coordinates[0]], [coordinates[coordinates.length - 1]]] : [];
+};
+
+/**
+ * Segmenters of the snap interaction keeping the points and the end points of the lines,
+ * the nodes snapped by the OpenLayers 2 snapping control
+ * @type {import('ol/interaction/Snap.js').Segmenters}
+ */
+const END_POINT_SEGMENTERS = {
+    Point: (geometry) => [[geometry.getCoordinates()]],
+    MultiPoint: (geometry) => geometry.getCoordinates().map(coordinate => [coordinate]),
+    LineString: (geometry) => lineEndPoints(geometry),
+    MultiLineString: (geometry) => geometry.getLineStrings().flatMap(lineEndPoints),
+    Polygon: () => [],
+    MultiPolygon: () => [],
+    Circle: () => [],
+    GeometryCollection: (geometry) => geometry.getGeometries().flatMap(
+        part => END_POINT_SEGMENTERS[part.getType()]?.(part) ?? []
+    ),
+};
+
+/**
+ * Snap interaction applied to the map events selected by a filter
+ */
+class FilteredSnap extends Snap {
+    /**
+     * Create the snap interaction
+     * @param {import('ol/interaction/Snap.js').Options} options - The snap options
+     * @param {function(import('ol/MapBrowserEvent.js').default): boolean} filter - Is a map event snapped
+     */
+    constructor(options, filter) {
+        super(options);
+        this._filter = filter;
+    }
+
+    /**
+     * Snap the map event if the filter selects it
+     * @param {import('ol/MapBrowserEvent.js').default} evt - The map event
+     * @returns {boolean} The event propagates to the other interactions
+     */
+    handleEvent(evt) {
+        if (!this._filter(evt)) {
+            return true;
+        }
+        return super.handleEvent(evt);
+    }
+}
 
 /**
  * @class
@@ -28,14 +84,16 @@ export default class Snapping {
 
     /**
      * Create a snapping instance
+     * @param {object}        map          - The Lizmap map, an OpenLayers 10 map
      * @param {Edition}       edition      - The edition module
      * @param {MapRootState}  rootMapGroup - Root map group
      * @param {TreeRootState} layerTree    - Root tree layer group
      * @param {object}        lizmap3      - The old lizmap object
      * @param {Digitizing}    digitizing   - The digitizing module
      */
-    constructor(edition, rootMapGroup, layerTree, lizmap3, digitizing) {
+    constructor(map, edition, rootMapGroup, layerTree, lizmap3, digitizing) {
 
+        this._map = map;
         this._edition = edition;
         this._rootMapGroup = rootMapGroup;
         this._layerTree = layerTree;
@@ -66,99 +124,18 @@ export default class Snapping {
         this._snapSource = new VectorSource();
         this._drawingsSnapSource = new VectorSource();
 
-        // Create layer to store snap features
-        const snapLayer = new OpenLayers.Layer.Vector('snaplayer', {
-            visibility: false,
-            styleMap: new OpenLayers.StyleMap({
-                pointRadius: 2,
-                fill: false,
-                stroke: false,
-                strokeWidth: 3,
-                strokeColor: 'red',
-                strokeOpacity: 0.8
-            })
-        });
+        // Snap interactions with the kind of snap they show, from the lowest priority to the highest,
+        // see _createSnapInteractions
+        this._snapInteractions = [];
+        // Kind of snap of the snapped interactions
+        this._snapped = new Map();
 
-        // create a layer to store drawings snap features.
-        // The layer settings (visibility/style) are the same as those of the main "snapLayer".
-        this._snapDrawingsLayer = new OpenLayers.Layer.Vector('snapDrawingsLayer', {
-            visibility: false,
-            styleMap: new OpenLayers.StyleMap({
-                pointRadius: 2,
-                fill: false,
-                stroke: false,
-                strokeWidth: 3,
-                strokeColor: 'red',
-                strokeOpacity: 0.8
-            })
-        });
-
-        this._lizmap3.map.addLayer(snapLayer);
-        this._lizmap3.map.addLayer(this._snapDrawingsLayer);
-        this._snapLayer = snapLayer;
-
-        // The edition still draws on the OpenLayers 2 map: copy the features
-        // of the OpenLayers 10 sources into the layers of the OpenLayers 2 snap controls.
-        this._bridgeSourceToOl2Layer(this._snapSource, snapLayer);
-        this._bridgeSourceToOl2Layer(this._drawingsSnapSource, this._snapDrawingsLayer, { digitizing: true });
-
-        const snapControl = new OpenLayers.Control.Snapping({
-            layer: this._edition.editLayer,
-            targets: [{
-                layer: snapLayer
-            }]
-        });
-
-        this._snapDrawingsControl = new OpenLayers.Control.Snapping({
-            layer: this._edition.editLayer,
-            targets: [{
-                layer: this._snapDrawingsLayer,
-                node:true,
-                vertex:true,
-                edge: true,
-                // fixed tolerance
-                nodeTolerance: 10,
-                vertexTolerance: 10,
-                edgeTolerance:10
-            }]
-        });
-
-        this._lizmap3.map.addControls([snapControl, this._snapDrawingsControl]);
-
-        this._lizmap3.controls['snapControl'] = snapControl;
-        this._lizmap3.controls['snapDrawingsControl'] = this._snapDrawingsControl;
-
-        // register snap/unsnap event on both snapControl and snapDrawings control,
-        // the edition shows the kind of snap on the sketch geometry
-        // snap event on map features
-        snapControl.events.register('snap', this, (e) => {
-            // for map elements, only snapping to edges/vertices is supported.
-            this._edition.setSnapIndicator(e.snapType == 'edge' ? SnapIndicator.Edge : SnapIndicator.Vertex);
-        })
-
-        // unsnap on map features
-        snapControl.events.register('unsnap',this, () => {
-            // restore the default style of the sketch geometry
-            this._edition.setSnapIndicator(null);
-        })
-
-        // snap on drawings
-        this._snapDrawingsControl.events.register('snap',this, (e) => {
-            // In this case, the type of snap is determined by the custom component; therefore, we are fully aware of the
-            // snapping functionality currently in use. Since OL2 does not support intersection, we can rely on the _snapType class property
-            // to show an intersection, and use e.snapType to distinguish between an edge and a vertex.
-            if(this._snapType == 'intersection'){
-                this._edition.setSnapIndicator(SnapIndicator.Intersection);
-            } else {
-                this._edition.setSnapIndicator(e.snapType == 'edge' ? SnapIndicator.Edge : SnapIndicator.Vertex);
-            }
-        })
-
-        // unsnap on drawings
-        this._snapDrawingsControl.events.register('unsnap',this, () => {
-            // restore the default style of the sketch geometry
-            this._edition.setSnapIndicator(null);
-        })
+        // The edition replaces its interactions: the snap interactions must stay
+        // on top of them, to move the cursor before they handle it
+        mainEventDispatcher.addListener(
+            () => this._reorderSnapInteractions(),
+            'edition.interactions.changed'
+        );
 
         this._setSnapLayersRefreshable = () => {
             if(this._active){
@@ -253,21 +230,10 @@ export default class Snapping {
 
                 if (this._config !== undefined){
                     // Configure snapping
-                    const snapControl = this._lizmap3.controls.snapControl;
-
-                    // Set edition layer as main layer
-                    snapControl.setLayer(this._edition.editLayer);
-                    this._snapDrawingsControl.setLayer(this._edition.editLayer);
-
-                    snapControl.targets[0].node = this._config.snap_vertices;
-                    snapControl.targets[0].vertex = this._config.snap_intersections;
-                    snapControl.targets[0].edge = this._config.snap_segments;
-                    snapControl.targets[0].nodeTolerance = this._config.snap_vertices_tolerance;
-                    snapControl.targets[0].vertexTolerance = this._config.snap_intersections_tolerance;
-                    snapControl.targets[0].edgeTolerance = this._config.snap_segments_tolerance;
+                    this._createSnapInteractions();
 
                     // Listen to moveend event and to layers visibility changes to able data refreshing
-                    this._lizmap3.map.events.register('moveend', this, this._setSnapLayersRefreshable);
+                    this._map.on('moveend', this._setSnapLayersRefreshable);
                     this._rootMapGroup.addListener(
                         this._setSnapLayersVisibility,
                         ['layer.visibility.changed','group.visibility.changed']
@@ -302,7 +268,7 @@ export default class Snapping {
                 this.config = undefined;
 
                 // Remove listener to moveend event to layers visibility event
-                this._lizmap3.map.events.unregister('moveend', this, this._setSnapLayersRefreshable);
+                this._map.un('moveend', this._setSnapLayersRefreshable);
                 this._rootMapGroup.removeListener(
                     this._setSnapLayersVisibility,
                     ['layer.visibility.changed','group.visibility.changed']
@@ -367,41 +333,6 @@ export default class Snapping {
         this._lizmap3.addMessage(msg, 'error', true, 7000);
     }
 
-    /**
-     * Copy the features added to an OpenLayers 10 source into an OpenLayers 2 layer,
-     * and empty the layer when the source is cleared.
-     * The features added in a row are copied at once.
-     * @param {VectorSource} source     - the OpenLayers 10 source
-     * @param {object}       ol2Layer   - the OpenLayers 2 vector layer
-     * @param {object}       attributes - attributes to set on the copied features
-     * @private
-     */
-    _bridgeSourceToOl2Layer(source, ol2Layer, attributes = {}) {
-        let pendingFeatures = [];
-        source.on('addfeature', (evt) => {
-            pendingFeatures.push(evt.feature);
-            if (pendingFeatures.length > 1) {
-                return;
-            }
-            queueMicrotask(() => {
-                if (pendingFeatures.length === 0) {
-                    return;
-                }
-                const geojson = new GeoJSON().writeFeaturesObject(pendingFeatures);
-                pendingFeatures = [];
-                const ol2Features = new OpenLayers.Format.GeoJSON({ ignoreExtraDims: true }).read(geojson);
-                for (const ol2Feature of ol2Features) {
-                    Object.assign(ol2Feature.attributes, attributes);
-                }
-                ol2Layer.addFeatures(ol2Features);
-            });
-        });
-        source.on('clear', () => {
-            pendingFeatures = [];
-            ol2Layer.destroyFeatures();
-        });
-    }
-
     getSnappingData () {
         // Empty snapping source first
         this._snapSource.clear();
@@ -419,8 +350,8 @@ export default class Snapping {
         // PROJ accuracy (including datum grid shifts). This prevents the ~cm coordinate
         // drift that occurs when OL2 performs a client-side EPSG:4326 → map-projection
         // transform using a simplified Helmert approximation instead of an NTv2 grid.
-        const mapProjection = this._lizmap3.map.getProjection();
-        const mapExtent = this._restrictToMapExtent ? this._lizmap3.map.getExtent() : null;
+        const mapProjection = this._map.getView().getProjection().getCode();
+        const mapExtent = this._restrictToMapExtent ? this._map.getView().calculateExtent(this._map.getSize()) : null;
         const wfs = new WFS();
         const gFormat = new GeoJSON();
 
@@ -454,7 +385,7 @@ export default class Snapping {
 
             // Append CRS code so the server interprets the extent in the map projection
             if (mapExtent) {
-                wfsOptions['BBOX'] = [mapExtent.left, mapExtent.bottom, mapExtent.right, mapExtent.top].join(',') + ',' + mapProjection;
+                wfsOptions['BBOX'] = mapExtent.join(',') + ',' + mapProjection;
             }
 
             wfs.getFeature(wfsOptions).then(data => {
@@ -624,19 +555,13 @@ export default class Snapping {
         // (de)activate snap control
         if (this._active) {
             this.getSnappingData();
-            this._lizmap3.controls.snapControl.activate();
-            this._snapDrawingsControl.activate();
+            this._addSnapInteractions();
             this.addSnapDigitizingFeatures();
         } else {
             // Disable refresh button when snapping is inactive
             this.snapLayersRefreshable = false;
-            this._lizmap3.controls.snapControl.deactivate();
-            this._snapDrawingsControl.deactivate();
+            this._removeSnapInteractions();
         }
-
-        // Set snap layer visibility
-        this._snapLayer.setVisibility(this._active);
-        this._snapDrawingsLayer.setVisibility(this._active);
 
         mainEventDispatcher.dispatch('snapping.active');
     }
@@ -645,17 +570,154 @@ export default class Snapping {
         return this._config;
     }
 
-    /**
-     * The OL2 layer storing the features to snap on
-     * @type {object}
-     */
-    get snapLayer() {
-        return this._snapLayer;
-    }
-
     set config(config) {
         this._config = config;
 
         mainEventDispatcher.dispatch('snapping.config');
+    }
+
+    /**
+     * The snap interactions, from the highest priority to the lowest
+     * @type {Snap[]}
+     */
+    get snapInteractions() {
+        return this._snapInteractions.map(snap => snap.interaction).reverse();
+    }
+
+    /**
+     * Create the snap interactions from the configuration of the edited layer.
+     * The options keep the meaning they had with OpenLayers 2:
+     * - snap_vertices snaps to the points and to the end points of the lines
+     * - snap_intersections snaps to all the vertices
+     * - snap_segments snaps to the segments
+     * each one with its own tolerance. The drawings are snapped with a fixed tolerance.
+     * The priority follows this order: when a snap interaction moves the cursor,
+     * the next ones snap at the same place.
+     * @private
+     */
+    _createSnapInteractions() {
+        const active = this._active;
+        this._removeSnapInteractions();
+
+        const config = this._config;
+        const tolerance = (value) => parseInt(value) || 10;
+        // The snapping follows the edition tool
+        const snapsEvent = (evt) => this._edition.snapsEvent(evt);
+        // From the highest priority to the lowest
+        const snaps = [];
+        if (config.snap_vertices) {
+            snaps.push({
+                interaction: new FilteredSnap({
+                    source: this._snapSource,
+                    vertex: true,
+                    edge: false,
+                    pixelTolerance: tolerance(config.snap_vertices_tolerance),
+                    segmenters: END_POINT_SEGMENTERS,
+                }, snapsEvent),
+                kind: () => SnapIndicator.Vertex,
+            });
+        }
+        if (config.snap_intersections) {
+            snaps.push({
+                interaction: new FilteredSnap({
+                    source: this._snapSource,
+                    vertex: true,
+                    edge: false,
+                    pixelTolerance: tolerance(config.snap_intersections_tolerance),
+                }, snapsEvent),
+                kind: () => SnapIndicator.Vertex,
+            });
+        }
+        if (config.snap_segments) {
+            snaps.push({
+                interaction: new FilteredSnap({
+                    source: this._snapSource,
+                    vertex: false,
+                    edge: true,
+                    pixelTolerance: tolerance(config.snap_segments_tolerance),
+                }, snapsEvent),
+                kind: () => SnapIndicator.Edge,
+            });
+        }
+        // The drawings, or their intersections when chosen in the snap selector
+        snaps.push({
+            interaction: new FilteredSnap({
+                source: this._drawingsSnapSource,
+                pixelTolerance: 10,
+            }, snapsEvent),
+            kind: (evt) => {
+                if (this._snapType == 'intersection') {
+                    return SnapIndicator.Intersection;
+                }
+                return evt.segment ? SnapIndicator.Edge : SnapIndicator.Vertex;
+            },
+        });
+
+        // The interactions are added to the map from the lowest priority to the highest
+        this._snapInteractions = snaps.reverse();
+        for (const snap of this._snapInteractions) {
+            snap.interaction.on('snap', (evt) => {
+                this._snapped.set(snap, snap.kind(evt));
+                this._updateSnapIndicator();
+            });
+            snap.interaction.on('unsnap', () => {
+                this._snapped.delete(snap);
+                this._updateSnapIndicator();
+            });
+        }
+
+        if (active) {
+            this._addSnapInteractions();
+        }
+    }
+
+    /**
+     * Show the kind of snap of the snapped interaction with the highest priority
+     * @private
+     */
+    _updateSnapIndicator() {
+        let indicator = null;
+        for (const snap of this._snapInteractions) {
+            if (this._snapped.has(snap)) {
+                indicator = this._snapped.get(snap);
+            }
+        }
+        this._edition.setSnapIndicator(indicator);
+    }
+
+    /**
+     * Add the snap interactions on top of the map interactions
+     * @private
+     */
+    _addSnapInteractions() {
+        for (const snap of this._snapInteractions) {
+            this._map.addInteraction(snap.interaction);
+        }
+    }
+
+    /**
+     * Remove the snap interactions from the map
+     * @private
+     */
+    _removeSnapInteractions() {
+        for (const snap of this._snapInteractions) {
+            this._map.removeInteraction(snap.interaction);
+        }
+        this._snapped.clear();
+        this._edition.setSnapIndicator(null);
+    }
+
+    /**
+     * Put the snap interactions back on top of the map interactions
+     * @private
+     */
+    _reorderSnapInteractions() {
+        if (!this._active) {
+            return;
+        }
+        for (const snap of this._snapInteractions) {
+            this._map.removeInteraction(snap.interaction);
+        }
+        this._addSnapInteractions();
     }
 }
