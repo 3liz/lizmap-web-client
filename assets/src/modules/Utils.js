@@ -605,3 +605,17 @@ export class Utils {
         return uniqueIntersection.map(coords => new Feature(new Point(coords)));
     }
 }
+
+/**
+ * Names of the layers that currently have an active filter
+ * @param {object} configLayers - lizMap config layers
+ * @returns {string[]} the filtered layer names
+ */
+export function getFilteredLayers(configLayers) {
+    return Object.keys(configLayers).filter(lName => {
+        const layerConfig = configLayers[lName];
+        const requestParams = layerConfig.request_params;
+        return (Array.isArray(layerConfig.filteredFeatures) && layerConfig.filteredFeatures.length)
+            || !!requestParams && !!(requestParams.exp_filter || requestParams.filter || requestParams.filtertoken);
+    });
+}
