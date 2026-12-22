@@ -2603,6 +2603,7 @@ var lizEdition = function() {
             var feature = editionLayer.getFeature();
             if (feature && editCtrls.modify.active && editCtrls.modify.feature === feature) {
                 // Change the geometry of the selected feature, the modify tool keeps its mode
+                editionLayer.ol.eraseFeatures([feature]);
                 feature.geometry = geometry;
                 editCtrls.modify.resetVertices();
                 editionLayer.ol.drawFeature(feature);
