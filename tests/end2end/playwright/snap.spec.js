@@ -539,11 +539,11 @@ test.describe('Snap on drawings on edition mode', {tag:'@readonly'}, () => {
 
         // check snap tolerance
         // verify vertex snap triggers within tolerance below the first line's starting point
-        await project.checkEditionOL2SnapAroundPoint([359,371],'down');
+        await project.checkEditionSnapAroundPoint([359,371],'down');
 
         // verify intersection snap triggers within tolerance to the right of intersection [578, 323]
         await project.editionSnapSelectorSelectSnap('intersection');
-        await project.checkEditionOL2SnapAroundPoint([578,323],'right');
+        await project.checkEditionSnapAroundPoint([578,323],'right');
 
         // TODO: Add tests for line/edge snapping. Currently complex to assert because
         // the sketch cursor could slide along the segment unless constrained to strictly
@@ -559,7 +559,7 @@ test.describe('Snap cursor style', {tag:'@readonly'}, () => {
         // draw features set
         await drawFeaturesSet(project);
 
-        const bbox = await project.mapOl2.boundingBox();
+        const bbox = await project.map.boundingBox();
         const dx = bbox?.x || 0;
         const dy = bbox?.y || 0;
 
@@ -613,7 +613,7 @@ test.describe('Snap cursor style', {tag:'@readonly'}, () => {
 
         // test snap sketch geometry style on map features
         for (const testPoints of mapFeaturesTestPoints) {
-            await project.checkOl2SnapDrawSketchGeometryStyle(testPoints.coords,testPoints.sketchStyle);
+            await project.checkSnapDrawSketchGeometryStyle(testPoints.coords,testPoints.sketchStyle);
         }
 
         // test digitizing features
@@ -622,19 +622,19 @@ test.describe('Snap cursor style', {tag:'@readonly'}, () => {
 
         // test snap sketch geometry style on digitized features
         for (const testPoints of drawFeaturesTestPoint) {
-            await project.checkOl2SnapDrawSketchGeometryStyle(testPoints.coords,testPoints.sketchStyle);
+            await project.checkSnapDrawSketchGeometryStyle(testPoints.coords,testPoints.sketchStyle);
         }
 
         // test intersection point
         await project.editionSnapSelectorSelectSnap('intersection');
-        await project.checkOl2SnapDrawSketchGeometryStyle(intersectionPointCoords,'cross');
+        await project.checkSnapDrawSketchGeometryStyle(intersectionPointCoords,'cross');
 
         // switch back to vertex snap
         await project.editionSnapSelectorSelectSnap('vertex');
 
         // add a point element to test snapping during editing
         const featureAddedPoint = [629,180]
-        await project.clickOnMapLegacy(featureAddedPoint[0],featureAddedPoint[1]);
+        await project.clickOnMap(featureAddedPoint[0],featureAddedPoint[1]);
 
         // feature added, start drag
         await page.mouse.down();
@@ -642,33 +642,33 @@ test.describe('Snap cursor style', {tag:'@readonly'}, () => {
         // test both map and digitized features together
         for (const testPoints of [...mapFeaturesTestPoints,...drawFeaturesTestPoint]) {
             await page.mouse.move(dx+testPoints.coords[0], dy+testPoints.coords[1], { steps: 10 });
-            await project.checkOl2SnapEditSketchGeometryStyle(testPoints.sketchStyle);
+            await project.checkSnapEditSketchGeometryStyle(testPoints.sketchStyle);
         }
 
         // back to insert point, the sketch style should return to deafult style
         await page.mouse.move(dx+featureAddedPoint[0], dy+featureAddedPoint[1], { steps: 10 });
         // no snap active
-        await project.checkOl2SnapEditSketchGeometryStyle(null);
+        await project.checkSnapEditSketchGeometryStyle(null);
 
         // release mouse. The feature has been modified, sketch style should return to deafult style
         await page.mouse.up();
-        await project.checkOl2SnapEditSketchGeometryStyle(null);
+        await project.checkSnapEditSketchGeometryStyle(null);
 
         // select intersection snap
         await project.editionSnapSelectorSelectSnap('intersection');
 
         // hover on inserted point
-        await project.mapOl2.hover({position:{x:featureAddedPoint[0],y:featureAddedPoint[1]}});
+        await project.map.hover({position:{x:featureAddedPoint[0],y:featureAddedPoint[1]}});
         await page.mouse.down();
-        await project.checkOl2SnapEditSketchGeometryStyle(null);
+        await project.checkSnapEditSketchGeometryStyle(null);
 
         // move the cursor on a line intersection
         await page.mouse.move(dx+intersectionPointCoords[0], dy+intersectionPointCoords[1], { steps: 10 });
-        await project.checkOl2SnapEditSketchGeometryStyle('cross');
+        await project.checkSnapEditSketchGeometryStyle('cross');
 
         await page.mouse.up();
         // on mouse release, the sketch style should return to deafult style
-        await project.checkOl2SnapEditSketchGeometryStyle(null);
+        await project.checkSnapEditSketchGeometryStyle(null);
 
         // editing an existing geometry
         // close current form
@@ -701,34 +701,106 @@ test.describe('Snap cursor style', {tag:'@readonly'}, () => {
 
         // start ediing a vertex
         const polygonVertexCoordinates = [432,256];
-        await project.mapOl2.hover({position:{x:polygonVertexCoordinates[0],y:polygonVertexCoordinates[1]}});
+        await project.map.hover({position:{x:polygonVertexCoordinates[0],y:polygonVertexCoordinates[1]}});
 
         // drag vertex
         await page.mouse.down();
 
         // initial default sketch style test
-        await project.checkOl2SnapEditSketchGeometryStyle(null);
+        await project.checkSnapEditSketchGeometryStyle(null);
 
         // test both map and digitized features together
         for (const testPoints of [...mapFeaturesTestPoints,...drawFeaturesTestPoint]) {
             await page.mouse.move(dx+testPoints.coords[0], dy+testPoints.coords[1], { steps: 10 });
-            await project.checkOl2SnapEditSketchGeometryStyle(testPoints.sketchStyle);
+            await project.checkSnapEditSketchGeometryStyle(testPoints.sketchStyle);
         }
 
         // release mouse
         await page.mouse.up();
-        await project.checkOl2SnapEditSketchGeometryStyle(null);
+        await project.checkSnapEditSketchGeometryStyle(null);
 
         // change snap type
         await project.editionSnapSelectorSelectSnap('intersection');
         // hover on the last point tested
         const lastPoint = drawFeaturesTestPoint[drawFeaturesTestPoint.length - 1];
-        await project.mapOl2.hover({position:{x:lastPoint.coords[0],y:lastPoint.coords[1]}});
+        await project.map.hover({position:{x:lastPoint.coords[0],y:lastPoint.coords[1]}});
         await page.mouse.down();
         // move the cursor on a line intersection
         await page.mouse.move(dx+intersectionPointCoords[0], dy+intersectionPointCoords[1], { steps: 10 });
-        await project.checkOl2SnapEditSketchGeometryStyle('cross');
+        await project.checkSnapEditSketchGeometryStyle('cross');
         await page.mouse.up();
-        await project.checkOl2SnapEditSketchGeometryStyle(null);
+        await project.checkSnapEditSketchGeometryStyle(null);
     })
 })
+
+test.describe('Snap on intersections',
+    {
+        tag: ['@write'],
+    }, () => {
+
+        test('Snap on the crossing of two features', async ({ page }) => {
+            const project = new ProjectPage(page, 'form_edition_multilayer_snap');
+            await project.open();
+            const layerId = 'form_edition_snap_polygon_6f187b01_618b_4d0c_8149_d7008e94d2a0';
+
+            // The snapping and the popups need the layer to be displayed
+            await page.getByTestId('form_edition_snap_polygon').getByLabel('Polygon snap').click();
+
+            /**
+             * Create a square polygon of 150 pixels
+             * @param {number} x - The x of the upper left corner
+             * @param {number} y - The y of the upper left corner
+             */
+            const createSquare = async (x, y) => {
+                const formRequest = await project.openEditingFormWithLayer('Polygon snap');
+                await formRequest.response();
+                await project.waitForEditionDrawing();
+                await project.clickOnMap(x, y);
+                await project.clickOnMap(x + 150, y);
+                await project.clickOnMap(x + 150, y + 150);
+                await project.dblClickOnMap(x, y + 150);
+                await expect.poll(() => page.evaluate(() => lizMap.mainLizmap.edition.isDrawing)).toBe(false);
+                await project.editingSubmitForm();
+            };
+
+            // Two squares, whose outlines cross at (650, 225) and (575, 300)
+            await createSquare(500, 150);
+            await createSquare(575, 225);
+
+            // Draw a new polygon: the snap features are loaded with the form
+            const snapRequestPromise = project.waitForGetFeatureRequest('form_edition_snap_polygon');
+            const formRequest = await project.openEditingFormWithLayer('Polygon snap');
+            await formRequest.response();
+            await (await snapRequestPromise).response();
+            await project.waitForEditionDrawing();
+
+            // Near a crossing, the cursor snaps on it, with the intersection indicator
+            await project.map.hover({ position: { x: 655, y: 229 } });
+            await expect.poll(() => project.snapIndicatorShape()).toBe('cross');
+            const snapped = await page.evaluate(() => {
+                const map = lizMap.mainLizmap.map;
+                return map.getPixelFromCoordinate(lizMap.mainLizmap.edition.sketchCoordinate).map(Math.round);
+            });
+            expect(snapped).toEqual([650, 225]);
+
+            // Cancel the drawing and remove the squares
+            page.once('dialog', dialog => dialog.accept());
+            await project.editingSubmit('cancel').click();
+            await expect(page.locator('#edition-form-container')).toBeHidden();
+            for (const [x, y] of [[520, 170], [700, 350]]) {
+                const gfiPromise = project.waitForGetFeatureInfoRequest();
+                await project.clickOnMap(x, y);
+                await (await gfiPromise).response();
+                const feature = await project.identifyContentLocator('', layerId);
+                try {
+                    await expect(feature).toBeVisible({ timeout: 2000 });
+                } catch {
+                    await page.locator('#button-popupcontent').click();
+                    await expect(feature).toBeVisible();
+                }
+                page.once('dialog', dialog => dialog.accept());
+                await feature.locator('.feature-delete').click();
+                await expect(page.locator('.jelix-msg-item-success')).toHaveText('The feature has been deleted.');
+            }
+        });
+    });

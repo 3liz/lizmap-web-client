@@ -535,6 +535,36 @@ test.describe('Measure',
             const features = await page.evaluate(()=> lizMap.mainLizmap.digitizing._constraintLayer.getSource().getFeatures());
             expect(features).toHaveLength(0);
         });
+
+        test('Length and angle constraints in a Web Mercator map', async ({ page }) => {
+            // The scale of Web Mercator changes with the latitude:
+            // the segments have the length of the constraint, whatever their direction
+            const drawProject = new DrawPage(page, 'form_edition_simple_fields');
+            await drawProject.open();
+            await drawProject.openDrawPanel();
+            await drawProject.selectGeometry('line');
+            await drawProject.toggleMeasure();
+            await drawProject.setMeasureConstraint('distance','20000');
+            await drawProject.setMeasureConstraint('angle','90');
+
+            // A line of three segments, each turning at a right angle: north, east, then south
+            await drawProject.clickOnMap(450,400);
+            await drawProject.clickOnMap(450,300);
+            await drawProject.clickOnMap(550,300);
+            await drawProject.dblClickOnMap(550,400);
+
+            const segments = await page.evaluate(() => {
+                const digitizing = lizMap.mainLizmap.digitizing;
+                const geometry = digitizing.featureDrawn[0].getGeometry();
+                const segment = geometry.clone();
+                return geometry.getCoordinates().slice(1).map((coordinate, index) => {
+                    segment.setCoordinates([geometry.getCoordinates()[index], coordinate]);
+                    return Math.round(digitizing.getProjectedLength(segment));
+                });
+            });
+            expect(segments).toEqual([20000, 20000, 20000]);
+            await(expect(drawProject.mapAnnotationToolTipStatic)).toHaveText('60 km');
+        });
     });
 
 

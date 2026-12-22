@@ -15,6 +15,7 @@ import GeolocationSurvey from './GeolocationSurvey.js';
 import SelectionTool from './SelectionTool.js';
 import { Digitizing } from './Digitizing.js';
 import Snapping from './Snapping.js';
+import EditionTrace from './EditionTrace.js';
 import Layers from './Layers.js';
 import WFS from './WFS.js';
 import FieldLabels from './FieldLabels.js';
@@ -181,15 +182,16 @@ export default class Lizmap {
             const initOtherModules = () => {
                 if (this.legend === undefined) {
                     this.legend = new Legend(this.state.layerTree);
-                    this.edition = new Edition(this._lizmap3);
-                    this.featuresTable = new FeaturesTable(this.initialConfig, this.lizmap3);
                     this.geolocation = new Geolocation(this.map, this.initialConfig.options, this.lizmap3);
+                    this.edition = new Edition(this._lizmap3, this.map, this.geolocation);
+                    this.featuresTable = new FeaturesTable(this.initialConfig, this.lizmap3);
                     this.geolocationSurvey = new GeolocationSurvey(this.geolocation, this.edition);
                     this.digitizing = new Digitizing(this.map, this.lizmap3);
                     this.selectionTool = new SelectionTool(this.map, this.digitizing, this.initialConfig, this.state, this.docks, this.lizmap3);
-                    this.snapping = new Snapping(this.edition, this.state.rootMapGroup, this.state.layerTree, this.lizmap3, this.digitizing);
+                    this.snapping = new Snapping(this.map, this.edition, this.state.rootMapGroup, this.state.layerTree, this.lizmap3, this.digitizing);
+                    this.editionTrace = new EditionTrace(this.map, this.edition, this.snapping, this.lizmap3);
                     this.action = new Action(this.map, this.selectionTool, this.digitizing, this.docks, this.lizmap3);
-                    this.geometryCopyHandler = new GeometryCopyHandler(this._lizmap3.map);
+                    this.geometryCopyHandler = new GeometryCopyHandler(this.map, this.edition);
                     this.popup = new Popup(this.initialConfig, this.state, this.map, this.digitizing);
                     this.search = new Search(this.map, this.lizmap3);
                     this.tooltip = new Tooltip(this.map, this.initialConfig.tooltipLayers, this.lizmap3);

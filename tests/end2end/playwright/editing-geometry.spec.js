@@ -33,12 +33,12 @@ test.describe('Geometry editing',
 
                 const x1 = 600;
                 const y1 = 200;
-                await project.clickOnMapLegacy(x1, y1);
+                await project.clickOnMap(x1, y1);
                 if (geom === 'polygon'){
-                    await project.clickOnMapLegacy(x1, y1 + 100);
+                    await project.clickOnMap(x1, y1 + 100);
                 }
                 if (geom === 'line' || geom === 'polygon') {
-                    await project.dblClickOnMapLegacy(x1 + 100, y1);
+                    await project.dblClickOnMap(x1 + 100, y1);
                 }
                 await project.editingSubmitForm();
 
@@ -58,7 +58,7 @@ test.describe('Geometry editing',
 
                 // Edit the first point of the geometry with a translation of Y + 200
                 const delta_y = 200;
-                await project.mapOl2.dragTo(project.mapOl2, {
+                await project.map.dragTo(project.map, {
                     sourcePosition: { x: x1, y: y1 },
                     targetPosition: { x: x1, y: y1 + delta_y },
                 });
@@ -81,5 +81,45 @@ test.describe('Geometry editing',
 
             });
 
+        });
+
+        test('The node tool displays the vertices and the middle of the segments', async ({ page }) => {
+            const project = new ProjectPage(page, 'form_edition_simple_fields');
+            await project.open();
+
+            const formRequest = await project.openEditingFormWithLayer('polygon_2154');
+            await formRequest.response();
+            await project.waitForEditionDrawing();
+            await project.clickOnMap(500, 150);
+            await project.clickOnMap(700, 150);
+            await project.clickOnMap(700, 350);
+            await project.dblClickOnMap(500, 350);
+            await expect.poll(() => page.evaluate(() => lizMap.mainLizmap.edition.isDrawing)).toBe(false);
+
+            // The styles of the edited feature: the polygon, then markers on its vertices and segment middles
+            const markers = () => page.evaluate(() => {
+                const engine = lizMap.mainLizmap.edition.engine;
+                const feature = engine.feature;
+                const styles = [engine.layer.getStyleFunction()(feature, 1)].flat();
+                return styles.slice(1).map(style => style.getGeometryFunction()(feature).getCoordinates().length);
+            });
+
+            // After drawing, the node tool is active: 4 vertices and 4 segment middles
+            await expect(page.locator('#edition-geomtool-nodetool')).toHaveClass(/active/);
+            expect(await markers()).toEqual([4, 4]);
+
+            // No markers with another tool
+            await page.locator('.edition-tabs').getByRole('tab', { name: 'Digitization' }).click();
+            await page.locator('#edition-geomtool-drag').click();
+            expect(await markers()).toEqual([]);
+            await page.locator('#edition-geomtool-nodetool').click();
+            expect(await markers()).toEqual([4, 4]);
+
+            // Cancel the creation, once the tooltip of the tool button, over the tabs, is hidden
+            await page.mouse.move(600, 500);
+            await page.locator('.edition-tabs').getByRole('tab', { name: 'Form' }).click();
+            page.once('dialog', dialog => dialog.accept());
+            await project.editingSubmit('cancel').click();
+            await expect(page.locator('#edition-form-container')).toBeHidden();
         });
     });
