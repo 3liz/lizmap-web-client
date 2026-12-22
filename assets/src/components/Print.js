@@ -14,6 +14,13 @@ import MaskLayer from '../modules/Mask.js';
 import { Utils } from '../modules/Utils.js';
 import { getPrintLayersParameters } from '../modules/PrintLayers.js';
 
+import {
+    collectActiveExternalWmsLayers,
+    renderExternalWmsCanvas,
+    injectWmsIntoVectorPdf,
+    compositeWmsIntoRaster,
+} from '../modules/ExternalWmsPrint.js';
+
 import WKT from 'ol/format/WKT.js';
 import { transformExtent, get as getProjection } from 'ol/proj.js';
 
@@ -96,6 +103,7 @@ export default class Print extends HTMLElement {
                     this._printFormat = this.defaultFormat;
                     this._printDPI = this.defaultDPI;
                     this._useCustomScale = false;
+                    this._includeExternalWms = true;
 
                     // Create a mask layer to display the extent for the main map
                     this._maskLayer = new MaskLayer();
@@ -193,6 +201,20 @@ export default class Print extends HTMLElement {
                         <span class="input-group-text">°</span>
                     </div>
                 </div>
+                ${collectActiveExternalWmsLayers(mainLizmap.state?.rootMapGroup).length
+                    ? html`
+                    <div class="form-check mt-3 mb-2">
+                        <input
+                            class="form-check-input"
+                            type="checkbox"
+                            id="print-external-wms"
+                            .checked=${this._includeExternalWms}
+                            @change=${(event) => { this._includeExternalWms = event.target.checked; }}
+                        >
+                        <label class="form-check-label" for="print-external-wms">${lizDict['print.externalWms']}</label>
+                    </div>`
+                    : ''
+                }
             </details>
             <div class="flex">
                 ${this.printFormats.length > 1 ? keyed(this.defaultFormat, html`
@@ -388,23 +410,105 @@ export default class Print extends HTMLElement {
 
         mainLizmap._lizmap3.addMessage(lizDict['print.started'], 'info', true).addClass('print-in-progress');
 
-        Utils.downloadFile(mainLizmap.serviceURL, wmsParams, () => {
-            const printLaunch = this.querySelector('#print-launch');
-            printLaunch.disabled = false;
-            printLaunch.classList.remove('spinner');
+        const activeExtWms = this._includeExternalWms
+            ? collectActiveExternalWmsLayers(mainLizmap.state?.rootMapGroup)
+            : [];
+        const formatLower = String(this._printFormat || 'pdf').toLowerCase();
+        const templateObj = this._printTemplates[this._printTemplate];
+        const mapCfg = templateObj?.maps?.find((m) => m.id === this._mainMapID) || templateObj?.maps?.[0];
 
-            document.querySelector('#message .print-in-progress button').click();
-        }, (errorEvent) => {
-            console.error(errorEvent);
-            // Reset the launch button, so that the user can print again
-            const printLaunch = this.querySelector('#print-launch');
-            printLaunch.disabled = false;
-            printLaunch.classList.remove('spinner');
-
-            // Close the "print in progress" message before displaying the error
+        const resetPrintUi = () => {
+            const btn = this.querySelector('#print-launch');
+            btn.disabled = false;
+            btn.classList.remove('spinner');
             document.querySelector('#message .print-in-progress button')?.click();
+        };
+
+        const handlePrintError = (errorEvent) => {
+            console.error(errorEvent);
+            resetPrintUi();
             mainLizmap._lizmap3.addMessage(lizDict['print.error'], 'danger', true).addClass('print-error');
-        });
+        };
+
+        if (activeExtWms.length && mapCfg && ['pdf', 'png', 'jpg', 'jpeg'].includes(formatLower)) {
+            this._launchWithExternalWms(wmsParams, activeExtWms, mapCfg, formatLower, resetPrintUi, handlePrintError);
+            return;
+        }
+
+        Utils.downloadFile(mainLizmap.serviceURL, wmsParams, resetPrintUi, handlePrintError);
+    }
+
+    /**
+     * Execute GetPrint request and composite active external WMS layers onto the output.
+     * @param {object} wmsParams - GetPrint request parameters
+     * @param {Array<object>} activeExtWms - Active external WMS layers
+     * @param {object} mapCfg - Layout main map item configuration
+     * @param {string} formatLower - Normalized output format ('pdf', 'png', 'jpg', 'jpeg')
+     * @param {Function} onComplete - Callback to reset UI on success
+     * @param {Function} onError - Callback to handle errors
+     */
+    async _launchWithExternalWms(wmsParams, activeExtWms, mapCfg, formatLower, onComplete, onError) {
+        try {
+            const formBody = new URLSearchParams();
+            Object.entries(wmsParams).forEach(([k, v]) => formBody.append(k, String(v)));
+
+            const response = await fetch(mainLizmap.serviceURL, {
+                method: 'POST',
+                body: formBody,
+            });
+            if (!response.ok) {
+                throw new Error(`HTTP error: ${response.status}`);
+            }
+
+            const dpi = Number(wmsParams.DPI || 150);
+            const pxW = Math.round((mapCfg.width / 25.4) * dpi);
+            const pxH = Math.round((mapCfg.height / 25.4) * dpi);
+            const extNums = String(wmsParams[this._mainMapID + ':EXTENT']).split(',').map(Number);
+            const crs = wmsParams[this._mainMapID + ':CRS'] || wmsParams.CRS;
+
+            const wmsCanvas = await renderExternalWmsCanvas(activeExtWms, extNums, crs, pxW, pxH);
+            const rawBlob = await response.blob();
+            let finalBlob = rawBlob;
+
+            if (wmsCanvas) {
+                const xMm = Number(mapCfg.x ?? (Math.abs(mapCfg.width - 328.473) < 0.5 ? 12.7606 : 20.0));
+                const yMm = Number(mapCfg.y ?? (Math.abs(mapCfg.height - 236.675) < 0.5 ? 36.11 : 40.0));
+
+                if (formatLower === 'pdf') {
+                    const outBytes = injectWmsIntoVectorPdf(
+                        await rawBlob.arrayBuffer(),
+                        wmsCanvas,
+                        xMm,
+                        yMm,
+                        mapCfg.width,
+                        mapCfg.height
+                    );
+                    finalBlob = new Blob([outBytes], { type: 'application/pdf' });
+                } else {
+                    finalBlob = await compositeWmsIntoRaster(
+                        rawBlob,
+                        wmsCanvas,
+                        Math.round((xMm / 25.4) * dpi),
+                        Math.round((yMm / 25.4) * dpi),
+                        pxW,
+                        pxH,
+                        formatLower
+                    );
+                }
+            }
+
+            const safeTitle = String(wmsParams.TEMPLATE || 'print').replace(/[^a-zA-Z0-9_-]/g, '_');
+            const extFile = formatLower === 'jpeg' ? 'jpg' : formatLower;
+            const link = Object.assign(document.createElement('a'), {
+                href: URL.createObjectURL(finalBlob),
+                download: `${safeTitle}.${extFile}`,
+            });
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href), 1500);
+            onComplete();
+        } catch (err) {
+            onError(err);
+        }
     }
 
     get printTemplate() {
