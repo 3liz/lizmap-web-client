@@ -536,6 +536,7 @@ export default class Snapping {
      * @returns {void}
      */
     addSnapDigitizingFeatures(){
+        this._drawingsSnapSource.clear();
         if (this._digitizing.featureDrawn?.length && this._snapOnDrawings) {
             // transfrom Circe gometry in Polygon
             const transformedFeatures = this._digitizing.featureDrawn.map((f)=>{
@@ -615,6 +616,9 @@ export default class Snapping {
     }
 
     set active(active) {
+        if (active === this._active) {
+            return;
+        }
         this._active = active;
 
         // (de)activate snap control
