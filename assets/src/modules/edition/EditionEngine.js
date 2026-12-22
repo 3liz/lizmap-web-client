@@ -283,6 +283,8 @@ export default class EditionEngine {
      * @param {string} tool - The tool, see EditionTool
      */
     setTool(tool) {
+        this._removeKeyListener?.();
+        this._removeKeyListener = null;
         const feature = this.feature;
         let interactions = [];
         if (tool === EditionTool.Draw && this._geometryType) {
@@ -306,6 +308,23 @@ export default class EditionEngine {
                 modify.getOverlay().changed();
                 mainEventDispatcher.dispatch('edition.feature.modified');
             });
+            // Delete or 'd' removes the hovered vertex, as with OpenLayers 2
+            let pointer = null;
+            const onPointerMove = (evt) => { pointer = evt.coordinate; };
+            const onKeyDown = (evt) => {
+                if ((evt.key === 'Delete' || evt.key.toLowerCase() === 'd')
+                    && !evt.ctrlKey && !evt.metaKey && !evt.altKey
+                    && !evt.target.closest?.('input, textarea, select, [contenteditable]')
+                    && pointer && modify.getOverlay().getSource().getFeatures().length) {
+                    modify.removePoint(pointer);
+                }
+            };
+            this._map.on('pointermove', onPointerMove);
+            document.addEventListener('keydown', onKeyDown);
+            this._removeKeyListener = () => {
+                this._map.un('pointermove', onPointerMove);
+                document.removeEventListener('keydown', onKeyDown);
+            };
             interactions = [modify];
         } else if (tool === EditionTool.Drag && feature) {
             const translate = new Translate({ layers: [this._layer] });
@@ -554,6 +573,14 @@ export default class EditionEngine {
             condition: noModifierKeys,
             geometryFunction: (coordinates, geometry) => this._sketchGeometry(coordinates, geometry),
         });
+        if (this._geometryType === 'point') {
+            // The geometry function is not called while the cursor moves: follow the sketch point
+            draw.getOverlay().getSource().on(['addfeature', 'changefeature'], () => {
+                if (!this._silent) {
+                    mainEventDispatcher.dispatch({ type: 'edition.sketch.changed' });
+                }
+            });
+        }
         draw.on('drawend', (evt) => {
             this._sketch = null;
             // The draw interaction has no source: the drawn feature is added here
