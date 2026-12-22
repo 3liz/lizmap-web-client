@@ -1317,17 +1317,19 @@ export class ProjectPage extends BasePage {
     }
 
     /**
-     * Asserts the number of features currently loaded in the OpenLayers snap drawings layer.
-     * This layer dynamically holds the candidate geometries or intersection points generated
+     * Asserts the number of features currently loaded in the snap drawings source.
+     * This source dynamically holds the candidate geometries or intersection points generated
      * for the active snap mode.
      *
-     * @param {number} expectedFeatureCount - Expected number of features in the snap layer.
+     * @param {number} expectedFeatureCount - Expected number of features in the snap drawings source.
      * @returns {Promise<void>}
      */
     async checkeditionSnapDrawingsLayer(expectedFeatureCount){
-        // Retrieve the features array from Lizmap's internal snapping layer and verify its count
-        const features = await this.page.evaluate(() => lizMap.mainLizmap.snapping._snapDrawingsLayer.features);
-        expect(features).toHaveLength(expectedFeatureCount);
+        // Retrieve the features count from Lizmap's snap drawings source
+        const featuresCount = await this.page.evaluate(
+            () => lizMap.mainLizmap.snapping.drawingsSnapSource.getFeatures().length
+        );
+        expect(featuresCount).toBe(expectedFeatureCount);
     }
 
     /**
