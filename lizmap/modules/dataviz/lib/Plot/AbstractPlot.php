@@ -29,8 +29,12 @@ use LizmapDataviz\Json\JsonStreamWriter;
  * behaviours with the constants and methods below.
  *
  * The features are read one by one: the plot never keeps them in memory.
- * Depending on the aggregation, the traces contain either one value per
- * feature (raw traces) or one value per distinct X value (aggregated traces).
+ * Depending on its aggregation, a trace contains either one value per
+ * feature (raw trace) or one value per distinct X value (aggregated trace).
+ * Each trace has its own aggregation: a plot can contain both kinds of traces.
+ *
+ * Each trace can also have its own type, among the types which can be combined
+ * with the plot type, for example a line (scatter) in a bar plot.
  */
 abstract class AbstractPlot
 {
@@ -70,6 +74,12 @@ abstract class AbstractPlot
     /** @var string The plot type */
     public const TYPE = '';
 
+    /**
+     * @var list<string> The other trace types which can be combined in a plot of this type.
+     *                   Their plot class must implement getCombinedTraceTemplate().
+     */
+    protected const COMBINABLE_TRACE_TYPES = array();
+
     /** @var string When the values are aggregated */
     protected const AGGREGATION_MODE = self::AGGREGATION_OPTIONAL;
 
@@ -87,6 +97,30 @@ abstract class AbstractPlot
      *           lines. The aggregated values are always sorted by group (X value), ascending.
      */
     protected const SORT_BY_X = false;
+
+    /** @var bool The traces can be displayed on a secondary value axis */
+    protected const SECONDARY_AXIS = false;
+
+    /**
+     * @var bool The plot type displays the unit of the values. Not the histograms,
+     *           which display numbers of features, nor the box and HTML plots.
+     */
+    protected const UNIT = false;
+
+    /**
+     * @var float The width of the stacked bars of each value axis, relative to the
+     *            step between two categories, when bars are stacked on both axes
+     */
+    private const STACKED_BARS_WIDTH = 0.4;
+
+    /** @var int The step between two dates, in milliseconds, when it can not be computed: one day */
+    private const DEFAULT_DATE_STEP = 86400000;
+
+    /**
+     * @var bool The legend displays the trace names. Otherwise, for example for a pie,
+     *           it displays the categories, and the unit is not added to the trace name.
+     */
+    protected const LEGEND_TRACE_NAMES = true;
 
     /** @var string Trace property containing the X values */
     protected const X_PROPERTY = 'x';
@@ -118,8 +152,23 @@ abstract class AbstractPlot
     /** @var array<int, null|string> Field containing the feature color, for each trace */
     protected array $colorFields = array();
 
-    /** @var null|string The aggregate function, null if the values are not aggregated */
-    protected ?string $aggregation;
+    /** @var array<int, null|string> Aggregate function of each trace, null if its values are not aggregated */
+    protected array $aggregations = array();
+
+    /** @var array<int, string> Type of each trace: the plot type, or a type combinable with it */
+    protected array $traceTypes = array();
+
+    /** @var array<int, null|string> Name of each trace, null to use the Y field alias */
+    protected array $traceNames = array();
+
+    /** @var array<int, null|string> Unit of the values of each trace, null if none */
+    protected array $traceUnits = array();
+
+    /** @var array<int, bool> True for the traces displayed on the secondary value axis */
+    protected array $secondaryAxis = array();
+
+    /** @var array<int, bool> True for the traces asking for a reversed value axis */
+    protected array $reversedAxis = array();
 
     /** @var bool Display the legend */
     protected bool $displayLegend;
@@ -160,7 +209,7 @@ abstract class AbstractPlot
     {
         $this->project = $project;
 
-        // Only the dark theme changes the plots (text color)
+        // Only the dark theme changes the plots: the text colors, and the colors of the hover box
         $this->theme = $project->getOption('theme') === 'dark' ? 'dark' : 'light';
         $this->parsePlotConfig($plotConfig);
 
@@ -262,23 +311,59 @@ abstract class AbstractPlot
     }
 
     /**
-     * Get the aggregate function used for this plot.
+     * Get the aggregate function of each trace.
      *
-     * @return null|string the aggregate function, null if the values are not aggregated
+     * @return array<int, null|string> the aggregate function of each trace, null if its values are not aggregated
      */
-    public function getAggregation(): ?string
+    public function getAggregations(): array
     {
-        return $this->aggregation;
+        return $this->aggregations;
     }
 
     /**
-     * Tell if the values are aggregated by distinct X values.
+     * Get the type of each trace.
      *
-     * @return bool true if the values are aggregated
+     * @return array<int, string> the type of each trace: the plot type, or a type combinable with it
+     */
+    public function getTraceTypes(): array
+    {
+        return $this->traceTypes;
+    }
+
+    /**
+     * Tell if the values of at least one trace are aggregated by distinct X values.
+     *
+     * @return bool true if the values of a trace are aggregated
      */
     public function isAggregated(): bool
     {
-        return $this->aggregation !== null;
+        return count(array_filter($this->aggregations, fn (?string $function): bool => $function !== null)) > 0;
+    }
+
+    /**
+     * Tell if the features of the raw traces of this plot type must be sorted by X,
+     * for example to draw lines.
+     *
+     * @return bool true if the features must be sorted by X
+     */
+    public static function isSortedByX(): bool
+    {
+        return static::SORT_BY_X;
+    }
+
+    /**
+     * Get the template of a trace of this type, combined in a plot of another type.
+     *
+     * Only the plot types listed in the COMBINABLE_TRACE_TYPES of another
+     * plot type implement it.
+     *
+     * @param bool $horizontal the plot displays horizontal bars: the categories are on the Y axis
+     *
+     * @return array the Plotly trace properties, with empty data
+     */
+    public static function getCombinedTraceTemplate(bool $horizontal): array
+    {
+        throw new \LogicException('The '.static::TYPE.' traces can not be combined with another plot type');
     }
 
     /**
@@ -299,52 +384,65 @@ abstract class AbstractPlot
             return false;
         }
 
-        // Aggregate the values directly in the database when possible:
-        // only the aggregated values are transferred
-        if ($this->isAggregated()) {
-            $traces = $this->aggregateInDatabase($expFilter);
-            if ($traces !== null) {
-                $this->data = $traces;
-
-                return true;
-            }
-        }
-
-        // Otherwise, get all the features with WFS. Request only the fields used by the plot.
-        // For the aggregation, the features are sorted by group, so the groups are ascending
-        // and aggregated one after the other. Without aggregation, they are sorted by X if needed.
-        $sortBy = array();
-        if ($this->isAggregated()) {
-            $sortBy = $this->getGroupFields();
-        } elseif (static::SORT_BY_X) {
-            $sortBy = $this->xFields;
-        }
+        // The aggregated traces and the raw traces are built separately,
+        // each kind from its own request
         $reader = new WfsFeatureReader($this->project, $this->layerId);
-        $readFeatures = fn (): ?iterable => $reader->read($this->getPropertyNames(), $expFilter, $sortBy);
-        $features = $readFeatures();
-        if ($features === null) {
-            return false;
-        }
-        if ($this->buildTraces($features)) {
-            return true;
-        }
+        $traces = array();
+        foreach ($this->getTraceKinds() as list($aggregated, $indexes)) {
+            // Aggregate the values directly in the database when possible:
+            // only the aggregated values are transferred
+            if ($aggregated) {
+                $kindTraces = $this->aggregateInDatabase($expFilter, $indexes);
+                if ($kindTraces !== null) {
+                    $traces += $kindTraces;
 
-        // The features were not sorted by group, for example if the server can not
-        // sort by this field: read them again, to aggregate them by value
-        if (!$this->unsortedFeatures) {
-            return false;
-        }
-        $this->logDebug('the features are not sorted by group, they are aggregated by value');
-        $features = $readFeatures();
+                    continue;
+                }
+            }
 
-        return $features !== null && $this->buildTraces($features);
+            // Otherwise, get all the features with WFS. Request only the fields used by the plot.
+            // For the aggregation, the features are sorted by group, so the groups are ascending
+            // and aggregated one after the other. Without aggregation, they are sorted by X if needed.
+            $sortBy = array();
+            if ($aggregated) {
+                $sortBy = $this->getGroupFields();
+            } elseif ($this->isRawSortedByX()) {
+                $sortBy = $this->xFields;
+            }
+            $readFeatures = fn (): ?iterable => $reader->read($this->getPropertyNames(), $expFilter, $sortBy);
+            $features = $readFeatures();
+            if ($features === null) {
+                return false;
+            }
+            $kindTraces = $this->buildTracesOfKind($features, $aggregated, $indexes);
+
+            // The features were not sorted by group, for example if the server can not
+            // sort by this field: read them again, to aggregate them by value
+            if ($kindTraces === null && $aggregated && $this->unsortedFeatures) {
+                $this->logDebug('the features are not sorted by group, they are aggregated by value');
+                $features = $readFeatures();
+                if ($features === null) {
+                    return false;
+                }
+                $kindTraces = $this->buildTracesOfKind($features, $aggregated, $indexes);
+            }
+            if ($kindTraces === null) {
+                return false;
+            }
+            $traces += $kindTraces;
+        }
+        $this->data = $this->finalizeTraces($traces);
+
+        return true;
     }
 
     /**
      * Build the plot traces from the given features.
      *
-     * The features are read only once, so they can be given by a generator.
-     * For an aggregated plot, the features should be sorted by group (X value),
+     * The features are read only once, so they can be given by a generator,
+     * unless the plot contains both aggregated and raw traces: the features
+     * are then read twice, and the ones given by a generator are kept in memory.
+     * For an aggregated trace, the features should be sorted by group (X value),
      * as requested by fetchData(): the aggregation is done group by group.
      * If they are not, an array of features is aggregated again by value; for a
      * generator, false is returned and the features must be given again.
@@ -359,25 +457,22 @@ abstract class AbstractPlot
             return false;
         }
 
-        // Aggregated values by X, or one value per feature
-        try {
-            $traces = $this->isAggregated()
-                ? $this->buildAggregatedTraces($features)
-                : $this->buildRawTraces($features);
+        // Both aggregated and raw traces: the features are read twice
+        $kinds = $this->getTraceKinds();
+        if (count($kinds) > 1 && !is_array($features)) {
+            $features = iterator_to_array($features, false);
+        }
 
-            // Features not sorted by group: an array can be read again, to
-            // aggregate the features by value
-            if ($traces === null && $this->unsortedFeatures && is_array($features)) {
-                $traces = $this->buildAggregatedTraces($features);
+        // Aggregated values by X, and/or one value per feature
+        $traces = array();
+        foreach ($kinds as list($aggregated, $indexes)) {
+            $kindTraces = $this->buildTracesOfKind($features, $aggregated, $indexes);
+            if ($kindTraces === null) {
+                return false;
             }
-        } catch (\JsonException $e) {
-            // Invalid or truncated GeoJSON
-            return false;
+            $traces += $kindTraces;
         }
-        if ($traces === null) {
-            return false;
-        }
-        $this->data = $traces;
+        $this->data = $this->finalizeTraces($traces);
 
         return true;
     }
@@ -478,6 +573,16 @@ abstract class AbstractPlot
     }
 
     /**
+     * Tell if the plot displays horizontal bars: the categories are then on the Y axis.
+     *
+     * @return bool true for a horizontal plot, false by default
+     */
+    protected function isHorizontal(): bool
+    {
+        return false;
+    }
+
+    /**
      * Get the field alias, or the field name if it has no alias.
      *
      * @param string $field the field name
@@ -507,8 +612,14 @@ abstract class AbstractPlot
         $this->title = (string) ($plotConfig['title'] ?? '');
         $plot = $plotConfig['plot'];
 
+        // Aggregation of the plot: sum by default when the property is missing (legacy)
+        $plotAggregation = array_key_exists('aggregation', $plot) ? $plot['aggregation'] : AggregateFunction::SUM;
+
         // Since Lizmap 3.4, a traces property contains all Y/color/Z
         // Colors, color fields and Z fields are indexed like the Y fields
+        $traceAggregations = array();
+        $traceTypes = array();
+        $traceAxes = array();
         if (array_key_exists('traces', $plot)) {
             if (!empty($plot['x_field'])) {
                 $this->xFields[] = $plot['x_field'];
@@ -519,6 +630,15 @@ abstract class AbstractPlot
                 $this->colors[] = self::emptyToNull($trace->color ?? null);
                 $this->colorFields[] = self::emptyToNull($trace->colorfield ?? null);
                 $this->zFields[] = self::emptyToNull($trace->z_field ?? null);
+                // Since Lizmap 3.11, each trace can have its own aggregation, type, name,
+                // unit and value axis
+                $traceAggregations[] = self::emptyToNull($trace->trace_aggregation ?? null);
+                $traceTypes[] = self::emptyToNull($trace->trace_type ?? null);
+                $this->traceNames[] = self::emptyToNull(trim((string) ($trace->trace_name ?? '')));
+                // The unit is ignored by the plot types which do not display it
+                $this->traceUnits[] = static::UNIT ? self::emptyToNull(trim((string) ($trace->trace_unit ?? ''))) : null;
+                $traceAxes[] = ($trace->trace_axis ?? '') === 'secondary';
+                $this->reversedAxis[] = in_array($trace->trace_axis_reversed ?? false, array(true, 'true', 'True', 1, '1'), true);
             }
         } else {
             // LEGACY CODE:  LIZMAP < 3.4
@@ -540,10 +660,19 @@ abstract class AbstractPlot
             );
         }
 
-        // Aggregation: sum by default when the property is missing (legacy)
-        $this->aggregation = $this->resolveAggregation(
-            array_key_exists('aggregation', $plot) ? $plot['aggregation'] : AggregateFunction::SUM
-        );
+        // The aggregation of each trace, the plot aggregation if the trace has none.
+        // The type of each trace, the plot type if the trace type can not be combined with it.
+        foreach ($this->yFields as $i => $yField) {
+            $this->aggregations[$i] = $this->resolveAggregation($traceAggregations[$i] ?? $plotAggregation);
+            $traceType = $traceTypes[$i] ?? null;
+            $this->traceTypes[$i] = in_array($traceType, static::COMBINABLE_TRACE_TYPES, true) ? $traceType : static::TYPE;
+            $this->secondaryAxis[$i] = static::SECONDARY_AXIS && ($traceAxes[$i] ?? false);
+        }
+
+        // Without trace on the primary axis, all the traces are on the primary axis
+        if (!in_array(false, $this->secondaryAxis, true)) {
+            $this->secondaryAxis = array_map(fn (bool $secondary): bool => false, $this->secondaryAxis);
+        }
 
         // Display options
         $this->displayLegend = (bool) ($plot['display_legend'] ?? true);
@@ -613,7 +742,174 @@ abstract class AbstractPlot
             ),
         );
 
-        return $this->customizeLayout($layout);
+        $layout = $this->customizeLayout($layout);
+
+        // The values of all the traces are displayed together when hovering a category,
+        // even the values of a trace hidden by another one, for example a line under a bar
+        if ($this->hasUnifiedHover()) {
+            $layout['hovermode'] = $this->isHorizontal() ? 'y unified' : 'x unified';
+            // The trace names, with their unit, are not truncated
+            $layout['hoverlabel']['namelength'] = -1;
+            // The box would be transparent, as the plot background: its colors follow the theme
+            $dark = $this->theme === 'dark';
+            $layout['hoverlabel']['bgcolor'] = $dark ? 'rgb(74, 74, 74)' : 'white';
+            $layout['hoverlabel']['bordercolor'] = $dark ? 'rgb(140, 140, 140)' : 'rgb(200, 200, 200)';
+            $layout['hoverlabel']['font'] = array('color' => $dark ? 'white' : 'rgb(51, 51, 51)');
+        }
+
+        // The axes of the values, when a secondary axis is used
+        if (in_array(true, $this->secondaryAxis, true)) {
+            $layout = $this->addSecondaryAxis($layout);
+        }
+
+        // The reversed value axes: an axis is reversed if one of its traces asks for it
+        if (static::SECONDARY_AXIS) {
+            $primary = $this->isHorizontal() ? 'xaxis' : 'yaxis';
+            foreach ($this->reversedAxis as $i => $reversed) {
+                if ($reversed) {
+                    $axis = ($this->secondaryAxis[$i] ?? false) ? $primary.'2' : $primary;
+                    $layout[$axis]['autorange'] = 'reversed';
+                }
+            }
+        }
+
+        return $layout;
+    }
+
+    /**
+     * Add the secondary value axis to the layout, and the titles of the value axes.
+     *
+     * The secondary axis is on the right, or on the top for horizontal bars,
+     * over the primary axis. The title of each axis contains the names of its
+     * traces, and their unit if they have the same one. It has the color of
+     * its trace, with the ticks, when the axis has only one trace with a color.
+     *
+     * @param array $layout the layout
+     *
+     * @return array the layout with the secondary axis
+     */
+    private function addSecondaryAxis(array $layout): array
+    {
+        $horizontal = $this->isHorizontal();
+        $primary = $horizontal ? 'xaxis' : 'yaxis';
+        $secondary = $primary.'2';
+
+        // The secondary axis over the primary one, without its own grid
+        $layout[$secondary] = array(
+            'overlaying' => $horizontal ? 'x' : 'y',
+            'side' => $horizontal ? 'top' : 'right',
+            'showgrid' => false,
+            'tickfont' => array(
+                'size' => 10,
+            ),
+            'automargin' => true,
+        );
+
+        // The legend, above the plot area, would be over the secondary axis at the top:
+        // it is placed at the top of the plot container, the margin is expanded by Plotly
+        if ($horizontal) {
+            $layout['legend']['yref'] = 'container';
+            $layout['legend']['y'] = 1;
+            $layout['legend']['yanchor'] = 'top';
+        }
+
+        // The title and the color of each axis, from its traces
+        foreach (array($primary => false, $secondary => true) as $axis => $isSecondary) {
+            $indexes = array_keys(array_filter($this->secondaryAxis, fn (bool $value): bool => $value === $isSecondary));
+
+            // The names of the traces, and their unit if they have the same one
+            $names = array_map(fn (int $i): string => $this->getTraceName($i), $indexes);
+            $title = implode(', ', $names);
+            $units = array_unique(array_map(fn (int $i): ?string => $this->traceUnits[$i] ?? null, $indexes));
+            if (count($units) == 1 && $units[array_key_first($units)] !== null) {
+                $title .= ' ('.$units[array_key_first($units)].')';
+            }
+            $layout[$axis]['title'] = array('text' => $title);
+
+            // The color of the only trace of the axis
+            $color = count($indexes) == 1 ? ($this->colors[$indexes[0]] ?? null) : null;
+            if ($color !== null) {
+                $layout[$axis]['title']['font'] = array('color' => $color);
+                $layout[$axis]['tickfont']['color'] = $color;
+            }
+        }
+
+        return $layout;
+    }
+
+    /**
+     * Tell if the values of all the traces are displayed together when hovering a category.
+     *
+     * It is used by the plot types with cartesian axes which can combine
+     * several trace types, when the plot has several traces.
+     *
+     * @return bool true if the hover displays the values of all the traces
+     */
+    private function hasUnifiedHover(): bool
+    {
+        return static::SECONDARY_AXIS && count($this->yFields) > 1;
+    }
+
+    /**
+     * Get the name of a trace, without its unit.
+     *
+     * @param int $index the trace index in the configuration
+     *
+     * @return string the configured name, or the alias of the Y field, or its name
+     */
+    private function getTraceName(int $index): string
+    {
+        return $this->traceNames[$index] ?? $this->getFieldAlias($this->yFields[$index]);
+    }
+
+    /**
+     * Tell if bars are displayed on both the primary and the secondary axes.
+     *
+     * @return bool true if there are bar traces on both axes
+     */
+    private function hasBarsOnBothAxes(): bool
+    {
+        $axes = array();
+        foreach ($this->traceTypes as $i => $traceType) {
+            if ($traceType === BarPlot::TYPE) {
+                $axes[(int) ($this->secondaryAxis[$i] ?? false)] = true;
+            }
+        }
+
+        return count($axes) == 2;
+    }
+
+    /**
+     * Add the unit of the values in the hover template of the trace.
+     *
+     * The unit is added after the value in the template of the plot type,
+     * or in a template displaying the category and the value.
+     *
+     * @param array  $trace the trace
+     * @param string $unit  the unit of the values
+     */
+    private function addUnitToHoverTemplate(array &$trace, string $unit): void
+    {
+        // The unit is text, not HTML
+        $unit = htmlspecialchars($unit, ENT_QUOTES);
+
+        // After the value in the template of the plot type, for example pie
+        $template = $trace['hovertemplate'] ?? null;
+        if (is_string($template) && preg_match('/%\{value[^}]*\}/', $template)) {
+            $trace['hovertemplate'] = preg_replace('/(%\{value[^}]*\})/', '$1 '.$unit, $template, 1);
+
+            return;
+        }
+
+        // When the values of all the traces are displayed together, each value
+        // follows the trace name, which contains the unit: the default hover is kept
+        if ($this->hasUnifiedHover()) {
+            return;
+        }
+
+        // Otherwise, the category and the value with its unit
+        list($categoryProperty, $valueProperty) = $this->getAxisProperties($trace);
+        $trace['hovertemplate'] = '%{'.$categoryProperty.'}<br>%{'.$valueProperty.'} '.$unit;
     }
 
     /**
@@ -681,17 +977,353 @@ abstract class AbstractPlot
     }
 
     /**
-     * Get the fields used by each trace.
+     * Get the indexes of the aggregated traces and of the raw traces.
+     *
+     * @return list<array{0: bool, 1: list<int>}> for each kind of traces having at least one
+     *                                            trace: true if they are aggregated, and their indexes
+     */
+    private function getTraceKinds(): array
+    {
+        $aggregated = array();
+        $raw = array();
+        foreach ($this->yFields as $i => $yField) {
+            if (($this->aggregations[$i] ?? null) !== null) {
+                $aggregated[] = $i;
+            } else {
+                $raw[] = $i;
+            }
+        }
+
+        // Only the kinds having traces
+        $kinds = array();
+        if ($aggregated) {
+            $kinds[] = array(true, $aggregated);
+        }
+        if ($raw) {
+            $kinds[] = array(false, $raw);
+        }
+
+        return $kinds;
+    }
+
+    /**
+     * Tell if the features of the raw traces must be sorted by X.
+     *
+     * They are sorted if the type of at least one trace of the plot needs it, even
+     * an aggregated trace: Plotly orders the categories as they come in the first
+     * traces, so raw bars not sorted by X would make an aggregated line zigzag. They
+     * are also sorted for stacked bars on both axes, see getCategoryStep().
+     *
+     * @return bool true if the type of at least one trace needs features sorted by X
+     */
+    protected function isRawSortedByX(): bool
+    {
+        // The step between two categories is computed without keeping them in memory
+        if ($this->hasStackedBarsOnBothAxes()) {
+            return true;
+        }
+        foreach (array_keys($this->yFields) as $i) {
+            $traceType = $this->traceTypes[$i] ?? static::TYPE;
+            $sorted = $traceType === static::TYPE ? static::SORT_BY_X : PlotFactory::TYPES[$traceType]::isSortedByX();
+            if ($sorted) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Build the aggregated traces or the raw traces from the given features.
+     *
+     * @param iterable  $features   the GeoJSON features
+     * @param bool      $aggregated true to build the aggregated traces, false for the raw traces
+     * @param list<int> $indexes    the indexes of the traces to build
+     *
+     * @return null|array<int, array> the traces by index, null if the features are not valid,
+     *                                or not sorted by group
+     */
+    private function buildTracesOfKind(iterable $features, bool $aggregated, array $indexes): ?array
+    {
+        try {
+            if (!$aggregated) {
+                return $this->buildRawTraces($features, $indexes);
+            }
+
+            // Features not sorted by group: an array can be read again, to
+            // aggregate the features by value
+            $traces = $this->buildAggregatedTraces($features, $indexes);
+            if ($traces === null && $this->unsortedFeatures && is_array($features)) {
+                $traces = $this->buildAggregatedTraces($features, $indexes);
+            }
+
+            return $traces;
+        } catch (\JsonException $e) {
+            // Invalid or truncated GeoJSON
+            return null;
+        }
+    }
+
+    /**
+     * Finalize the traces built by kind: place the stacked bars, then order the traces.
+     *
+     * @param array<int, array> $traces the traces by index
+     *
+     * @return list<array> the traces, in the order of their index
+     */
+    private function finalizeTraces(array $traces): array
+    {
+        if ($this->hasStackedBarsOnBothAxes()) {
+            $traces = $this->placeStackedBars($traces);
+        }
+
+        return self::orderTraces($traces);
+    }
+
+    /**
+     * Tell if bars are stacked on both the primary and the secondary axes.
+     *
+     * @return bool true for a stacked bar plot with bar traces on both axes
+     */
+    private function hasStackedBarsOnBothAxes(): bool
+    {
+        return $this->stacked && static::TYPE === BarPlot::TYPE && $this->hasBarsOnBothAxes();
+    }
+
+    /**
+     * Place the stacks of bars of each value axis side by side.
+     *
+     * Plotly ignores the offset groups of stacked bars: the stack of the secondary
+     * axis would be drawn over the stack of the primary axis. Each stack gets an
+     * explicit width and offset instead, in the unit of the category axis: the stack
+     * of the primary axis before the category, the one of the secondary axis after.
+     *
+     * @param array<int, array> $traces the traces by index
+     *
+     * @return array<int, array> the traces, with the width and the offset of the bars
+     */
+    private function placeStackedBars(array $traces): array
+    {
+        // The categories of the bars, to get the step between two of them. The raw and the
+        // aggregated traces have the same distinct X values: the shortest column is read.
+        $categories = null;
+        foreach ($traces as $i => $trace) {
+            if ($this->traceTypes[$i] === BarPlot::TYPE) {
+                list($categoryProperty) = $this->getAxisProperties($trace);
+                $column = $trace[$categoryProperty] ?? array();
+                if ($categories === null || count($column) < count($categories)) {
+                    $categories = $column;
+                }
+            }
+        }
+        $width = self::STACKED_BARS_WIDTH * self::getCategoryStep($categories ?? array());
+
+        // The stack of the primary axis before the category, the other one after
+        foreach ($traces as $i => $trace) {
+            if ($this->traceTypes[$i] === BarPlot::TYPE) {
+                $traces[$i]['width'] = $width;
+                $traces[$i]['offset'] = ($this->secondaryAxis[$i] ?? false) ? 0 : -$width;
+            }
+        }
+
+        return $traces;
+    }
+
+    /**
+     * Get the step between two categories, in the unit of the category axis, as Plotly guesses it.
+     *
+     * Plotly displays numbers on a linear axis, dates on a date axis in milliseconds,
+     * and other values as categories, one unit apart. For numbers and dates, the step
+     * is the smallest gap between two distinct values.
+     *
+     * The values are read without being kept in memory, unless they are not sorted.
+     *
+     * @param array|JsonColumn $column the category values
+     *
+     * @return float the step between two categories
+     */
+    protected static function getCategoryStep(array|JsonColumn $column): float
+    {
+        // Read the values once: the kind of the axis, and the smallest gap,
+        // as the values are usually sorted by X
+        $kind = null;
+        $step = null;
+        $previous = null;
+        $sorted = true;
+        foreach ($column as $value) {
+            list($valueKind, $number) = self::toAxisValue($value);
+            if ($number === null) {
+                continue;
+            }
+            // Text, or another kind than the previous values: categories, one unit apart
+            if ($valueKind === null || ($kind !== null && $valueKind !== $kind)) {
+                return 1.0;
+            }
+            $kind = $valueKind;
+            if ($sorted && $previous !== null) {
+                if ($number < $previous) {
+                    $sorted = false;
+                } elseif ($number > $previous && ($step === null || $number - $previous < $step)) {
+                    $step = $number - $previous;
+                }
+            }
+            $previous = $number;
+        }
+
+        // The values are not sorted: they are read again, and sorted
+        if (!$sorted) {
+            $numbers = array();
+            foreach ($column as $value) {
+                $number = self::toAxisValue($value)[1];
+                if ($number !== null) {
+                    $numbers[] = $number;
+                }
+            }
+            sort($numbers);
+            $step = self::getSmallestGap($numbers);
+        }
+        if ($step !== null) {
+            return $step;
+        }
+
+        // A single value: one day for dates, one unit otherwise
+        return $kind === 'date' ? (float) self::DEFAULT_DATE_STEP : 1.0;
+    }
+
+    /**
+     * Convert a category value to a number in the unit of the axis, as Plotly guesses it.
+     *
+     * @param mixed $value the category value
+     *
+     * @return array{0: null|string, 1: null|float} the kind of the value, "number" or "date",
+     *                                              null for text, and the number, dates in
+     *                                              milliseconds, null for an empty value or text
+     */
+    private static function toAxisValue(mixed $value): array
+    {
+        if ($value === null || $value === '') {
+            return array(null, null);
+        }
+        if (is_int($value) || is_float($value) || (is_string($value) && is_numeric($value))) {
+            return array('number', (float) $value);
+        }
+        $milliseconds = is_string($value) ? self::dateToMilliseconds($value) : null;
+        if ($milliseconds !== null) {
+            return array('date', (float) $milliseconds);
+        }
+
+        // Text: a category
+        return array(null, 0.0);
+    }
+
+    /**
+     * Get the smallest gap between two distinct sorted numbers.
+     *
+     * @param list<float> $numbers the numbers, in ascending order
+     *
+     * @return null|float the smallest gap, null if there are less than two distinct numbers
+     */
+    private static function getSmallestGap(array $numbers): ?float
+    {
+        $step = null;
+        for ($i = 1; $i < count($numbers); ++$i) {
+            $gap = $numbers[$i] - $numbers[$i - 1];
+            if ($gap > 0 && ($step === null || $gap < $step)) {
+                $step = $gap;
+            }
+        }
+
+        return $step;
+    }
+
+    /**
+     * Convert a date, as read by Plotly, to milliseconds since 1970.
+     *
+     * The date may have a time, the fractional seconds and the time zone are ignored.
+     *
+     * @param string $value the value
+     *
+     * @return null|int the milliseconds, null if the value is not a valid date
+     */
+    private static function dateToMilliseconds(string $value): ?int
+    {
+        // The values are usually sorted: the same date is often converted several times in a row
+        static $lastValue = null;
+        static $lastResult = null;
+        if ($value === $lastValue) {
+            return $lastResult;
+        }
+        $lastValue = $value;
+        $lastResult = self::parseDateToMilliseconds($value);
+
+        return $lastResult;
+    }
+
+    /**
+     * Parse a date, as read by Plotly, to milliseconds since 1970.
+     *
+     * @param string $value the value
+     *
+     * @return null|int the milliseconds, null if the value is not a valid date
+     */
+    private static function parseDateToMilliseconds(string $value): ?int
+    {
+        if (!preg_match('/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2})(:\d{2})?)?/', $value, $matches)) {
+            return null;
+        }
+        $dateTime = $matches[1].' '.(($matches[2] ?? '') ?: '00:00').(($matches[3] ?? '') ?: ':00');
+        $date = \DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $dateTime, self::getUtc());
+        $errors = \DateTimeImmutable::getLastErrors();
+        if ($date === false || ($errors !== false && $errors['warning_count'] > 0)) {
+            return null;
+        }
+
+        return $date->getTimestamp() * 1000;
+    }
+
+    /**
+     * Get the UTC time zone, created only once.
+     *
+     * @return \DateTimeZone the UTC time zone
+     */
+    private static function getUtc(): \DateTimeZone
+    {
+        static $utc = null;
+
+        return $utc ??= new \DateTimeZone('UTC');
+    }
+
+    /**
+     * Put the traces built by kind in the order of the configuration.
+     *
+     * @param array<int, array> $traces the traces by index
+     *
+     * @return list<array> the traces, in the order of their index
+     */
+    private static function orderTraces(array $traces): array
+    {
+        ksort($traces);
+
+        return array_values($traces);
+    }
+
+    /**
+     * Get the fields used by the given traces.
      *
      * The Z field is used only by the plot types having a Z property.
      *
-     * @return list<array{y: string, z: null|string, color: null|string}> the fields of each trace
+     * @param null|list<int> $indexes the indexes of the traces, all the traces if null
+     *
+     * @return array<int, array{y: string, z: null|string, color: null|string}> the fields of each trace, by index
      */
-    private function getTraceFields(): array
+    private function getTraceFields(?array $indexes = null): array
     {
         $fields = array();
         foreach ($this->yFields as $i => $yField) {
-            $fields[] = array(
+            if ($indexes !== null && !in_array($i, $indexes, true)) {
+                continue;
+            }
+            $fields[$i] = array(
                 'y' => $yField,
                 'z' => static::Z_PROPERTY !== null ? ($this->zFields[$i] ?? null) : null,
                 'color' => $this->colorFields[$i] ?? null,
@@ -707,14 +1339,15 @@ abstract class AbstractPlot
      * The values are stored as JSON in temporary streams (JsonColumn),
      * so the memory used does not depend on the number of features.
      *
-     * @param iterable $features the GeoJSON features
+     * @param iterable  $features the GeoJSON features
+     * @param list<int> $indexes  the indexes of the raw traces
      *
-     * @return null|array the traces, null if the features are not valid
+     * @return null|array<int, array> the traces by index, null if the features are not valid
      */
-    private function buildRawTraces(iterable $features): ?array
+    private function buildRawTraces(iterable $features, array $indexes): ?array
     {
         $xField = count($this->xFields) == 1 ? $this->xFields[0] : null;
-        $traceFields = $this->getTraceFields();
+        $traceFields = $this->getTraceFields($indexes);
 
         // The X values are shared by all the traces
         $xValues = $xField !== null ? new JsonColumn() : null;
@@ -803,26 +1436,28 @@ abstract class AbstractPlot
      * single pass, keeping the state needed by the aggregate function for each
      * group, and the groups are then sorted.
      *
-     * @param iterable $features the GeoJSON features
+     * @param iterable  $features the GeoJSON features
+     * @param list<int> $indexes  the indexes of the aggregated traces
      *
-     * @return null|array the traces, null if the features are not valid
+     * @return null|array<int, array> the traces by index, null if the features are not valid
      */
-    private function buildAggregatedTraces(iterable $features): ?array
+    private function buildAggregatedTraces(iterable $features, array $indexes): ?array
     {
         // The features sorted by group are aggregated group by group,
         // unless they turned out not to be sorted
         if (!$this->unsortedFeatures) {
-            return $this->buildSortedAggregatedTraces($features);
+            return $this->buildSortedAggregatedTraces($features, $indexes);
         }
 
         $xField = $this->xFields[0];
-        $traceFields = $this->getTraceFields();
+        $traceFields = $this->getTraceFields($indexes);
 
-        // The groups are shared by all the traces, so the values are aligned
+        // The groups are shared by all the traces, so the values are aligned.
+        // Each trace has its own aggregate function.
         $groups = new GroupIndex();
         $aggregators = array();
         foreach ($traceFields as $i => $fields) {
-            $aggregators[$i] = new TraceAggregator($this->aggregation);
+            $aggregators[$i] = new TraceAggregator($this->aggregations[$i]);
         }
 
         // Aggregate the values of each feature
@@ -881,7 +1516,7 @@ abstract class AbstractPlot
             $colors[$i] = $reorder($colors[$i]);
         }
 
-        return $this->createAggregatedTraces($reorder($groupValues), $values, $colors);
+        return $this->createAggregatedTraces($reorder($groupValues), $values, $colors, $indexes);
     }
 
     /**
@@ -935,18 +1570,20 @@ abstract class AbstractPlot
      * the groups already seen are kept as 64-bit hashes: a hash collision
      * only makes the aggregation by value used, which is always right.
      *
-     * @param iterable $features the GeoJSON features, sorted by group
+     * @param iterable  $features the GeoJSON features, sorted by group
+     * @param list<int> $indexes  the indexes of the aggregated traces
      *
-     * @return null|array the traces, null if the features are not valid
-     *                    or not sorted by group
+     * @return null|array<int, array> the traces by index, null if the features are not valid
+     *                                or not sorted by group
      */
-    private function buildSortedAggregatedTraces(iterable $features): ?array
+    private function buildSortedAggregatedTraces(iterable $features, array $indexes): ?array
     {
         $xField = $this->xFields[0];
-        $traceFields = $this->getTraceFields();
+        $traceFields = $this->getTraceFields($indexes);
 
         // The groups are shared by all the traces, so the values are aligned.
-        // Each trace has its aggregator, and columns for its values and colors.
+        // Each trace has its aggregator, with its own aggregate function,
+        // and columns for its values and colors.
         $groups = new JsonColumn();
         $aggregators = array();
         $values = array();
@@ -954,7 +1591,7 @@ abstract class AbstractPlot
         $defaultColors = array();
         $hasColors = array();
         foreach ($traceFields as $i => $fields) {
-            $aggregators[$i] = new TraceAggregator($this->aggregation);
+            $aggregators[$i] = new TraceAggregator($this->aggregations[$i]);
             $values[$i] = new JsonColumn();
             // The colors are collected only if the plot type displays them
             $colors[$i] = null;
@@ -1055,7 +1692,7 @@ abstract class AbstractPlot
             }
         }
 
-        return $this->createAggregatedTraces($groups, $values, $colors);
+        return $this->createAggregatedTraces($groups, $values, $colors, $indexes);
     }
 
     /**
@@ -1068,19 +1705,20 @@ abstract class AbstractPlot
      * which are copied in JsonColumn without being decoded: the memory does
      * not depend on the number of groups.
      *
-     * @param string $expFilter a QGIS expression to filter the features
+     * @param string    $expFilter a QGIS expression to filter the features
+     * @param list<int> $indexes   the indexes of the aggregated traces
      *
-     * @return null|array the traces, null if the aggregation can not be done
-     *                    by the database (not a PostgreSQL layer, error...)
+     * @return null|array<int, array> the traces by index, null if the aggregation can not be done
+     *                                by the database (not a PostgreSQL layer, error...)
      */
-    private function aggregateInDatabase(string $expFilter): ?array
+    private function aggregateInDatabase(string $expFilter, array $indexes): ?array
     {
         /** @var null|\qgisVectorLayer $layer */
         $layer = $this->project->getLayer($this->layerId);
         if (!$layer) {
             return null;
         }
-        $traceFields = $this->getTraceFields();
+        $traceFields = $this->getTraceFields($indexes);
 
         // The aggregate function of each trace, then the first color of each
         // group if the trace has a color field displayed by the plot type.
@@ -1090,7 +1728,7 @@ abstract class AbstractPlot
         $colorIndexes = array();
         foreach ($traceFields as $i => $fields) {
             $valueIndexes[$i] = count($aggregates);
-            $aggregates[] = array(self::DATABASE_FUNCTIONS[$this->aggregation], $fields['y']);
+            $aggregates[] = array(self::DATABASE_FUNCTIONS[$this->aggregations[$i]], $fields['y']);
 
             $colorIndexes[$i] = null;
             if ($fields['color'] !== null && static::FEATURE_COLORS !== self::FEATURE_COLORS_NONE) {
@@ -1150,7 +1788,7 @@ abstract class AbstractPlot
         }
         unset($columns);
 
-        return $this->createAggregatedTraces($groups, $values, $colors);
+        return $this->createAggregatedTraces($groups, $values, $colors, $indexes);
     }
 
     /**
@@ -1213,20 +1851,21 @@ abstract class AbstractPlot
      *
      * Used by the aggregation in PHP and in the database.
      *
-     * @param JsonColumn|JsonRows|list<mixed>    $groups the groups, as returned by getGroup()
-     * @param array<int, JsonColumn|list<mixed>> $values for each trace, the aggregated value of each group
-     * @param array<int, null|array|JsonColumn>  $colors for each trace, the color of each group, null if none
+     * @param JsonColumn|JsonRows|list<mixed>    $groups  the groups, as returned by getGroup()
+     * @param array<int, JsonColumn|list<mixed>> $values  for each trace, the aggregated value of each group
+     * @param array<int, null|array|JsonColumn>  $colors  for each trace, the color of each group, null if none
+     * @param list<int>                          $indexes the indexes of the aggregated traces
      *
-     * @return array the traces
+     * @return array<int, array> the traces by index
      */
-    private function createAggregatedTraces(array|JsonColumn|JsonRows $groups, array $values, array $colors): array
+    private function createAggregatedTraces(array|JsonColumn|JsonRows $groups, array $values, array $colors, array $indexes): array
     {
         $traces = array();
-        foreach ($this->getTraceFields() as $i => $fields) {
+        foreach ($this->getTraceFields($indexes) as $i => $fields) {
             $trace = $this->createTrace($i, $fields['y']);
             $traceColors = $this->setAggregatedValues($trace, $groups, $values[$i], $colors[$i]);
             $this->applyColors($trace, $traceColors);
-            $traces[] = $this->finalizeTrace($trace);
+            $traces[$i] = $this->finalizeTrace($trace);
         }
 
         return $traces;
@@ -1245,7 +1884,7 @@ abstract class AbstractPlot
     }
 
     /**
-     * Create a trace from the template of the plot type.
+     * Create a trace from the template of its type: the plot type, or a type combined with it.
      *
      * @param int    $index  the trace index in the configuration
      * @param string $yField the trace Y field
@@ -1254,10 +1893,33 @@ abstract class AbstractPlot
      */
     private function createTrace(int $index, string $yField): array
     {
-        $trace = $this->getTraceTemplate();
+        $traceType = $this->traceTypes[$index] ?? static::TYPE;
+        $trace = $traceType === static::TYPE
+            ? $this->getTraceTemplate()
+            : PlotFactory::TYPES[$traceType]::getCombinedTraceTemplate($this->isHorizontal());
 
-        // Set trace name. Use QGIS field alias if present
-        $trace['name'] = $this->getFieldAlias($yField);
+        // Set trace name: the configured name, or the QGIS field alias if present,
+        // with the unit of the values if the legend displays it. The unit is
+        // also added after the values when hovering.
+        $trace['name'] = $this->getTraceName($index);
+        $unit = $this->traceUnits[$index] ?? null;
+        if ($unit !== null) {
+            if (static::LEGEND_TRACE_NAMES) {
+                $trace['name'] .= ' ('.$unit.')';
+            }
+            $this->addUnitToHoverTemplate($trace, $unit);
+        }
+
+        // Display the trace on the secondary value axis
+        if ($this->secondaryAxis[$index] ?? false) {
+            $trace[$this->isHorizontal() ? 'xaxis' : 'yaxis'] = $this->isHorizontal() ? 'x2' : 'y2';
+        }
+
+        // Bars on both axes would be drawn over each other: each trace is in its own
+        // group to draw them side by side. Stacked bars are placed by placeStackedBars().
+        if ($traceType === BarPlot::TYPE && $this->hasBarsOnBothAxes() && !$this->hasStackedBarsOnBothAxes()) {
+            $trace['offsetgroup'] = (string) $index;
+        }
 
         // Set the trace color, in the property used by the plot type
         $color = $this->colors[$index] ?? null;
@@ -1275,7 +1937,8 @@ abstract class AbstractPlot
 
     /**
      * Get the properties of the trace containing the categories (X field)
-     * and the values (Y field). They are reverted for horizontal plots.
+     * and the values (Y field). They are reverted for horizontal plots,
+     * for all the traces, whatever their type.
      *
      * @param array $trace the trace
      *
@@ -1283,7 +1946,7 @@ abstract class AbstractPlot
      */
     private function getAxisProperties(array $trace): array
     {
-        if (($trace['orientation'] ?? null) == 'h') {
+        if ($this->isHorizontal()) {
             return array(static::Y_PROPERTY, static::X_PROPERTY);
         }
 

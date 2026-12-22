@@ -1745,7 +1745,7 @@ class Project
         // Add the dataviz configuration options in the returned object
         $config['dataviz'] = array(
             'location' => 'dock',
-            'theme' => 'dark',
+            'theme' => 'light',
         );
 
         // Location i.e. in which dock should the plots be displayed
