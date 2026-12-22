@@ -7,6 +7,20 @@
  */
 
 import { mainEventDispatcher } from '../modules/Globals.js';
+import WKT from 'ol/format/WKT.js';
+
+/**
+ * The engine editing the geometry on the map.
+ * Geometries are exchanged as WKT, in the map projection.
+ * @typedef {object} EditionEngine
+ * @property {function(): string|null} getGeometryWKT - The geometry being edited, null if there is none
+ * @property {function(string): void} setGeometryWKT - Replace the geometry being edited
+ * @property {function(): boolean} isDrawing - Is the user drawing a new geometry
+ * @property {function(): boolean} isModifying - Can the user modify the geometry being edited
+ * @property {function(): void} startDrawing - Start drawing a new geometry
+ * @property {function(): void} stopDrawing - Stop drawing, the sketch is lost
+ * @property {function(number=, number=): void} appendVertex - Add a vertex to the geometry being drawn
+ */
 
 /**
  * @class
@@ -27,6 +41,15 @@ export default class Edition {
         this.drawControl = undefined;
         this._lastSegmentLength = undefined;
         this._lastActiveVertex = null;
+        this._drawingPaused = false;
+        this._wkt = new WKT();
+
+        /** @type {EditionEngine|null} */
+        this._engine = null;
+        // The engine may have been registered before this module was created
+        if (lizmap3.editionEngine) {
+            this.setEngine(lizmap3.editionEngine);
+        }
 
         lizmap3.events.on({
             lizmapeditiondrawfeatureactivated: (properties) => {
@@ -46,6 +69,8 @@ export default class Edition {
                 mainEventDispatcher.dispatch('edition.formDisplayed');
             },
             lizmapeditionformclosed: () => {
+                // A paused drawing can not be resumed once the form is closed
+                this._drawingPaused = false;
                 mainEventDispatcher.dispatch('edition.formClosed');
             }
         });
@@ -63,6 +88,99 @@ export default class Edition {
 
     get layerId() {
         return this._layerId;
+    }
+
+    /**
+     * Register the engine editing the geometry on the map
+     * @param {EditionEngine} engine - The edition engine
+     */
+    setEngine(engine) {
+        this._engine = engine;
+    }
+
+    /**
+     * The geometry being edited, in the map projection, null if there is none
+     * @type {Geometry|null}
+     */
+    get geometry() {
+        const wkt = this._engine?.getGeometryWKT();
+        return wkt ? this._wkt.readGeometry(wkt) : null;
+    }
+
+    /**
+     * Replace the geometry being edited and update the form.
+     * If the user is drawing, the drawing ends and the new geometry can be modified.
+     * @param {Geometry} geometry - The new geometry, in the map projection
+     */
+    setGeometry(geometry) {
+        this._drawingPaused = false;
+        this._engine?.setGeometryWKT(this._wkt.writeGeometry(geometry));
+    }
+
+    /**
+     * Is the user drawing a new geometry
+     * @type {boolean}
+     */
+    get isDrawing() {
+        return this._engine?.isDrawing() ?? false;
+    }
+
+    /**
+     * Can the user modify the geometry being edited
+     * @type {boolean}
+     */
+    get isModifying() {
+        return this._engine?.isModifying() ?? false;
+    }
+
+    /**
+     * Has the drawing been paused with pauseDrawing
+     * @type {boolean}
+     */
+    get drawingPaused() {
+        return this._drawingPaused;
+    }
+
+    /**
+     * Pause the drawing, so that clicks on the map do not add vertices.
+     * The sketch is lost.
+     * @returns {boolean} True if the drawing is paused
+     */
+    pauseDrawing() {
+        if (!this._drawingPaused && this.isDrawing) {
+            this._engine.stopDrawing();
+            this._drawingPaused = true;
+        }
+        return this._drawingPaused;
+    }
+
+    /**
+     * Resume a drawing paused with pauseDrawing.
+     * Nothing happens if a geometry has been set or the drawing has been restarted meanwhile.
+     */
+    resumeDrawing() {
+        if (!this._drawingPaused) {
+            return;
+        }
+        this._drawingPaused = false;
+        if (!this.isDrawing && this.geometry === null) {
+            this._engine.startDrawing();
+        }
+    }
+
+    /**
+     * Add a vertex to the geometry being drawn
+     * @param {number[]} [coordinate] - The vertex in the map projection, the sketch point if not given
+     */
+    appendVertex(coordinate) {
+        if (!this.isDrawing) {
+            return;
+        }
+        if (coordinate) {
+            this._engine.appendVertex(coordinate[0], coordinate[1]);
+        } else {
+            this._engine.appendVertex();
+        }
     }
 
     get hasEditionLayers() {

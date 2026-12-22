@@ -215,14 +215,13 @@ const checkHighLightLayerFeature = async (projectPage, geometryType)=>{
     const page = projectPage.page;
 
     const geometry = await page.evaluate(()=> {
-        const highlightLayer = lizMap.map.getLayersByName('FeaturePickerHighlight');
-        if (!highlightLayer && highlightLayer.length != 1) return '';
-        const features = highlightLayer[0].features;
-        if (!features || features.length !== 1) return '';
-        const geometryComponents = features[0].geometry?.CLASS_NAME?.split('.')
-        if(!geometryComponents || geometryComponents.length != 3) return ''
+        const highlightLayer = lizMap.mainLizmap.map.getAllLayers()
+            .find(layer => layer.get('name') === 'FeaturePickerHighlight');
+        if (!highlightLayer) return '';
+        const features = highlightLayer.getSource().getFeatures();
+        if (features.length !== 1) return '';
 
-        return geometryComponents[2];
+        return features[0].getGeometry()?.getType() ?? '';
     });
 
     expect(geometry).toBe(geometryType);

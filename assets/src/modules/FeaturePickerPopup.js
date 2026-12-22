@@ -5,11 +5,20 @@
  * @license MPL-2.0
  */
 
+import { Feature } from 'ol';
+import { Vector as VectorSource } from 'ol/source.js';
+import { Vector as VectorLayer } from 'ol/layer.js';
+import { Circle, Fill, Stroke, Style } from 'ol/style.js';
+
 /**
  * Popup for selecting features at a clicked position
  * @class
  */
 export default class FeaturePickerPopup {
+    /**
+     * Create the feature picker popup
+     * @param {object} map - The Lizmap map, an OpenLayers 10 map
+     */
     constructor(map) {
         this._map = map;
         this._popup = null;
@@ -19,24 +28,21 @@ export default class FeaturePickerPopup {
     }
 
     /**
-     * Create OpenLayers layer for feature highlighting
+     * Create the tool layer for feature highlighting
      */
     _createHighlightLayer() {
-        // Create temporary vector layer for highlighting
-        this._highlightLayer = new OpenLayers.Layer.Vector('FeaturePickerHighlight', {
-            displayInLayerSwitcher: false,
-            styleMap: new OpenLayers.StyleMap({
-                'default': new OpenLayers.Style({
-                    pointRadius: 6,
-                    fillColor: '#ffaa00',
-                    fillOpacity: 0.3,
-                    strokeColor: '#ff6600',
-                    strokeWidth: 3,
-                    strokeOpacity: 0.8
-                })
-            })
+        const fill = new Fill({ color: 'rgba(255, 170, 0, 0.3)' });
+        const stroke = new Stroke({ color: 'rgba(255, 102, 0, 0.8)', width: 3 });
+        this._highlightLayer = new VectorLayer({
+            source: new VectorSource(),
+            style: new Style({
+                image: new Circle({ radius: 6, fill: fill, stroke: stroke }),
+                fill: fill,
+                stroke: stroke,
+            }),
         });
-        this._map.addLayer(this._highlightLayer);
+        this._highlightLayer.set('name', 'FeaturePickerHighlight');
+        this._map.addToolLayer(this._highlightLayer);
     }
 
     /**
@@ -166,11 +172,9 @@ export default class FeaturePickerPopup {
 
         const feature = this._features[index];
         if (feature && feature.geometry) {
-            // Create OpenLayers feature for highlighting
-            const highlightFeature = new OpenLayers.Feature.Vector(
-                feature.geometry.clone()
+            this._highlightLayer.getSource().addFeature(
+                new Feature(feature.geometry.clone())
             );
-            this._highlightLayer.addFeatures([highlightFeature]);
         }
     }
 
@@ -178,7 +182,7 @@ export default class FeaturePickerPopup {
      * Clear feature highlight
      */
     _clearHighlight() {
-        this._highlightLayer.removeAllFeatures();
+        this._highlightLayer.getSource().clear();
     }
 
     /**

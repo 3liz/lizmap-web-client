@@ -51,10 +51,10 @@ export default class GeolocationSurvey {
         if (this._geolocation.isTracking && (!this.accuracyMode || (this._geolocation.accuracy <= this.accuracyLimit))) {
 
             if (this.averageRecordMode && this.positionAverageInMapCRS !== undefined) {
-                this._edition.drawControl.handler.insertXY(this.positionAverageInMapCRS);
+                this._edition.appendVertex(this.positionAverageInMapCRS);
             } else {
-                const node = this._edition.drawControl.handler.point.geometry;
-                this._edition.drawControl.handler.insertXY(node.x, node.y);
+                // The sketch point follows the position when the edition is linked to the geolocation
+                this._edition.appendVertex();
             }
 
             // Beep

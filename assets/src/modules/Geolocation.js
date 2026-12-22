@@ -210,7 +210,7 @@ export default class Geolocation {
     }
 
     getPositionInCRS(crs) {
-        if (crs === 'ESPG:4326') {
+        if (crs === 'EPSG:4326') {
             return this.position;
         } else {
             const position = this._geolocation.getPosition();
