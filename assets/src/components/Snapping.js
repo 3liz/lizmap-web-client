@@ -61,7 +61,7 @@ export default class Snapping extends HTMLElement {
                                     <input
                                         id="${'snap-layer-'+snapLayer}"
                                         name="${snapLayer}"
-                                        @change=${()=> mainLizmap.snapping.snapToggled = snapLayer}
+                                        @change=${()=> mainLizmap.snapping.toggleSnapLayer(snapLayer)}
                                         .disabled=${!mainLizmap.snapping?.config?.snap_enabled[snapLayer]}
                                         .checked=${mainLizmap.snapping?.config?.snap_on_layers[snapLayer]}
                                         class="form-check-input"

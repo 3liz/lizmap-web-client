@@ -19,15 +19,15 @@ import { proj4 } from 'proj4rs/proj4.js';
 export { EditionTool };
 
 /**
- * The kind of snap shown on the cursor
+ * What the cursor is snapped to
  * @enum {string}
- * @property {string} Vertex       - snapped to a vertex or a point
- * @property {string} Edge         - snapped to a segment
- * @property {string} Intersection - snapped to an intersection
+ * @property {string} Vertex       - a vertex or a point
+ * @property {string} Segment      - a segment
+ * @property {string} Intersection - an intersection of segments
  */
-export const SnapIndicator = createEnum({
+export const SnapTarget = createEnum({
     'Vertex': 'vertex',
-    'Edge': 'edge',
+    'Segment': 'segment',
     'Intersection': 'intersection',
 });
 
@@ -438,11 +438,11 @@ export default class Edition {
     }
 
     /**
-     * The kind of snap shown on the cursor
-     * @type {SnapIndicator|null}
+     * What the cursor is snapped to, shown by the snap indicator
+     * @type {SnapTarget|null}
      */
-    get snapIndicator() {
-        return this._engine.snapIndicator;
+    get snapTarget() {
+        return this._engine.snapTarget;
     }
 
     /**
@@ -455,12 +455,12 @@ export default class Edition {
     }
 
     /**
-     * Shows the kind of snap on the cursor, in both drawing mode and edit mode.
-     * @param {SnapIndicator|null} snapIndicator - the kind of snap, null when nothing is snapped
+     * Set what the cursor is snapped to, in both drawing mode and edit mode.
+     * @param {SnapTarget|null} snapTarget - null when nothing is snapped
      * @returns {void}
      */
-    setSnapIndicator(snapIndicator) {
-        this._engine.setSnapIndicator(snapIndicator);
+    setSnapTarget(snapTarget) {
+        this._engine.setSnapTarget(snapTarget);
     }
 
     /**

@@ -7,7 +7,8 @@
 
 import { Utils } from './Utils.js';
 import { mainEventDispatcher } from '../modules/Globals.js';
-import Edition, { SnapIndicator } from './Edition.js';
+import Edition, { SnapTarget } from './Edition.js';
+import { DrawingSnapMode } from '../components/SnapSelector.js';
 import { MapLayerLoadStatus, MapRootState } from './state/MapLayer.js';
 import { TreeRootState } from './state/LayerTree.js';
 import WFS from './WFS.js';
@@ -117,17 +118,17 @@ export default class Snapping {
 
         this._digitizing = digitizing;
         this._snapOnDrawings = false;
-        this._snapType = null;
+        this._drawingSnapMode = null;
 
         // The features to snap on are stored in OpenLayers 10 sources:
         // the features of the snap layers, and the drawings (or their intersections)
         this._snapSource = new VectorSource();
         this._drawingsSnapSource = new VectorSource();
 
-        // Snap interactions with the kind of snap they show, from the lowest priority to the highest,
+        // Snap interactions with the target they snap to, from the lowest priority to the highest,
         // see _createSnapInteractions
         this._snapInteractions = [];
-        // Kind of snap of the snapped interactions
+        // Targets of the snapped interactions
         this._snapped = new Map();
 
         // The edition replaces its interactions: the snap interactions must stay
@@ -453,10 +454,10 @@ export default class Snapping {
     setSnapOnDrawings(e){
         this.removeSnapDigitizingFeatures();
         this._snapOnDrawings = false;
-        this._snapType = null;
+        this._drawingSnapMode = null;
         if (e.active) {
             this._snapOnDrawings = true;
-            this._snapType = e.snapSelected;
+            this._drawingSnapMode = e.snapSelected;
             this.addSnapDigitizingFeatures();
         }
     }
@@ -480,7 +481,7 @@ export default class Snapping {
             })
 
             // get snap features accordingly to snap type
-            const featuresForSnap = this._snapType == 'intersection' ?
+            const featuresForSnap = this._drawingSnapMode === DrawingSnapMode.Intersections ?
                 Utils.calculateGeometriesIntersections(transformedFeatures) : transformedFeatures;
 
             // add calculated features to snap on drawings source,
@@ -523,7 +524,11 @@ export default class Snapping {
         return this._snapEnabled;
     }
 
-    set snapToggled(layerId){
+    /**
+     * Turn the snapping on a layer on or off
+     * @param {string} layerId - The layer id
+     */
+    toggleSnapLayer(layerId){
         this._snapToggled[layerId] = !this._snapToggled[layerId];
 
         const config = structuredClone(this._config);
@@ -588,7 +593,7 @@ export default class Snapping {
      * Create the snap interactions from the configuration of the edited layer.
      * The options keep the meaning they had with OpenLayers 2:
      * - snap_vertices snaps to the points and to the end points of the lines
-     * - snap_intersections snaps to all the vertices, and to the crossings of the segments,
+     * - snap_intersections snaps to all the vertices, and to the intersections of the segments,
      *   of one feature or of two features
      * - snap_segments snaps to the segments
      * each one with its own tolerance. The drawings are snapped with a fixed tolerance.
@@ -615,7 +620,7 @@ export default class Snapping {
                     pixelTolerance: tolerance(config.snap_vertices_tolerance),
                     segmenters: END_POINT_SEGMENTERS,
                 }, snapsEvent),
-                kind: () => SnapIndicator.Vertex,
+                target: () => SnapTarget.Vertex,
             });
         }
         if (config.snap_intersections) {
@@ -626,7 +631,7 @@ export default class Snapping {
                     edge: false,
                     pixelTolerance: tolerance(config.snap_intersections_tolerance),
                 }, snapsEvent),
-                kind: () => SnapIndicator.Vertex,
+                target: () => SnapTarget.Vertex,
             });
             snaps.push({
                 interaction: new FilteredSnap({
@@ -636,7 +641,7 @@ export default class Snapping {
                     intersection: true,
                     pixelTolerance: tolerance(config.snap_intersections_tolerance),
                 }, snapsEvent),
-                kind: () => SnapIndicator.Intersection,
+                target: () => SnapTarget.Intersection,
             });
         }
         if (config.snap_segments) {
@@ -647,7 +652,7 @@ export default class Snapping {
                     edge: true,
                     pixelTolerance: tolerance(config.snap_segments_tolerance),
                 }, snapsEvent),
-                kind: () => SnapIndicator.Edge,
+                target: () => SnapTarget.Segment,
             });
         }
         // The drawings, or their intersections when chosen in the snap selector
@@ -656,11 +661,11 @@ export default class Snapping {
                 source: this._drawingsSnapSource,
                 pixelTolerance: 10,
             }, snapsEvent),
-            kind: (evt) => {
-                if (this._snapType == 'intersection') {
-                    return SnapIndicator.Intersection;
+            target: (evt) => {
+                if (this._drawingSnapMode === DrawingSnapMode.Intersections) {
+                    return SnapTarget.Intersection;
                 }
-                return evt.segment ? SnapIndicator.Edge : SnapIndicator.Vertex;
+                return evt.segment ? SnapTarget.Segment : SnapTarget.Vertex;
             },
         });
 
@@ -668,12 +673,12 @@ export default class Snapping {
         this._snapInteractions = snaps.reverse();
         for (const snap of this._snapInteractions) {
             snap.interaction.on('snap', (evt) => {
-                this._snapped.set(snap, snap.kind(evt));
-                this._updateSnapIndicator();
+                this._snapped.set(snap, snap.target(evt));
+                this._updateSnapTarget();
             });
             snap.interaction.on('unsnap', () => {
                 this._snapped.delete(snap);
-                this._updateSnapIndicator();
+                this._updateSnapTarget();
             });
         }
 
@@ -683,17 +688,17 @@ export default class Snapping {
     }
 
     /**
-     * Show the kind of snap of the snapped interaction with the highest priority
+     * Show the target of the snapped interaction with the highest priority
      * @private
      */
-    _updateSnapIndicator() {
-        let indicator = null;
+    _updateSnapTarget() {
+        let target = null;
         for (const snap of this._snapInteractions) {
             if (this._snapped.has(snap)) {
-                indicator = this._snapped.get(snap);
+                target = this._snapped.get(snap);
             }
         }
-        this._edition.setSnapIndicator(indicator);
+        this._edition.setSnapTarget(target);
     }
 
     /**
@@ -715,7 +720,7 @@ export default class Snapping {
             this._map.removeInteraction(snap.interaction);
         }
         this._snapped.clear();
-        this._edition.setSnapIndicator(null);
+        this._edition.setSnapTarget(null);
     }
 
     /**

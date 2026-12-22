@@ -109,7 +109,7 @@ export default class EditionEngine {
         this._tool = EditionTool.None;
         this._interactions = [];
         this._draw = null;
-        this._snapIndicator = null;
+        this._snapTarget = null;
         // A vertex is being moved by the node tool
         this._modifying = false;
         this._lastSplit = [];
@@ -360,7 +360,7 @@ export default class EditionEngine {
             interactions[0].select(feature, true);
         }
         this._doubleClickZoom?.setActive(![EditionTool.Draw, EditionTool.Split, EditionTool.Reshape].includes(tool));
-        this._snapIndicator = null;
+        this._snapTarget = null;
         this._modifying = false;
         // The vertices are displayed with the node tool
         this._layer.changed();
@@ -495,25 +495,25 @@ export default class EditionEngine {
     }
 
     /**
-     * The kind of snap shown on the cursor: while drawing, or while a vertex is moved by the node tool
+     * What the cursor is snapped to: while drawing, or while a vertex is moved by the node tool
      * @type {string|null}
      */
-    get snapIndicator() {
+    get snapTarget() {
         if (this._tool === EditionTool.Node && !this._modifying) {
             return null;
         }
-        return this._snapIndicator;
+        return this._snapTarget;
     }
 
     /**
-     * Show which kind of snap the cursor is on
-     * @param {string|null} snapIndicator - vertex, edge, intersection or null
+     * Set what the cursor is snapped to
+     * @param {string|null} snapTarget - vertex, segment, intersection or null, see SnapTarget
      */
-    setSnapIndicator(snapIndicator) {
-        if (this._snapIndicator === snapIndicator) {
+    setSnapTarget(snapTarget) {
+        if (this._snapTarget === snapTarget) {
             return;
         }
-        this._snapIndicator = snapIndicator;
+        this._snapTarget = snapTarget;
         // Restyle the cursor of the drawing or of the vertex modification
         for (const interaction of this._interactions) {
             interaction.getOverlay?.()?.changed();
@@ -762,10 +762,10 @@ export default class EditionEngine {
      */
     _snapIndicatorStyle() {
         const stroke = new Stroke({ color: SNAP_COLOR, width: 3 });
-        switch (this.snapIndicator) {
+        switch (this.snapTarget) {
             case 'vertex':
                 return new Style({ image: new RegularShape({ points: 4, radius: 8, angle: Math.PI / 4, stroke: stroke }) });
-            case 'edge':
+            case 'segment':
                 return new Style({ image: new Circle({ radius: 6, stroke: stroke }) });
             case 'intersection':
                 return new Style({

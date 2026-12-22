@@ -1386,13 +1386,13 @@ export class ProjectPage extends BasePage {
     }
 
     /**
-     * Get the shape of the snap indicator: square on a vertex, circle on an edge, cross on an intersection
+     * Get the shape of the snap indicator: square on a vertex, circle on a segment, cross on an intersection
      * @returns {Promise<string|null>} the shape, null when nothing is snapped
      */
     async snapIndicatorShape(){
         return await this.page.evaluate(() => {
-            const shapes = { vertex: 'square', edge: 'circle', intersection: 'cross' };
-            return shapes[lizMap.mainLizmap.edition.snapIndicator] ?? null;
+            const shapes = { vertex: 'square', segment: 'circle', intersection: 'cross' };
+            return shapes[lizMap.mainLizmap.edition.snapTarget] ?? null;
         });
     }
 
