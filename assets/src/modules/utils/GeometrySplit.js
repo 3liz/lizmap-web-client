@@ -53,11 +53,11 @@ export function loadSplitModules() {
 /**
  * Split a polygon or a line string with a line.
  *
- * A polygon is split along its exterior ring, so its holes are lost.
- * It is only split if the line cuts it in exactly two parts.
- * @param {Polygon|LineString} geometry - The geometry to split
+ * A polygon is only split if the line cuts it in exactly two parts, its holes are kept.
+ * A multi geometry is split part by part: each piece is a multi geometry, the first one keeps the parts not split.
+ * @param {Polygon|LineString|MultiPolygon|MultiLineString} geometry - The geometry to split
  * @param {LineString} splitter - The splitting line, in the same projection
- * @returns {Promise<Array<Polygon|LineString>>} The parts, empty if the geometry is not split
+ * @returns {Promise<Array<Polygon|LineString|MultiPolygon|MultiLineString>>} The parts, empty if not split
  */
 export async function splitGeometry(geometry, splitter) {
     if (!splitter.intersectsExtent(geometry.getExtent())) {
@@ -70,6 +70,24 @@ export async function splitGeometry(geometry, splitter) {
     }
     if (geometryType === 'LineString') {
         return splitLineString(modules, geometry, splitter);
+    }
+    if (geometryType === 'MultiPolygon' || geometryType === 'MultiLineString') {
+        const isPolygon = geometryType === 'MultiPolygon';
+        const Multi = isPolygon ? MultiPolygon : MultiLineString;
+        const pieces = [];
+        const unsplit = [];
+        for (const part of isPolygon ? geometry.getPolygons() : geometry.getLineStrings()) {
+            const split = await splitGeometry(part, splitter);
+            if (split.length) {
+                pieces.push(...split);
+            } else {
+                unsplit.push(part);
+            }
+        }
+        if (pieces.length === 0) {
+            return [];
+        }
+        return [new Multi([...unsplit, pieces[0]]), ...pieces.slice(1).map(piece => new Multi([piece]))];
     }
     return [];
 }
@@ -94,16 +112,15 @@ function splitPolygon(modules, polygon, splitter) {
         MultiPolygon
     );
 
-    // Union of the exterior ring and the line, then polygonize it to get the parts
-    const union = UnionOp.union(parser.read(polygon).getExteriorRing(), parser.read(splitter));
+    // Polygonize the rings and the line, then drop the parts inside the holes
+    const rings = parser.read(new MultiLineString(polygon.getCoordinates()));
     const polygonizer = new Polygonizer();
-    polygonizer.add(union);
-    const polygons = polygonizer.getPolygons();
+    polygonizer.add(UnionOp.union(rings, parser.read(splitter)));
+    const parts = polygonizer.getPolygons().array
+        .map(geom => new Polygon(parser.write(geom).getCoordinates()))
+        .filter(part => polygon.intersectsCoordinate(part.getInteriorPoint().getCoordinates()));
 
-    if (polygons.array.length !== 2) {
-        return [];
-    }
-    return polygons.array.map(geom => new Polygon(parser.write(geom).getCoordinates()));
+    return parts.length === 2 ? parts : [];
 }
 
 /**
