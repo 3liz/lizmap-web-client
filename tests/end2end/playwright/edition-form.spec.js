@@ -156,7 +156,7 @@ test.describe('Multiple geometry layers', () => {
         await expect(page.getByRole('heading', { name: 'double_geom' })).toHaveText('double_geom');
 
         // insert a polygon feature
-        await page.locator('#map').click({
+        await page.locator('#newOlMap').click({
             position: {
                 x: 608,
                 y: 260
@@ -164,7 +164,7 @@ test.describe('Multiple geometry layers', () => {
         });
         await page.waitForTimeout(300);
 
-        await page.locator('#map').click({
+        await page.locator('#newOlMap').click({
             position: {
                 x: 629,
                 y: 200
@@ -172,7 +172,7 @@ test.describe('Multiple geometry layers', () => {
         });
         await page.waitForTimeout(300);
 
-        await page.locator('#map').dblclick({
+        await page.locator('#newOlMap').dblclick({
             position: {
                 x: 560,
                 y: 191
@@ -205,7 +205,7 @@ test.describe('Multiple geometry layers', () => {
         await expect(page.getByRole('heading', { name: 'double_geom_d' })).toHaveText('double_geom_d');
 
         // insert a polygon feature
-        await page.locator('#map').click({
+        await page.locator('#newOlMap').click({
             position: {
                 x: 651,
                 y: 401
@@ -213,7 +213,7 @@ test.describe('Multiple geometry layers', () => {
         });
         await page.waitForTimeout(300);
 
-        await page.locator('#map').click({
+        await page.locator('#newOlMap').click({
             position: {
                 x: 695,
                 y: 368
@@ -221,7 +221,7 @@ test.describe('Multiple geometry layers', () => {
         });
         await page.waitForTimeout(300);
 
-        await page.locator('#map').dblclick({
+        await page.locator('#newOlMap').dblclick({
             position: {
                 x: 641,
                 y: 373
@@ -323,7 +323,7 @@ test.describe('Multiple geometry layers', () => {
         await expect(page.getByRole('heading', { name: 'triple_geom_point' })).toHaveText('triple_geom_point');
 
         // insert a point feature
-        await page.locator('#map').click({
+        await page.locator('#newOlMap').click({
             position: {
                 x: 523,
                 y: 389
@@ -356,7 +356,7 @@ test.describe('Multiple geometry layers', () => {
         await expect(page.getByRole('heading', { name: 'triple_geom_line' })).toHaveText('triple_geom_line');
 
         // insert a line feature
-        await page.locator('#map').click({
+        await page.locator('#newOlMap').click({
             position: {
                 x: 545,
                 y: 438
@@ -364,7 +364,7 @@ test.describe('Multiple geometry layers', () => {
         });
         await page.waitForTimeout(300);
 
-        await page.locator('#map').dblclick({
+        await page.locator('#newOlMap').dblclick({
             position: {
                 x: 589,
                 y: 413
@@ -397,7 +397,7 @@ test.describe('Multiple geometry layers', () => {
         await expect(page.getByRole('heading', { name: 'triple_geom_polygon' })).toHaveText('triple_geom_polygon');
 
         // insert a polygon feature
-        await page.locator('#map').click({
+        await page.locator('#newOlMap').click({
             position: {
                 x: 633,
                 y: 319
@@ -405,7 +405,7 @@ test.describe('Multiple geometry layers', () => {
         });
         await page.waitForTimeout(300);
 
-        await page.locator('#map').click({
+        await page.locator('#newOlMap').click({
             position: {
                 x: 645,
                 y: 280
@@ -413,7 +413,7 @@ test.describe('Multiple geometry layers', () => {
         });
         await page.waitForTimeout(300);
 
-        await page.locator('#map').dblclick({
+        await page.locator('#newOlMap').dblclick({
             position: {
                 x: 677,
                 y: 315
@@ -560,6 +560,9 @@ test.describe(
 
         const LAYER_ID = 'text_widget_point_edit_87ab8b55_b3f5_4bf5_ad25_5c540dcd5a97';
         const TEXT_WIDGETS = ['Constant', 'Geometry X', 'id check', 'Wrong expression', 'Name check'];
+        // The X coordinate of the point: the form evaluates the geometry of its WKT field,
+        // which has 15 significant digits, the popup the stored geometry
+        const GEOMETRY_X = /^3\.86021260686618\d*$/;
 
         /**
          * Text widget values of an evaluateDefaultExpressions response, without the template indentation
@@ -623,7 +626,7 @@ test.describe(
             await expect(firstTabControls).toHaveCount(2);
 
             await expect(firstTabFields.nth(0)).toHaveText('text string');
-            await expect(firstTabFields.nth(1)).toHaveText('3.8602126068661824');
+            await expect(firstTabFields.nth(1)).toHaveText(GEOMETRY_X);
             await expect(firstTabFields.nth(2)).toHaveText('1');
 
             await expect(firstTabControls.nth(0)).toHaveText('1');
@@ -652,7 +655,7 @@ test.describe(
             await expect(project.editionForm.locator('div.tab-pane').nth(0).locator('div.form-group')).toHaveCount(5);
             await project.checkEditionFormTextField('id', '1', 'id');
             await project.checkEditionFormTextField('Constant', 'text string', 'Constant', true);
-            await project.checkEditionFormTextField('Geometry X', '3.8602126068661824', 'Geometry X', true);
+            await project.checkEditionFormTextField('Geometry X', GEOMETRY_X, 'Geometry X', true);
             await project.checkEditionFormTextField('id check', '1', 'id check', true);
             await project.checkEditionFormTextField('point_name', 'Widget_test', 'Name');
 
@@ -688,14 +691,14 @@ test.describe(
             responseExpect(evaluateResponse).toBeJson();
             expect(await textWidgetValues(evaluateResponse)).toMatchObject({
                 'Constant': 'text string',
-                'Geometry X': '3.8602126068661824',
+                'Geometry X': expect.stringMatching(GEOMETRY_X),
                 'id check': '1',
                 'Name check': 'text modified',
             });
 
             // the text widgets are updated before saving
             await project.checkEditionFormTextField('Name check', 'text modified', 'Name check', true);
-            await project.checkEditionFormTextField('Geometry X', '3.8602126068661824', 'Geometry X', true);
+            await project.checkEditionFormTextField('Geometry X', GEOMETRY_X, 'Geometry X', true);
             await project.checkEditionFormTextField('id check', '1', 'id check', true);
 
             // save the form
@@ -709,7 +712,7 @@ test.describe(
 
             await project.checkEditionFormTextField('id', '1', 'id');
             await project.checkEditionFormTextField('Constant', 'text string', 'Constant', true);
-            await project.checkEditionFormTextField('Geometry X', '3.8602126068661824', 'Geometry X', true);
+            await project.checkEditionFormTextField('Geometry X', GEOMETRY_X, 'Geometry X', true);
             await project.checkEditionFormTextField('id check', '1', 'id check', true);
             await project.checkEditionFormTextField('point_name', 'text modified', 'Name');
             wrongExpressionValue = await project.getEditionFormTextFieldValue('Wrong expression', 'Wrong expression', true);
@@ -744,7 +747,7 @@ test.describe(
 
             // The text widgets are evaluated again with the new geometry: the mocked error is shown
             let evaluateRequestPromise = project.waitForEvaluateDefaultExpressionsRequest();
-            await project.clickOnMapLegacy(488, 331);
+            await project.clickOnMap(488, 331);
             await (await evaluateRequestPromise).response();
 
             await expect(errorList).toBeVisible();
@@ -802,7 +805,7 @@ test.describe(
 
             // insert a point feature: the text widgets are refreshed with the new geometry
             let evaluateRequestPromise = project.waitForEvaluateDefaultExpressionsRequest();
-            await project.clickOnMapLegacy(488, 331);
+            await project.clickOnMap(488, 331);
             let evaluateRequest = await evaluateRequestPromise;
             let evaluateParams = new URLSearchParams(evaluateRequest.postData() ?? '');
             const drawnGeometry = evaluateParams.get('geometry') ?? '';

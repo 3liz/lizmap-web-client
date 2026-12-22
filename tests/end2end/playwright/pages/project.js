@@ -54,11 +54,6 @@ export class ProjectPage extends BasePage {
      */
     map;
     /**
-     * The OpenLayers OL2 legacy map
-     * @type {Locator}
-     */
-    mapOl2;
-    /**
      * The map's navigation bar
      * @type {Locator}
      */
@@ -242,7 +237,6 @@ export class ProjectPage extends BasePage {
         this.project = project;
         this.repository = repository;
         this.map = page.locator('#newOlMap');
-        this.mapOl2 = page.locator('#map');
         this.navBar = page.locator('#navbar');
         this.dock = page.locator('#dock');
         this.rightDock = page.locator('#right-dock');
@@ -917,7 +911,7 @@ export class ProjectPage extends BasePage {
      * checkEditionFormTextField function
      * check the given text input or text widget value
      * @param {string} fieldName The name of the input/text widget field
-     * @param {string} fieldValue The expected field/text widget value
+     * @param {string|RegExp} fieldValue The expected field/text widget value
      * @param {null|string} labelText The label text, optional if only input value should be checked
      * @param {boolean} trim trim the text widget value (only for text widget checks)
      */
@@ -931,7 +925,7 @@ export class ProjectPage extends BasePage {
         await expect.poll(async () => {
             const value = await input.inputValue();
             return trim ? value.replace(/\s+/g,' ').trim() : value;
-        }).toBe(fieldValue);
+        }).toEqual(fieldValue instanceof RegExp ? expect.stringMatching(fieldValue) : fieldValue);
     }
 
     /**
@@ -1069,6 +1063,14 @@ export class ProjectPage extends BasePage {
     }
 
     /**
+     * Wait for the edition to draw a new geometry: the drawing starts once the edition form is displayed
+     * @returns {Promise<void>}
+     */
+    async waitForEditionDrawing(){
+        await expect.poll(() => this.page.evaluate(() => lizMap.mainLizmap.edition.isDrawing)).toBe(true);
+    }
+
+    /**
      * dblClickOnMap function
      * Double click on the map at the given position
      * @param {number} x Position X on the map
@@ -1076,26 +1078,6 @@ export class ProjectPage extends BasePage {
      */
     async dblClickOnMap(x, y){
         await this.map.dblclick({position: {x: x, y: y}});
-    }
-
-    /**
-     * clickOnMapLegacy function
-     * Click on the OL 2map at the given position
-     * @param {number} x Position X on the map
-     * @param {number} y Position Y on the map
-     */
-    async clickOnMapLegacy(x, y){
-        await this.mapOl2.click({position: {x: x, y: y}});
-    }
-
-    /**
-     * dblClickOnMapLegacy function
-     * Double click on the OL 2map at the given position
-     * @param {number} x Position X on the map
-     * @param {number} y Position Y on the map
-     */
-    async dblClickOnMapLegacy(x, y){
-        await this.mapOl2.dblclick({position: {x: x, y: y}});
     }
 
     /**
@@ -1317,26 +1299,29 @@ export class ProjectPage extends BasePage {
     }
 
     /**
-     * Asserts the number of features currently loaded in the OpenLayers snap drawings layer.
-     * This layer dynamically holds the candidate geometries or intersection points generated
+     * Asserts the number of features currently loaded in the snap drawings source.
+     * This source dynamically holds the candidate geometries or intersection points generated
      * for the active snap mode.
      *
-     * @param {number} expectedFeatureCount - Expected number of features in the snap layer.
+     * @param {number} expectedFeatureCount - Expected number of features in the snap drawings source.
      * @returns {Promise<void>}
      */
     async checkeditionSnapDrawingsLayer(expectedFeatureCount){
-        // Retrieve the features array from Lizmap's internal snapping layer and verify its count
-        const features = await this.page.evaluate(() => lizMap.mainLizmap.snapping._snapDrawingsLayer.features);
-        expect(features).toHaveLength(expectedFeatureCount);
+        // Retrieve the features count from Lizmap's snap drawings source
+        const featuresCount = await this.page.evaluate(
+            () => lizMap.mainLizmap.snapping.drawingsSnapSource.getFeatures().length
+        );
+        expect(featuresCount).toBe(expectedFeatureCount);
     }
 
     /**
-     * Verifies OpenLayers 2 snapping behavior and pixel tolerance around a target point during editing.
+     * Verifies snapping behavior and pixel tolerance around a target point during editing.
      *
-     * Moves the mouse cursor pixel-by-pixel away from `startPoint` in the given `direction` up to
-     * `tolerance` pixels:
+     * Moves the mouse cursor pixel-by-pixel away from `startPoint` in the given `direction`:
      * - Within tolerance (`i < tolerance`): the sketch point must stay locked onto `startPoint`.
-     * - At the tolerance boundary (`i === tolerance`): the sketch point must unsnap and follow the cursor.
+     * - Beyond the tolerance (`i === tolerance + 1`): the sketch point must unsnap and follow the cursor.
+     * The offset equal to the tolerance is not checked: the snap target is not exactly on
+     * the `startPoint` pixel, so the cursor can be on both sides of the tolerance.
      *
      *  **WARNING:** Ensure that moving `tolerance` pixels in `direction` does not enter the snap radius
      *   of another nearby feature, which would cause a false failure.
@@ -1346,7 +1331,7 @@ export class ProjectPage extends BasePage {
      * @param {number} [tolerance=10] - Snap tolerance threshold in pixels (default: 10).
      * @returns {Promise<void>}
      */
-    async checkEditionOL2SnapAroundPoint(startPoint, direction, tolerance = 10){
+    async checkEditionSnapAroundPoint(startPoint, direction, tolerance = 10){
         /**
          * Computes the cursor screen coordinates shifted by `i` pixels in `direction`.
          *
@@ -1375,51 +1360,59 @@ export class ProjectPage extends BasePage {
 
             return { x:shiftX, y: shiftY };
         }
-        // sweep cursor outward from startPoint (0px) up to the unsnap threshold (tolerance px)
-        for (let i = 0; i <= tolerance; i++){
+        // sweep cursor outward from startPoint (0px) beyond the unsnap threshold (tolerance px)
+        for (let i = 0; i <= tolerance + 1; i++){
+            if (i === tolerance) {
+                continue;
+            }
             const incrementPosition = calcIncrement(i);
-            await this.mapOl2.hover({position:incrementPosition});
+            await this.map.hover({position:incrementPosition});
 
-            // allow OpenLayers 2 snap handler to update the sketch point geometry
-            await this.page.waitForTimeout(200);
-
-            // convert the active sketch point's map coordinates back to screen pixels
-            let snapPointXY = await this.page.evaluate(()=>{
-                const pointGeom = lizMap.mainLizmap.edition.drawControl.handler.point.geometry;
-                const pixel = lizMap.map.getPixelFromLonLat(new OpenLayers.LonLat(pointGeom.x, pointGeom.y));
-
-                return [pixel.x, pixel.y];
-            })
-
-            // Expect the sketch point to unsnap at `i === tolerance`, or remain locked to `startPoint` otherwise
-            const expectedXY = i === tolerance
+            // Expect the sketch point to unsnap beyond the tolerance, or remain locked to `startPoint` otherwise
+            const expectedXY = i > tolerance
                 ? [incrementPosition.x, incrementPosition.y]
                 : [startPoint[0], startPoint[1]];
 
-            expect(snapPointXY).toEqual(expectedXY);
+            // convert the sketch point map coordinates back to screen pixels
+            await expect.poll(() => this.page.evaluate(() => {
+                const coordinate = lizMap.mainLizmap.edition.sketchCoordinate;
+                if (!coordinate) {
+                    return null;
+                }
+                const pixel = lizMap.mainLizmap.map.getPixelFromCoordinate(coordinate);
+                return [Math.round(pixel[0]), Math.round(pixel[1])];
+            })).toEqual(expectedXY);
         }
+    }
+
+    /**
+     * Get the shape of the snap indicator: square on a vertex, circle on an edge, cross on an intersection
+     * @returns {Promise<string|null>} the shape, null when nothing is snapped
+     */
+    async snapIndicatorShape(){
+        return await this.page.evaluate(() => {
+            const shapes = { vertex: 'square', edge: 'circle', intersection: 'cross' };
+            return shapes[lizMap.mainLizmap.edition.snapIndicator] ?? null;
+        });
     }
 
     /**
      * Check the form of the drawing geometry sketch style at the specified coordinates
      * @param {Array<number>} coordinates - coordinates to check
-     * @param {string} sketchStyle - expected sketch graphic name
+     * @param {string} sketchStyle - expected sketch shape: square, circle or cross
      * @returns {Promise<void>}
      */
-    async checkOl2SnapDrawSketchGeometryStyle(coordinates, sketchStyle){
-
-        await this.mapOl2.hover({position:{x:coordinates[0], y:coordinates[1]}});
-        const shape = await this.page.evaluate(()=> lizMap.mainLizmap.edition.drawControl.handler?.point?.style?.graphicName);
-        expect(shape).toBe(sketchStyle);
+    async checkSnapDrawSketchGeometryStyle(coordinates, sketchStyle){
+        await this.map.hover({position:{x:coordinates[0], y:coordinates[1]}});
+        await expect.poll(() => this.snapIndicatorShape()).toBe(sketchStyle);
     }
 
     /**
      * Check the style of the element corresponding to the vertex being edited.
-     * @param {string|null} geometryStyle - expected vertex geometry style, null in case of unsnap or mouse released
+     * @param {string|null} geometryStyle - expected vertex shape, null in case of unsnap or mouse released
      * @returns {Promise<void>}
      */
-    async checkOl2SnapEditSketchGeometryStyle(geometryStyle){
-        const shape = await this.page.evaluate(()=> lizMap.mainLizmap.edition.lastActiveVertex?.style?.graphicName || null);
-        expect(shape).toBe(geometryStyle);
+    async checkSnapEditSketchGeometryStyle(geometryStyle){
+        await expect.poll(() => this.snapIndicatorShape()).toBe(geometryStyle);
     }
 }

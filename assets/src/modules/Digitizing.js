@@ -25,11 +25,8 @@ import { Vector as VectorLayer } from 'ol/layer.js';
 import { Feature } from 'ol';
 
 import {
-    LinearRing,
     LineString,
-    MultiLineString,
     MultiPoint,
-    MultiPolygon,
     Point,
     Polygon,
     Circle as CircleGeom,
@@ -43,6 +40,7 @@ import Overlay from 'ol/Overlay.js';
 import { unByKey } from 'ol/Observable.js';
 
 import { transform } from 'ol/proj.js';
+import { loadSplitModules, splitGeometry } from './utils/GeometrySplit.js';
 
 import shp from 'shpjs';
 import * as flatgeobuf from 'flatgeobuf';
@@ -1028,101 +1026,28 @@ export class Digitizing {
                     source: this._drawSource,
                     type: 'LineString'
                 });
-                this._splitInteraction.on('drawend', event => {
-                    Promise.all([
-                        import(
-                            /* webpackChunkName: 'OLparser' */ 'jsts/org/locationtech/jts/io/OL3Parser.js'
-                        ),
-                        import(
-                            /* webpackChunkName: 'UnionOp' */ 'jsts/org/locationtech/jts/operation/union/UnionOp.js'
-                        ),
-                        import(
-                            /* webpackChunkName: 'Polygonizer' */
-                            'jsts/org/locationtech/jts/operation/polygonize/Polygonizer.js'
-                        ),
-                        import(
-                            /* webpackChunkName: 'lineSplit' */ '@turf/line-split'
-                        ),
-                    ]).then(([
-                        { default: OLparser },
-                        { default: UnionOp },
-                        { default: Polygonizer },
-                        { default: lineSplit }
-                    ]) => {
-                        const parser = new OLparser();
-                        parser.inject(
-                            Point,
-                            LineString,
-                            LinearRing,
-                            Polygon,
-                            MultiPoint,
-                            MultiLineString,
-                            MultiPolygon
-                        );
+                this._splitInteraction.on('drawend', async event => {
+                    const lineGeometry = event.feature.getGeometry();
 
-                        const lineGeometry = event.feature.getGeometry();
+                    // The split line is added to the source after this event:
+                    // load the split libraries before removing it
+                    await loadSplitModules();
+                    this._drawSource.removeFeature(event.feature);
 
-                        // Remove line used for splitting
-                        this._drawSource.removeFeature(event.feature);
-
-                        for (const feature of this._drawSource.getFeatures()) {
-                            // Check if split line intersects with drawn feature
-                            if (!lineGeometry.intersectsExtent(feature.getGeometry().getExtent())) {
-                                continue;
-                            }
-                            const geomType = feature.getGeometry().getType();
-                            if ( geomType === 'Polygon') {
-                                // Convert the OpenLayers geometry to a JSTS geometry
-                                const jstsLine = parser.read(lineGeometry);
-                                const jstsDrawnGeom = parser.read(feature.getGeometry());
-
-                                // Perform union of Polygon and Line and use Polygonizer to split the polygon by line
-                                let union = UnionOp.union(jstsDrawnGeom.getExteriorRing(), jstsLine);
-                                let polygonizer = new Polygonizer();
-
-                                // Splitting polygon in two parts
-                                polygonizer.add(union);
-                                let polygons = polygonizer.getPolygons();
-
-                                // This will execute only if polygon is successfully splitted into two parts
-                                if (polygons.array.length == 2) {
-                                    // Remove original polygon
-                                    this._drawSource.removeFeature(feature);
-
-                                    // Iterate through splitted polygons
-                                    polygons.array.forEach(geom => {
-                                        let splitted_polygon = new Feature({
-                                            geometry: new Polygon(parser.write(geom).getCoordinates())
-                                        });
-
-                                        // Add splitted polygon to vector layer
-                                        this._drawSource.addFeature(splitted_polygon);
-                                        this._selectInteraction.getFeatures().push(splitted_polygon);
-                                    });
-
-                                    this.isEdited = true;
-                                }
-                            } else if (geomType === 'LineString') {
-                                const format = new GeoJSON();
-                                const turfDrawnFeature = format.writeFeatureObject(feature);
-                                const turfSplitterFeature = format.writeFeatureObject(event.feature);
-
-                                const split = lineSplit(turfDrawnFeature, turfSplitterFeature);
-
-                                if (split.features.length > 1) {
-                                    // Remove original lineString
-                                    this._drawSource.removeFeature(feature);
-
-                                    split.features.forEach((feature) => {
-                                        let splitted_line = format.readFeature(feature);
-                                        this._drawSource.addFeature(splitted_line);
-                                        this._selectInteraction.getFeatures().push(splitted_line);
-                                    });
-                                }
-                                this.isEdited = true;
-                            }
+                    for (const feature of this._drawSource.getFeatures()) {
+                        const parts = await splitGeometry(feature.getGeometry(), lineGeometry);
+                        if (parts.length === 0) {
+                            continue;
                         }
-                    });
+                        // Replace the feature by its parts
+                        this._drawSource.removeFeature(feature);
+                        for (const part of parts) {
+                            const partFeature = new Feature({ geometry: part });
+                            this._drawSource.addFeature(partFeature);
+                            this._selectInteraction.getFeatures().push(partFeature);
+                        }
+                        this.isEdited = true;
+                    }
                 });
                 this._map.addInteraction(this._splitInteraction);
             } else {
@@ -1486,10 +1411,11 @@ export class Digitizing {
                 }
 
                 if (this._distanceConstraint) {
-                    const ratio = this._distanceConstraint / this.getProjectedLength(constrainedAngleLineString);
-                    constrainedAngleLineString.scale(ratio, ratio, constrainedAngleLineString.getLastCoordinate());
-
-                    constrainedPointCoords = constrainedAngleLineString.getFirstCoordinate();
+                    constrainedPointCoords = this._pointAtDistance(
+                        lastDrawnPointCoords,
+                        constrainedAngleLineString.getFirstCoordinate(),
+                        this._distanceConstraint,
+                    );
                 } else {
                     constrainedPointCoords = constrainedAngleLineString.getClosestPoint(cursorPointCoords);
                 }
@@ -1606,6 +1532,35 @@ export class Digitizing {
         }
 
         return getLength(geom, {projection: projection});
+    }
+
+    /**
+     * The point at a distance from an origin, in the direction of another point.
+     *
+     * The distance is measured on the sphere, like the measures. The scale of the map projection
+     * changes along the direction, so the point is refined until its distance is the expected one.
+     * @param {number[]} origin    - The origin, in the map projection
+     * @param {number[]} direction - A point in the direction, in the map projection
+     * @param {number} distance    - The distance, in meters
+     * @returns {number[]} The point, in the map projection
+     */
+    _pointAtDistance(origin, direction, distance) {
+        let point = direction;
+        for (let i = 0; i < 10; i++) {
+            const length = this.getProjectedLength(new LineString([origin, point]));
+            if (!length) {
+                break;
+            }
+            const ratio = distance / length;
+            point = [
+                origin[0] + (point[0] - origin[0]) * ratio,
+                origin[1] + (point[1] - origin[1]) * ratio,
+            ];
+            if (Math.abs(ratio - 1) < 1e-9) {
+                break;
+            }
+        }
+        return point;
     }
 
     /**
