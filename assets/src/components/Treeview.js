@@ -32,20 +32,87 @@ export default class Treeview extends HTMLElement {
             render(this._rootTemplate(mainLizmap.state.layerTree), this);
         };
 
-        this._olLayerTemplate = (olLayer) =>
-            html`
-        <li data-testid="ol-${olLayer.name}">
-            <div class="${olLayer.checked ? 'checked' : ''} ${olLayer.type}">
-                <div class="loading ${olLayer.loadStatus === MapLayerLoadStatus.Loading ? 'spinner' : ''}"></div>
-                <input type="checkbox" id="node-ol-${olLayer.name}" .checked=${olLayer.checked} @click=${() => olLayer.checked = !olLayer.checked} >
-                <div class="node ${olLayer.isFiltered ? 'filtered' : ''}">
-                    <img class="legend" src="${olLayer.icon}">
-                    <label for="node-ol-${olLayer.name}">${olLayer.wmsTitle}</label>
-                    <div class="layer-actions">
+        this._olLayerTemplate = (olLayer) => {
+            const hasLegend = Boolean((olLayer.wmsLegendUrl || olLayer.wmsClasses?.length) && !olLayer.wmsNoLegend);
+            const zoom = olLayer.wmsLegendZoom || 1;
+            const zBtnStyle = 'padding:0 4px;font-size:10px;line-height:15px;min-width:18px;';
+
+            const applyLegendZoom = (evt, delta, reset = false) => {
+                evt.stopPropagation();
+                const next = reset ? 1 : Math.min(3, Math.max(0.3, Math.round((zoom + delta) * 100) / 100));
+                olLayer.wmsLegendZoom = next;
+                const ul = evt.currentTarget.closest('ul.symbols');
+                const img = ul?.querySelector('li.symbol img.legend');
+                const symLi = img?.parentElement;
+                if (img) {
+                    img.style.transform = 'scale(' + next + ')';
+                    if (symLi && img.naturalWidth && img.naturalHeight) {
+                        symLi.style.width = Math.ceil(img.naturalWidth * next) + 'px';
+                        symLi.style.height = Math.ceil(img.naturalHeight * next) + 'px';
+                    }
+                }
+            };
+
+            return html`
+            <li data-testid="ol-${olLayer.name}">
+                ${hasLegend
+                    ? html`<div class="expandable ${olLayer.wmsExpanded ? 'expanded' : ''}" @click=${() => { olLayer.wmsExpanded = !olLayer.wmsExpanded; this._onChange(); }}></div>`
+                    : ''
+                }
+                <div class="${olLayer.checked ? 'checked' : ''} ${olLayer.type} ${olLayer.name === this._itemNameSelected ? 'selected' : ''}">
+                    <div class="loading ${olLayer.loadStatus === MapLayerLoadStatus.Loading ? 'spinner' : ''}"></div>
+                    <input type="checkbox" id="node-ol-${olLayer.name}" .checked=${olLayer.checked} @click=${() => olLayer.checked = !olLayer.checked} >
+                    <div class="node ${olLayer.isFiltered ? 'filtered' : ''}">
+                        <img class="legend" src="${olLayer.icon}">
+                        <label for="node-ol-${olLayer.name}">${olLayer.wmsTitle}</label>
+                        <div class="layer-actions" style="display:inline-flex;align-items:center;gap:3px;">
+                            ${olLayer.onRemoveExternalWms
+                                ? html`
+                                    <i class="icon-info-sign" title="${lizDict['layer.metadata.title']}" @click=${() => { this.itemNameSelected = olLayer.name; }}></i>
+                                    <button
+                                        type="button"
+                                        class="btn btn-sm"
+                                        title="${lizDict['externalWms.btn.remove.title']}"
+                                        style="padding:2px 5px;line-height:1;border:none;background-color:rgba(0,136,204,0.15);border-radius:4px;cursor:pointer;"
+                                        @click=${(e) => { e.stopPropagation(); olLayer.onRemoveExternalWms(); }}
+                                    >
+                                        <i class="icon-trash" style="margin:0;"></i>
+                                    </button>`
+                                : ''
+                            }
+                        </div>
                     </div>
                 </div>
-            </div>
-        </li>`
+                ${hasLegend
+                    ? html`
+                        <ul class="symbols" style="${olLayer.wmsClasses?.length ? '' : 'max-height:260px;overflow:auto;position:relative;'}">
+                            ${olLayer.wmsClasses?.length
+                                ? olLayer.wmsClasses.map(cls => html`
+                                    <li class="symbol rule">
+                                        <label class="symbol-title">
+                                            <img class="legend" src="${cls.url}"> ${cls.title}
+                                        </label>
+                                    </li>`)
+                                : html`
+                                    <li style="position:sticky;top:0;left:0;z-index:2;display:flex;justify-content:flex-end;align-items:center;gap:2px;background:rgba(255,255,255,0.92);padding:2px 4px;border-bottom:1px solid #eee;">
+                                        <button type="button" class="btn btn-mini" title="${lizDict['externalWms.legend.zoomIn.title']}" style="${zBtnStyle}" @click=${(e) => applyLegendZoom(e, 0.25)}>+</button>
+                                        <button type="button" class="btn btn-mini" title="${lizDict['externalWms.legend.zoomOut.title']}" style="${zBtnStyle}" @click=${(e) => applyLegendZoom(e, -0.25)}>−</button>
+                                        <button type="button" class="btn btn-mini" title="${lizDict['externalWms.legend.reset.title']}" style="${zBtnStyle}" @click=${(e) => applyLegendZoom(e, 0, true)}>↺</button>
+                                    </li>
+                                    <li class="symbol rule">
+                                        <img
+                                            class="legend"
+                                            src="${olLayer.wmsLegendUrl}"
+                                            style="max-width:none;transform-origin:top left;transition:transform 0.1s ease;"
+                                            @error=${() => { olLayer.wmsNoLegend = true; this._onChange(); }}
+                                        >
+                                    </li>`
+                            }
+                        </ul>`
+                    : ''
+                }
+            </li>`;
+        };
 
         this._extGroupTemplate = (extGroup) =>
             html`

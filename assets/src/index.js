@@ -26,6 +26,7 @@ import DxfExport from './components/DxfExport.js';
 import FullScreen from './components/FullScreen.js';
 import BaseLayers from './components/BaseLayers.js';
 import Treeview from './components/Treeview.js';
+import ExternalWms from './components/ExternalWms.js';
 import NavBar from './components/NavBar.js';
 import Tooltip from './components/Tooltip.js';
 import Message from './components/Message.js';
@@ -146,6 +147,7 @@ const definedCustomElements = () => {
     window.customElements.define('lizmap-panoramax', Panoramax);
     window.customElements.define('lizmap-feature-button', FeatureButton);
     window.customElements.define('lizmap-snap-selector', SnapSelector);
+    window.customElements.define('lizmap-external-wms', ExternalWms);
 
     /**
          * At this point the user interface is fully loaded.
