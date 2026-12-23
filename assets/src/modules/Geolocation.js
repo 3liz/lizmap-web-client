@@ -64,6 +64,11 @@ export default class Geolocation {
         this._displayDirection = options.geolocationDirection;
         this._isBind = false;
         this._isRotatedView = false;
+        this._isCompassView = false;
+        this._compassHeading = null;
+        this._compassSensorActive = false;
+        this._altitude = null;
+        this._onDeviceOrientationHandler = this._onDeviceOrientation.bind(this);
         this._bindIntervalID = 0;
         this._bindIntervalInSecond = this._displayDirection ? 1 : 10;
         this._isLinkedToEdition = false;
@@ -95,11 +100,15 @@ export default class Geolocation {
             // const speed = geolocation.getSpeed() || 0;
             const m = Date.now();
 
+            const altitude = this._geolocation.getAltitude();
+            this._altitude = typeof altitude === 'number' ? Math.round(altitude) : null;
+
             this._addPosition(position, heading, m);
 
             this.moveGeolocationPointAndCircle(position);
 
             mainEventDispatcher.dispatch('geolocation.position');
+            mainEventDispatcher.dispatch('geolocation.altitude');
             //console.log('change:position '+this._geolocation.getRevision());
             //console.log(position);
         });
@@ -107,6 +116,18 @@ export default class Geolocation {
         this._geolocation.on('change:tracking', () => {
             // FIXME : later we'll need an object listening to 'geolocation.isTracking' event and setting visibility accordingly
             this._geolocationLayer.setVisible(this.isTracking);
+
+            if (this.isTracking) {
+                if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission !== 'function') {
+                    this._enableCompassSensor();
+                }
+            } else {
+                this.isCompassView = false;
+                this._compassHeading = null;
+                this._altitude = null;
+                mainEventDispatcher.dispatch('geolocation.compassHeading');
+                mainEventDispatcher.dispatch('geolocation.altitude');
+            }
 
             if(this.isBind){
                 if (this.isTracking) {
@@ -163,6 +184,10 @@ export default class Geolocation {
 
     toggleRotatedView() {
         this.isRotatedView = !this._isRotatedView;
+    }
+
+    toggleCompassView() {
+        this.isCompassView = !this._isCompassView;
     }
 
     toggleBind() {
@@ -337,6 +362,10 @@ export default class Geolocation {
             return;
         }
 
+        if (isRotatedView && this._isCompassView) {
+            this.isCompassView = false;
+        }
+
         this._isRotatedView = isRotatedView;
 
         if (this._isRotatedView) {
@@ -348,6 +377,104 @@ export default class Geolocation {
         }
 
         mainEventDispatcher.dispatch('geolocation.isRotatedView');
+    }
+
+    get isCompassView() {
+        return this._isCompassView;
+    }
+
+    /**
+     * Set compass view status (device magnetometer heading)
+     * @param {boolean} isCompassView - Enable map view rotated on device compass heading.
+     */
+    set isCompassView(isCompassView) {
+        if (this._isCompassView === isCompassView) {
+            return;
+        }
+
+        if (isCompassView) {
+            if (this.isRotatedView) {
+                this.isRotatedView = false;
+            }
+            this._enableCompassSensor();
+        }
+
+        this._isCompassView = isCompassView;
+
+        if (!this._isCompassView) {
+            this._map.getView().animate({ rotation: 0, duration: 300 });
+        }
+
+        mainEventDispatcher.dispatch('geolocation.isCompassView');
+    }
+
+    get compassHeading() {
+        return this._compassHeading;
+    }
+
+    get altitude() {
+        return this._altitude;
+    }
+
+    _enableCompassSensor() {
+        if (this._compassSensorActive) {
+            return;
+        }
+
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+            DeviceOrientationEvent.requestPermission()
+                .then(state => {
+                    if (state === 'granted') {
+                        window.addEventListener('deviceorientation', this._onDeviceOrientationHandler, true);
+                        this._compassSensorActive = true;
+                    }
+                })
+                .catch(console.error);
+        } else {
+            const eventName = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
+            window.addEventListener(eventName, this._onDeviceOrientationHandler, true);
+            this._compassSensorActive = true;
+        }
+    }
+
+    _smoothAngle(newAngle, currentAngle, factor = 0.15) {
+        if (currentAngle === null) {
+            return newAngle;
+        }
+        const radNew = newAngle * (Math.PI / 180);
+        const radCurrent = currentAngle * (Math.PI / 180);
+        const sinMean = (1 - factor) * Math.sin(radCurrent) + factor * Math.sin(radNew);
+        const cosMean = (1 - factor) * Math.cos(radCurrent) + factor * Math.cos(radNew);
+        return (Math.atan2(sinMean, cosMean) * (180 / Math.PI) + 360) % 360;
+    }
+
+    _onDeviceOrientation(event) {
+        if (!this.isTracking) {
+            return;
+        }
+
+        let rawHeading = typeof event.webkitCompassHeading === 'number'
+            ? event.webkitCompassHeading
+            : (typeof event.alpha === 'number' ? 360 - event.alpha : null);
+
+        if (rawHeading === null) {
+            return;
+        }
+
+        const screenAngle = (window.screen && window.screen.orientation && typeof window.screen.orientation.angle === 'number')
+            ? window.screen.orientation.angle
+            : (typeof window.orientation === 'number' ? window.orientation : 0);
+
+        rawHeading = (rawHeading + screenAngle + 360) % 360;
+        const smoothed = this._smoothAngle(rawHeading, this._compassHeading, 0.15);
+        this._compassHeading = Math.round(smoothed) % 360;
+
+        if (this._isCompassView) {
+            this._map.getView().setRotation(-smoothed * (Math.PI / 180));
+            this._map.render();
+        }
+
+        mainEventDispatcher.dispatch('geolocation.compassHeading');
     }
 
     get isLinkedToEdition() {
