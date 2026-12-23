@@ -71,7 +71,7 @@ test.describe('Selection tool', {tag: ['@readonly'],},() => {
         expect(await digitizingToolBar.evaluate(
             element => element.availableTools)
         ).toEqual([
-            "point", "line", "polygon", "box", "freehand"
+            "point", "line", "polygon", "box", "circle", "freehand"
         ]);
         expect(await digitizingToolBar.evaluate(
             element => element.toolSelected)
@@ -384,6 +384,76 @@ test.describe('Selection tool', {tag: ['@readonly'],},() => {
         await expect(project.getExportButton()).toBeDisabled();
     });
 
+    test('should select features intersecting a circle', async ({ page }) => {
+        const project = new SelectionPage(page, 'selection');
+
+        // Open selection tool
+        await project.openSelectionPanel();
+
+        // Activate circle tool
+        await project.selectGeometry('circle');
+        expect(await project.getDigitizingToolBar().evaluate(
+            element => element.toolSelected)
+        ).toBe('circle');
+
+        // Select single layer and intersects geom operator
+        await project.selectLayer('selection_polygon');
+        await expect(project.getLayerList()).toHaveValue('selection_polygon');
+        await expect(project.getBufferGeomOperatorSelect()).toHaveValue('intersects');
+
+        let getFeatureRequestPromise = project.waitForGetFeatureRequest();
+        let getSelectionTokenRequestPromise = project.waitForGetSelectionTokenRequest();
+
+        // Draw circle
+        // It should select two features
+        await project.clickOnMap(475, 350);
+        await project.clickOnMap(750, 350);
+
+        // Wait for WFS GetFeature request and WMS GetSelectionToken request
+        let [getFeatureRequest, getSelectionToken] = await Promise.all([
+            getFeatureRequestPromise, getSelectionTokenRequestPromise
+        ]);
+        let getFeatureResponse = await getFeatureRequest.response();
+        responseExpect(getFeatureResponse).toBeGeoJson();
+        await responseExpect(getFeatureResponse).toHaveGeoJsonFeaturesLength(2);
+        responseExpect(await getSelectionToken.response()).toBeJson();
+        // Check that two features are selected
+        await expect(project.getResultsContainer()).toHaveText(/^2/);
+
+        // Check selection actions toolbar
+        await expect(project.getRefreshButton()).toBeEnabled();
+        await expect(project.getRefreshButton()).toContainClass('active');
+        await expect(project.getPlusButton()).toBeEnabled();
+        await expect(project.getPlusButton()).not.toContainClass('active');
+        await expect(project.getMinusButton()).toBeEnabled();
+        await expect(project.getMinusButton()).not.toContainClass('active');
+        await expect(project.getUnselectButton()).toBeEnabled(); // has change
+        await expect(project.getFilterButton()).toBeEnabled(); // has change
+        await expect(project.getInvertButton()).toBeEnabled(); // has change: 1 layer + more than 1 select
+        await expect(project.getExportButton()).toBeEnabled(); // has change: 1 layer + more than 1 select
+
+        getFeatureRequestPromise = project.waitForGetFeatureRequest();
+
+        // Draw circle
+        // It should not select any features
+        await project.clickOnMap(450, 350);
+        await project.clickOnMap(445, 350);
+
+        // Wait for WFS GetFeature request
+        getFeatureRequest = await getFeatureRequestPromise;
+        getFeatureResponse = await getFeatureRequest.response();
+        responseExpect(getFeatureResponse).toBeGeoJson();
+        await responseExpect(getFeatureResponse).toHaveGeoJsonFeaturesLength(0);
+        // Check that no feature is selected
+        await expect(project.getResultsContainer()).toHaveText(/^No object selected/);
+
+        // Check selection actions toolbar
+        await expect(project.getUnselectButton()).toBeDisabled();
+        await expect(project.getFilterButton()).toBeDisabled();
+        await expect(project.getInvertButton()).toBeDisabled();
+        await expect(project.getExportButton()).toBeDisabled();
+    });
+    
     test('invert selection', async ({ page }) => {
         const project = new SelectionPage(page, 'selection');
 

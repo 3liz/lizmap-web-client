@@ -168,7 +168,7 @@ export default class SelectionTool extends HTMLElement {
                 <lizmap-digitizing
                     context="selectiontool"
                     selected-tool="box"
-                    available-tools="point,line,polygon,box,freehand"
+                    available-tools="point,line,polygon,box,circle,freehand"
                     import-export
                     ></lizmap-digitizing>
                 <div class="selectiontool-buffer">
