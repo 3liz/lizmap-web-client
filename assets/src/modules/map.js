@@ -988,6 +988,10 @@ export default class map extends olMap {
         return this._hasEmptyBaseLayer;
     }
 
+    get highlightFeatures() {
+        return this._highlightLayer.getSource().getFeatures();
+    }
+
     get baseLayersGroup(){
         return this._baseLayersGroup;
     }
