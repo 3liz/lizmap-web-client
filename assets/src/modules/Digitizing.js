@@ -126,7 +126,8 @@ export class Digitizing {
 
         this._isEdited = false;
         this._isRotate = false;
-        this._hasMeasureVisible = false;
+        this._hasMeasureVisible =
+            localStorage.getItem(this._repoAndProjectString + '_hasMeasureVisible') === 'true';
         this._isSaved = false;
         this._isSplitting = false;
         this._isErasing = false;
@@ -181,7 +182,7 @@ export class Digitizing {
                             scale: featureTextScale,
                             overflow: true,
                             fill: new Fill({
-                                color: '#000',
+                                color: feature.get('color') || this._drawColor,
                             }),
                             stroke: new Stroke({
                                 color: '#fff',
@@ -280,7 +281,7 @@ export class Digitizing {
                     scale: featureTextScale,
                     overflow: true,
                     fill: new Fill({
-                        color: '#000',
+                        color: feature.get('color') || this._drawColor,
                     }),
                     stroke: new Stroke({
                         color: '#fff',
@@ -657,7 +658,7 @@ export class Digitizing {
                             text: new Text({
                                 text: lizDict['digitizing.toolbar.newText'],
                                 fill: new Fill({
-                                    color: '#000',
+                                    color: this._drawColor,
                                 }),
                                 stroke: new Stroke({
                                     color: '#fff',
@@ -1258,6 +1259,7 @@ export class Digitizing {
      */
     set hasMeasureVisible(visible) {
         this._hasMeasureVisible = visible;
+        localStorage.setItem(this._repoAndProjectString + '_hasMeasureVisible', String(visible));
         for (const overlays of this._measureTooltips) {
             overlays[0].getElement().classList.toggle('hide', !visible);
             overlays[1].getElement().classList.toggle('hide', !visible);
@@ -1573,22 +1575,41 @@ export class Digitizing {
         if (geomType === 'Polygon') {
             // Close LinearRing to get its perimeter
             const perimeterCoords = Array.from(coords);
-            perimeterCoords.push(Array.from(coords[0]));
-            let totalTooltipContent = this.formatLength(new Polygon([perimeterCoords]));
+            const first = perimeterCoords[0];
+            const last = perimeterCoords[perimeterCoords.length - 1];
+            if (first[0] !== last[0] || first[1] !== last[1]) {
+                perimeterCoords.push(Array.from(first));
+            }
+            const lineGeom = new LineString(perimeterCoords);
+            if (this.getProjectedLength(lineGeom) === 0) {
+                overlay.getElement().classList.add('hide');
+                return;
+            }
+            overlay.getElement().classList.toggle('hide', !this._hasMeasureVisible);
+            let totalTooltipContent = this.formatLength(lineGeom);
             totalTooltipContent += '<br>' + this.formatArea(geom);
 
             overlay.getElement().innerHTML = totalTooltipContent;
             overlay.setPosition(geom.getInteriorPoint().getCoordinates());
-        } else if(geomType == 'Circle') {
+        } else if (geomType == 'Circle') {
+            if (geom.getRadius() === 0) {
+                overlay.getElement().classList.add('hide');
+                return;
+            }
+            overlay.getElement().classList.toggle('hide', !this._hasMeasureVisible);
             // get polygon from circular geometry by approximating the circle with a 128-sided polygon
-            let circularGeom = fromCircle(geom,128);
+            let circularGeom = fromCircle(geom, 128);
             let totalTooltipContent = this.formatLength(new LineString([coords[0], coords[1]]));
             totalTooltipContent += '<br>' + this.formatArea(circularGeom);
 
             overlay.getElement().innerHTML = totalTooltipContent;
             overlay.setPosition(circularGeom.getInteriorPoint().getCoordinates());
-        }
-        else {
+        } else {
+            if (this.getProjectedLength(geom) === 0) {
+                overlay.getElement().classList.add('hide');
+                return;
+            }
+            overlay.getElement().classList.toggle('hide', !this._hasMeasureVisible);
             overlay.getElement().innerHTML = this.formatLength(geom);
             overlay.setPosition(geom.getCoordinateAt(0.5));
         }
@@ -1655,7 +1676,9 @@ export class Digitizing {
             const geom = e.target;
             this._setTooltipContentByGeom(geom);
         });
-        // make measure tooltip static and hidden
+        // remove unused segment tooltip and restore static total tooltip visibility
+        this._segmentMeasureTooltipElement?.remove();
+        this._segmentMeasureTooltipElement = null;
         this._totalMeasureTooltipElement.className = 'ol-tooltip ol-tooltip-static';
         this._totalMeasureTooltipElement.classList.toggle('hide', !this._hasMeasureVisible);
 
@@ -1671,7 +1694,7 @@ export class Digitizing {
         if (geom instanceof Polygon) {
             this._updateTotalMeasureTooltip(geom.getCoordinates()[0], geom, 'Polygon', geom.get('totalOverlay'));
         } else if (geom instanceof LineString) {
-            this._updateTotalMeasureTooltip(geom.getCoordinates(), geom, 'Linestring', geom.get('totalOverlay'));
+            this._updateTotalMeasureTooltip(geom.getCoordinates(), geom, 'LineString', geom.get('totalOverlay'));
         } else if ( geom instanceof CircleGeom) {
             this._updateTotalMeasureTooltip(
                 [geom.getFirstCoordinate(), geom.getLastCoordinate()], geom, 'Circle', geom.get('totalOverlay')
@@ -1931,13 +1954,21 @@ export class Digitizing {
                             type: geomType,
                             color: feature.get('color'),
                             center: feature.getGeometry().getCenter(),
-                            radius: feature.getGeometry().getRadius()
+                            radius: feature.getGeometry().getRadius(),
+                            text: feature.get('text'),
+                            mode: feature.get('mode'),
+                            rotation: feature.get('rotation'),
+                            scale: feature.get('scale')
                         });
                     } else {
                         savedFeatures.push({
                             type: geomType,
                             color: feature.get('color'),
-                            coords: feature.getGeometry().getCoordinates()
+                            coords: feature.getGeometry().getCoordinates(),
+                            text: feature.get('text'),
+                            mode: feature.get('mode'),
+                            rotation: feature.get('rotation'),
+                            scale: feature.get('scale')
                         });
                     }
                 }
@@ -1997,6 +2028,20 @@ export class Digitizing {
                         // init measure tooltip
                         this._initMeasureTooltipOnLoadedFeatures(loadedFeature.getGeometry());
                         loadedFeature.set('color', feature.color);
+                        // Restore text and style attributes (only set if defined, to keep
+                        // backward compatibility with data saved by older versions)
+                        if (feature.text !== undefined) {
+                            loadedFeature.set('text', feature.text);
+                        }
+                        if (feature.mode !== undefined) {
+                            loadedFeature.set('mode', feature.mode);
+                        }
+                        if (feature.rotation !== undefined) {
+                            loadedFeature.set('rotation', feature.rotation);
+                        }
+                        if (feature.scale !== undefined) {
+                            loadedFeature.set('scale', feature.scale);
+                        }
                         loadedFeatures.push(loadedFeature);
                     }
                 }
