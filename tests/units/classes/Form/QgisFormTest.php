@@ -93,7 +93,15 @@ class dummyFormForDefaults
         return isset($this->controls[$ref]) ? $this->controls[$ref] : null;
     }
 
-    public function addControl() {}
+    public function getControls()
+    {
+        return $this->controls;
+    }
+
+    public function addControl($control)
+    {
+        $this->controls[$control->ref] = $control;
+    }
 
     public function setReadOnly() {}
 
@@ -727,6 +735,52 @@ class QgisFormTest extends TestCase
 
         // 'foo' was already 'manual' — it must not be overwritten
         $this->assertEquals('manual', $form->getData('foo'));
+    }
+
+    public static function getDefaultExpressionsWithoutControl()
+    {
+        return array(
+            'field not exposed via WFS' => array('created'),
+            'control with an escaped name' => array('updated at'),
+        );
+    }
+
+    /**
+     * The default value expression of a field without a control of the same name
+     * must not prevent the form from being opened and saved.
+     *
+     * @param string $fieldName
+     */
+    #[DataProvider('getDefaultExpressionsWithoutControl')]
+    public function testDefaultExpressionOfFieldWithoutControl($fieldName): void
+    {
+        $textField = (object) array('autoIncrement' => false, 'notNull' => false, 'type' => 'text', 'hasDefault' => false);
+        $layer = $this->setUpEnv('test', 'no-control', array(
+            'pkuid' => (object) array('autoIncrement' => true, 'type' => 'float', 'hasDefault' => false),
+            'label' => $textField,
+            'updated at' => $textField,
+        ));
+        $layer->setDefaultValues(array($fieldName => 'now()', 'label' => '"pkuid" || \' tree\''));
+
+        // A real jForms object: unlike the stubs, setData() throws an exception for an unknown control
+        $form = new class('test~dummy', new jFormsDataContainer('test~dummy', null)) extends jFormsBase {};
+
+        $reflection = new ReflectionClass(QgisForm2ForTests::class);
+
+        /** @var QgisForm2ForTests $qgisForm */
+        $qgisForm = $reflection->newInstanceWithoutConstructor();
+        $qgisForm->evaluateExpressionReturn = (object) array($fieldName => '2026-01-01', 'label' => '1 tree');
+        $qgisForm->__construct($layer, $form, null, false, $this->appContext);
+        $this->assertNull($form->getControl($fieldName));
+
+        // At form open
+        $qgisForm->setFormDataFromDefault();
+        $this->assertEquals('1 tree', $form->getData('label'), 'Other fields keep their default value');
+
+        // Before save
+        $form->setData('label', '');
+        $this->assertEquals(array('label'), $qgisForm->applyDynamicDefaultsBeforeSave());
+        $this->assertEquals('1 tree', $form->getData('label'));
     }
 
     public function testGetUploadFieldNames(): void
