@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<qgis version="3.28.0" projectname="parent">
+  <title>Parent project</title>
+  <projectCrs>
+    <spatialrefsys>
+      <authid>EPSG:4326</authid>
+      <proj4>+proj=longlat +datum=WGS84 +no_defs</proj4>
+    </spatialrefsys>
+  </projectCrs>
+  <properties/>
+  <layer-tree-group>
+    <customproperties/>
+  </layer-tree-group>
+  <projectlayers>
+    <maplayer type="vector">
+      <id>openfreemap_layer</id>
+      <datasource>layer</datasource>
+      <shortname>OpenFreeMap_Positron_2</shortname>
+      <layername>OpenFreeMap Positron 2</layername>
+      <srs>
+        <spatialrefsys>
+          <authid>EPSG:4326</authid>
+          <proj4>+proj=longlat +datum=WGS84 +no_defs</proj4>
+        </spatialrefsys>
+      </srs>
+      <provider>ogr</provider>
+      <map-layer-style-manager current="default"/>
+    </maplayer>
+  </projectlayers>
+</qgis>

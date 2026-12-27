@@ -506,12 +506,16 @@ class QgisProjectTest extends TestCase
     public static function getShortNamesData()
     {
         $dir = __DIR__.'/Ressources/Projs/';
+        $embeddedDir = __DIR__.'/Ressources/shortname_embedded/';
 
         return array(
             array($dir.'test_project.qgs', 'testlayer', 'layer_with_short_name'),
             array($dir.'Project1.qgs', 'points', 'PointsLayerShortName'),
             array($dir.'test_project_use_layer_ids.qgs', 'testlayer', 'layer_with_short_name'),
             array($dir.'test_project_use_layer_ids.qgs', 'wrong_layer_name', null),
+            array($embeddedDir.'child.qgs', 'OpenFreeMap Positron 2', 'OpenFreeMap_Positron_2'),
+            array($embeddedDir.'child_without_shortname.qgs', 'OpenFreeMap Positron 2', null),
+            array($embeddedDir.'child_parent_missing.qgs', 'OpenFreeMap Positron 2', null),
         );
     }
 
