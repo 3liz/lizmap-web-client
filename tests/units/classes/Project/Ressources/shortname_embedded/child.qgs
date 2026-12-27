@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<qgis version="3.28.0" projectname="child">
+  <title>Child project</title>
+  <projectCrs>
+    <spatialrefsys>
+      <authid>EPSG:4326</authid>
+      <proj4>+proj=longlat +datum=WGS84 +no_defs</proj4>
+    </spatialrefsys>
+  </projectCrs>
+  <properties/>
+  <layer-tree-group>
+    <customproperties/>
+  </layer-tree-group>
+  <projectlayers>
+    <maplayer id="openfreemap_layer" embedded="1" project="./parent_with_shortname.qgs"/>
+  </projectlayers>
+</qgis>
