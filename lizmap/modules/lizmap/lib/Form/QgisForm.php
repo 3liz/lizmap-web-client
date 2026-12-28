@@ -768,7 +768,9 @@ class QgisForm implements QgisFormControlsInterface
         foreach ($exprDefaults as $ref => $value) {
             // setData() throws an exception when the control does not exist, which
             // happens when the field is not exposed via WFS
-            if (!array_key_exists($ref, $form->getControls())) {
+            /** @var null|\jFormsControl $ctrl */
+            $ctrl = $form->getControl($ref);
+            if ($ctrl === null) {
                 continue;
             }
             $cur = $form->getData($ref);
@@ -804,9 +806,9 @@ class QgisForm implements QgisFormControlsInterface
 
         $applied = array();
         foreach ($evaluated as $ref => $value) {
-            // The control does not exist under the name of the field when this name
-            // is escaped, see escapeFieldName()
-            if (!array_key_exists($ref, $form->getControls())) {
+            /** @var null|\jFormsControl $ctrl */
+            $ctrl = $form->getControl($ref);
+            if ($ctrl === null) {
                 continue;
             }
 

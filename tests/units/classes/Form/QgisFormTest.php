@@ -93,11 +93,6 @@ class dummyFormForDefaults
         return isset($this->controls[$ref]) ? $this->controls[$ref] : null;
     }
 
-    public function getControls()
-    {
-        return $this->controls;
-    }
-
     public function addControl($control)
     {
         $this->controls[$control->ref] = $control;
