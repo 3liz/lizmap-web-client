@@ -8,6 +8,10 @@ with some extra keywords: backend, tests, test, translation, funders, important
 
 ## Unreleased
 
+### Funders
+
+* **[Klein und Leber GbR](https://www.gisgeometer.de/)** with @meyerlor
+
 ### Security
 
 * Fix regressions on rights checks on some admin pages. It was possible to access to some admin pages even if you didn't have rights.
@@ -18,6 +22,7 @@ with some extra keywords: backend, tests, test, translation, funders, important
 * Read the short name of embedded layers from the parent project #7705⁠ fixes #7255
 * Admin: restore the top margin of the login form #7707 fixes #7704
 * Edition form fails to load when a field with a default value expression is not exposed via WFS #7703 fixes #7698
+* Print measure labels of drawn geometries #7490 fixes #7427
 
 ### Backend
 
