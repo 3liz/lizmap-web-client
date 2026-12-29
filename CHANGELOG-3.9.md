@@ -7,6 +7,10 @@ with some extra keywords: backend, tests, test, translation, funders, important
 -->
 
 ## Unreleased
+ 
+### Security
+
+Fix regressions on rights checks on some admin pages. It was possible to access to some admin pages even if you didn't have rights.
 
 ### Fixed
 
@@ -15,7 +19,7 @@ with some extra keywords: backend, tests, test, translation, funders, important
 
 ### Backend
 
-* Upgrade Jelix to version 1.8.33
+* Upgrade Jelix to version 1.8.35
 
 ## 3.9.14 - 2026-12-18
 
