@@ -766,6 +766,13 @@ class QgisForm implements QgisFormControlsInterface
         // DB defaults (above) win; expressions only fill what remains unset.
         $exprDefaults = $this->evaluateDefaultExpressions($this->collectDynamicExpressions());
         foreach ($exprDefaults as $ref => $value) {
+            // setData() throws an exception when the control does not exist, which
+            // happens when the field is not exposed via WFS
+            /** @var null|\jFormsControl $ctrl */
+            $ctrl = $form->getControl($ref);
+            if ($ctrl === null) {
+                continue;
+            }
             $cur = $form->getData($ref);
             if ($cur === '' || $cur === array()) {
                 $form->setData($ref, $this->formValueFromExpressionResult($ref, $value));
@@ -799,6 +806,12 @@ class QgisForm implements QgisFormControlsInterface
 
         $applied = array();
         foreach ($evaluated as $ref => $value) {
+            /** @var null|\jFormsControl $ctrl */
+            $ctrl = $form->getControl($ref);
+            if ($ctrl === null) {
+                continue;
+            }
+
             $applyOnUpdate = isset($this->defaultApplyOnUpdateMap[$ref])
                 && $this->defaultApplyOnUpdateMap[$ref] === true;
 
