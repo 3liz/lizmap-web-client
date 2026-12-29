@@ -20,6 +20,11 @@
         <help locale="admin~admin.form.admin_services.projectSwitcher.help"/>
     </menulist>
 
+    <input ref="projectFilterMinProjects" type="integer" required="false" defaultvalue="0" minvalue="0" maxvalue="1000">
+        <label locale="admin~admin.form.admin_services.projectFilterMinProjects.label"/>
+        <help locale="admin~admin.form.admin_services.projectFilterMinProjects.help"/>
+    </input>
+
     <input ref="googleTag" type="string" pattern="/^G-\w+$/">
         <label locale="admin~admin.form.admin_services.googleTag.label"/>
         <help locale="admin~admin.form.admin_services.googleTag.help"/>

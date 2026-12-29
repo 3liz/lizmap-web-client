@@ -43,6 +43,7 @@ class lizmapServices
         'defaultProject',
         'onlyMaps',
         'projectSwitcher',
+        'projectFilterMinProjects',
         'rootRepositories',
         'qgisProjectsPrivateDataFolder',
         'relativeWMSPath',
@@ -229,6 +230,15 @@ class lizmapServices
      * Show projects switcher in maps page.
      */
     public $projectSwitcher = '';
+
+    /**
+     * Minimum number of projects visible to the current user from which
+     * the project filter is displayed on the projects page.
+     * 0 or 1: the filter is always displayed when there is at least one project.
+     *
+     * @var int
+     */
+    public $projectFilterMinProjects = 0;
 
     /**
      * Display all project in maps.

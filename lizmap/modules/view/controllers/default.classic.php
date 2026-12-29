@@ -107,6 +107,7 @@ class defaultCtrl extends jController
         $rep->body->assign('isConnected', jAuth::isConnected());
         $rep->body->assign('user', jAuth::getUserSession());
         $rep->body->assign('allowUserAccountRequests', $services->allowUserAccountRequests);
+        $rep->body->assign('projectFilterMinProjects', max(0, intval($services->projectFilterMinProjects)));
 
         // Add Google Analytics ID
         if ($services->googleTag != '' && preg_match('/^G-\w+$/', $services->googleTag) == 1) {

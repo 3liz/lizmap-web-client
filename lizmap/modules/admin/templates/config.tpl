@@ -16,7 +16,7 @@
         <section class="admin-section card">
             <h2 class="card-header">{@admin~admin.configuration.services.section.interface.label@}</h2>
             <table class="table services-table">
-                {formcontrols array('appName', 'onlyMaps', 'projectSwitcher', 'googleTag')}
+                {formcontrols array('appName', 'onlyMaps', 'projectSwitcher', 'projectFilterMinProjects', 'googleTag')}
                     <tr>
                         <th>{ctrl_label}</th><td>{ctrl_value}</td>
                     </tr>
