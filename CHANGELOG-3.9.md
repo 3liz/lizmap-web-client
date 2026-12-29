@@ -8,6 +8,11 @@ with some extra keywords: backend, tests, test, translation, funders, important
 
 ## Unreleased
 
+### Fixed
+
+* Mark QGIS Server requests coming from console commands #7701 fixes #7694
+* Read the short name of embedded layers from the parent project #7705⁠ fixes #7255
+
 ### Backend
 
 * Upgrade Jelix to version 1.8.33
