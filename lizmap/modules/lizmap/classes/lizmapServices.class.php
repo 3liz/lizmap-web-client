@@ -234,11 +234,11 @@ class lizmapServices
     /**
      * Minimum number of projects visible to the current user from which
      * the project filter is displayed on the projects page.
-     * 0 or 1: the filter is always displayed when there is at least one project.
+     * Empty, 0 or 1: the filter is always displayed when there is at least one project.
      *
-     * @var int
+     * @var int|string
      */
-    public $projectFilterMinProjects = 0;
+    public $projectFilterMinProjects = '';
 
     /**
      * Display all project in maps.
