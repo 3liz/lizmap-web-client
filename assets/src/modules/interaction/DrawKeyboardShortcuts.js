@@ -8,7 +8,7 @@
 /**
  * Keyboard shortcuts available while a geometry is being drawn.
  * Each key is mapped to the name of an OpenLayers Draw interaction method.
- * @type {Readonly<{[key: string]: string}>}
+ * @type {Object<string, string>}
  */
 export const DRAW_KEYBOARD_SHORTCUTS = Object.freeze({
     Backspace: 'removeLastPoint',
