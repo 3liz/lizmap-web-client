@@ -482,6 +482,12 @@ class QgisProject
 
         $project = Qgis\ProjectInfo::fromQgisPath($this->path);
         foreach ($project->projectlayers as $layer) {
+            if ($layer->embedded) {
+                if (!$layer->getEmbeddedProjectFullPath($this->path)) {
+                    continue;
+                }
+                $layer = $layer->getEmbeddedLayer($this->path);
+            }
             if (!isset($layer->shortname)) {
                 continue;
             }
