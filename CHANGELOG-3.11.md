@@ -10,6 +10,8 @@ with some extra keywords: backend, tests, test, translation, funders, important
 
 ### Funders
 
+* **[SMAVD](https://www.smavd.org/)**
+
 ### Important
 
 ### Breaking changes
