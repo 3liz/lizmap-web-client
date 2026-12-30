@@ -22,14 +22,14 @@ export default class GeometryCopyHandler {
     /**
      * Create the geometry copy handler
      * @param {object}  map     - The Lizmap map, an OpenLayers 10 map
-     * @param {object}  ol2Map  - The OpenLayers 2 map, receiving the clicks while editing
      * @param {Edition} edition - The Lizmap edition instance
+     * @param {object}  ol2Map  - The OpenLayers 2 map, receiving the clicks while editing
      */
-    constructor(map, ol2Map, edition) {
-        this._map = ol2Map;
-        this._edition = edition;
+    constructor(map, edition, ol2Map) {
         this._active = false;
         this._featurePickerPopup = new FeaturePickerPopup(map);
+        this._edition = edition;
+        this._map = ol2Map;
 
         // Deactivate copy mode when the edition form is closed:
         // the edition does not resume a paused drawing once the form is closed
