@@ -6,9 +6,13 @@
  */
 
 const searchProjects = () => {
-    // Hide search if there are no projects
-    if (document.querySelectorAll("#content.container li .liz-project-title").length === 0) {
-        document.querySelector("#search").style.display = "none";
+    // Hide search if there are no projects, or fewer projects than the
+    // minimum set in the administration (projectFilterMinProjects)
+    const search = document.querySelector("#search");
+    const projectCount = document.querySelectorAll("#content.container li .liz-project-title").length;
+    const minProjects = parseInt(search.dataset.minProjects, 10) || 1;
+    if (projectCount === 0 || projectCount < minProjects) {
+        search.style.display = "none";
         return;
     }
 
