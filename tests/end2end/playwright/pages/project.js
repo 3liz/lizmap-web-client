@@ -268,6 +268,12 @@ export class ProjectPage extends BasePage {
             if (message.type() == 'log' && message.text().startsWith('JQMIGRATE: Migrate is installed')) {
                 return;
             }
+            // Default message from Proj4rs: Initialized proj4rs wasm module.
+            // Do not stored it
+            if (message.type() == 'info' && message.text().startsWith('Initialized proj4rs wasm module')) {
+                return;
+            }
+
             const location = message.location()
             logs.push({
                 type: message.type(),
