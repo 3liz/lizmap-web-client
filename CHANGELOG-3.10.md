@@ -27,6 +27,7 @@ with some extra keywords: backend, tests, test, translation, funders, important
 ### Backend
 
 * Upgrade Jelix to version 1.8.35
+* Upgrade Proj4rs to version 0.3.2
 
 ## 3.10.1 - 2026-12-20
 
