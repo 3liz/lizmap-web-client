@@ -5,11 +5,14 @@
 ;list the different map services (servers, generic parameters, etc.)
 [services]
 ;URL to QGIS Server for OGC web services
-wmsServerURL="http://127.0.0.1/cgi-bin/qgis_mapserv.fcgi"
+wmsServerURL="http://127.0.0.1:7200/ows/"
+;With QGIS Server as FCGI:
+;wmsServerURL="http://127.0.0.1/cgi-bin/qgis_mapserv.fcgi"
 ;WMS subdomain URLs list (optional)
 wmsPublicUrlList=
 ;URL to the API exposed by the Lizmap plugin for QGIS Server if needed
-lizmapPluginAPIURL=
+;Leave it empty with QGIS Server as FCGI
+lizmapPluginAPIURL="http://127.0.0.1:7200/lizmap/"
 
 onlyMaps=0
 defaultRepository=
@@ -38,7 +41,7 @@ debugMode=0
 cacheRootDirectory="/tmp/"
 
 ; path to find repositories
-;rootRepositories="path"
+;rootRepositories="/srv/data"
 
 ; path to find the QGIS projects private data
 ; created by Lizmap or other tools, related to Qgis projects
