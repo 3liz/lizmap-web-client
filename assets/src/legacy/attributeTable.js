@@ -764,7 +764,8 @@ var lizAttributeTable = function() {
                         .click(function(){
                             var parentDir = $(this).parents('div.attribute-layer-main');
                             parentDir.find('div.attribute-layer-content').toggleClass('showChildren');
-                            parentDir.find('div.attribute-layer-child-content').toggle();
+                            // get only direct children
+                            parentDir.children('div.attribute-layer-child-content').toggle();
                             // Refresh parent table size
                             refreshDatatableSize('#attribute-layer-main-'+ cleanName);
                             return false;
