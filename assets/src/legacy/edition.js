@@ -2587,6 +2587,10 @@ var lizEdition = function() {
      * Geometries are exchanged as WKT, in the map projection.
      */
     const ol2EditionEngine = {
+        /**
+         * Get the geometry of the edited feature
+         * @returns {string|null} The geometry as WKT, null if there is no geometry
+         */
         getGeometryWKT: function() {
             var feature = editionLayer.getFeature();
             if (!feature || !feature.geometry) {
@@ -2595,6 +2599,11 @@ var lizEdition = function() {
             return feature.geometry.toString();
         },
 
+        /**
+         * Replace the geometry of the edited feature.
+         * The modify tool keeps its mode if it is active, otherwise the drawing ends and the modify tool is activated.
+         * @param {string} wkt - The geometry as WKT
+         */
         setGeometryWKT: function(wkt) {
             var geometry = OpenLayers.Geometry.fromWKT(wkt);
             if (!geometry || !editionLayer.ol || !editCtrls) {
@@ -2615,26 +2624,46 @@ var lizEdition = function() {
             }
         },
 
+        /**
+         * Is the drawing of a geometry active?
+         * @returns {boolean} true if the draw control is active
+         */
         isDrawing: function() {
             return !!(editionLayer.drawControl && editionLayer.drawControl.active);
         },
 
+        /**
+         * Is the modification of a geometry active?
+         * @returns {boolean} true if the modify control is active
+         */
         isModifying: function() {
             return !!(editCtrls && editCtrls.modify.active);
         },
 
+        /**
+         * Activate the draw control
+         */
         startDrawing: function() {
             if (editionLayer.drawControl) {
                 editionLayer.drawControl.activate();
             }
         },
 
+        /**
+         * Deactivate the draw control
+         */
         stopDrawing: function() {
             if (editionLayer.drawControl) {
                 editionLayer.drawControl.deactivate();
             }
         },
 
+        /**
+         * Add a vertex to the geometry being drawn.
+         * Without coordinates, the vertex is added at the position of the sketch point, which follows the cursor or the GPS.
+         * @param {number} [x] - The x coordinate, in the map projection
+         * @param {number} [y] - The y coordinate, in the map projection
+         */
         appendVertex: function(x, y) {
             var handler = editionLayer.drawControl ? editionLayer.drawControl.handler : null;
             // The point handler can not insert vertices
