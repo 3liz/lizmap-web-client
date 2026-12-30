@@ -201,6 +201,7 @@ var lizAttributeTable = function() {
                             const layerName = attributeLayersDic[cleanName];
                             if( !$('#nav-tab-attribute-layer-' + cleanName ).length ){
                                 addLayerDiv(layerName);
+                                updateCloseAllTabsButton();
                             }
 
                             const layerFilter = ( 'request_params' in config.layers[layerName] && config.layers[layerName]['request_params']['exp_filter'] ) ?
@@ -455,6 +456,29 @@ var lizAttributeTable = function() {
                 return null;
             }
 
+            /**
+             * Update visibility of the "close all attribute tabs" button
+             */
+            function updateCloseAllTabsButton() {
+                const openTabButtons = document.querySelectorAll(
+                    '#attributeLayers-tabs > li.nav-item > button[id^="nav-tab-attribute-layer-"]'
+                );
+                const closeAllItem = document.getElementById('nav-tab-attribute-close-all');
+                if (closeAllItem) {
+                    closeAllItem.classList.toggle('d-none', openTabButtons.length < 2);
+                }
+            }
+
+            document.getElementById('btn-close-all-attribute-tabs')?.addEventListener('click', () => {
+                document
+                    .querySelectorAll('#attributeLayers-tabs > li.nav-item > button[id^="nav-tab-attribute-layer-"]')
+                    .forEach((tabButton) => {
+                        tabButton._closeAttributeTab?.();
+                    });
+                bootstrap.Tab.getOrCreateInstance(document.getElementById('nav-tab-attribute-summary')).show();
+                updateCloseAllTabsButton();
+            });
+            
             /**
              *
              * @param lname
@@ -746,18 +770,32 @@ var lizAttributeTable = function() {
                     }
                 }
 
-                $('.btn-close-attribute-tab').click(function(){
-                    // Remove listeners about enable/disable export button
+                const closeTab = function () {
                     if (attrLayerConfig.exportLimited) {
                         layerState.removeListener(layerSelectionChanged, 'layer.selection.changed');
                         layerState.removeListener(layerFilterChanged, 'layer.filter.changed');
                     }
-                    //there are multiple elements which has .closeTab icon so close the tab whose close icon is clicked
-                    var tabContentId = $(this).parent().attr("data-bs-target");
-                    $(this).parent().parent().remove(); //remove li of tab
-                    bootstrap.Tab.getInstance(document.getElementById('nav-tab-attribute-summary')).show(); // Select first tab
-                    $(tabContentId).remove(); //remove respective tab content
-                });
+                    const tabButton = document.getElementById('nav-tab-attribute-layer-' + cleanName);
+                    if (!tabButton) {
+                        return;
+                    }
+                    const tabContentId = tabButton.getAttribute('data-bs-target');
+                    tabButton.parentElement.remove();
+                    if (tabContentId) {
+                        document.querySelector(tabContentId)?.remove();
+                    }
+                };
+
+                const tabButton = document.getElementById('nav-tab-attribute-layer-' + cleanName);
+                if (tabButton) {
+                    tabButton._closeAttributeTab = closeTab;
+                    tabButton.querySelector('.btn-close-attribute-tab')?.addEventListener('click', function (e) {
+                        e.stopPropagation();
+                        closeTab();
+                        bootstrap.Tab.getOrCreateInstance(document.getElementById('nav-tab-attribute-summary')).show();
+                        updateCloseAllTabsButton();
+                    });
+                }
 
                 if( childHtml ){
                     $('#attribute-layer-'+ cleanName + ' button.btn-toggle-children')

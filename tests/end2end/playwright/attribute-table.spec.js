@@ -93,6 +93,33 @@ test.describe('Attribute table @readonly', () => {
         await project.closeAttributeTable();
     });
 
+    test('Should show and use button to close all open attribute table tabs', async ({ page }) => {
+        const project = new ProjectPage(page, 'attribute_table');
+        await project.open();
+
+        const closeAllItem = page.locator('#nav-tab-attribute-close-all');
+        const closeAllButton = page.locator('#btn-close-all-attribute-tabs');
+        const openTabs = page.locator('#attributeLayers-tabs > li.nav-item > button[id^="nav-tab-attribute-layer-"]');
+
+        const firstRequest = await project.openAttributeTable('quartiers_shp');
+        responseExpect(await firstRequest.response()).toBeJson();
+        await expect(openTabs).toHaveCount(1);
+        await expect(closeAllItem).toHaveClass(/d-none/);
+
+        await page.locator('#nav-tab-attribute-summary').click();
+
+        const secondRequest = await project.openAttributeTable('Les_quartiers_a_Montpellier');
+        responseExpect(await secondRequest.response()).toBeJson();
+        await expect(openTabs).toHaveCount(2);
+        await expect(closeAllItem).not.toHaveClass(/d-none/);
+
+        await closeAllButton.click();
+
+        await expect(openTabs).toHaveCount(0);
+        await expect(closeAllItem).toHaveClass(/d-none/);
+        await expect(page.locator('#nav-tab-attribute-summary')).toHaveClass(/active/);
+    });
+    
     test('Should select / filter / refresh with map interaction', async ({ page }) => {
         const project = new ProjectPage(page, 'attribute_table');
         // Catch default GetMap
