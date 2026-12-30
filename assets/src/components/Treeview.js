@@ -10,6 +10,7 @@ import { mainLizmap, mainEventDispatcher } from '../modules/Globals.js';
 import { Utils } from '../modules/Utils.js';
 import { MapLayerLoadStatus } from '../modules/state/MapLayer.js';
 import { MEDIA_REGEX } from '../utils/Constants.js';
+import { buildRemoveLayerCacheUrl, clearLayerCacheFromMap } from '../modules/LayerCache.js';
 
 import { html, render } from 'lit-html';
 
@@ -128,7 +129,7 @@ export default class Treeview extends HTMLElement {
                         ${layer.layerConfig.cached
                             ? html`
                                 <a href="${this._createRemoveCacheLink(layer.name)}" target="_blank">
-                                    <i class="icon-remove-sign" title="${lizDict['tree.button.removeCache']}" @click=${event => this._removeCache(event)}></i>
+                                    <i class="icon-remove-sign" title="${lizDict['tree.button.removeCache']}" @click=${event => this._removeCache(event, layer.name)}></i>
                                 </a>`
                             : ''
                         }
@@ -172,7 +173,7 @@ export default class Treeview extends HTMLElement {
                         ${group.layerConfig.cached
                             ? html`
                                 <a href="${this._createRemoveCacheLink(group.name)}" target="_blank">
-                                    <i class="icon-remove-sign" title="${lizDict['tree.button.removeCache']}" @click=${event => this._removeCache(event)}></i>
+                                    <i class="icon-remove-sign" title="${lizDict['tree.button.removeCache']}" @click=${event => this._removeCache(event, group.name)}></i>
                                 </a>`
                             : ''
                         }
@@ -338,16 +339,20 @@ export default class Treeview extends HTMLElement {
     }
 
     _createRemoveCacheLink(layerName) {
-        if(!globalThis['lizUrls'].removeCache){
-            return;
-        }
-        const removeCacheServerUrl = globalThis['lizUrls'].removeCache + '?' + new URLSearchParams(globalThis['lizUrls'].params);
-        return removeCacheServerUrl + '&layer=' + layerName;
+        return buildRemoveLayerCacheUrl(
+            globalThis['lizUrls']?.removeCache,
+            globalThis['lizUrls']?.params,
+            layerName
+        );
     }
 
-    _removeCache(event) {
-        if (! confirm(lizDict['tree.button.removeCache.confirmation'])){
-            event.preventDefault();
-        }
+    _removeCache(event, layerName) {
+        return clearLayerCacheFromMap({
+            event: event,
+            url: this._createRemoveCacheLink(layerName),
+            layerName: layerName,
+            addMessage: (message, type, close) => lizMap.addMessage(message, type, close),
+            dict: lizDict,
+        });
     }
 }
