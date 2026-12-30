@@ -210,7 +210,7 @@ export default class Geolocation {
     }
 
     getPositionInCRS(crs) {
-        if (crs === 'ESPG:4326') {
+        if (crs === 'EPSG:4326') {
             return this.position;
         } else {
             const position = this._geolocation.getPosition();
@@ -223,7 +223,7 @@ export default class Geolocation {
         return this._firstGeolocation;
     }
 
-    // Get position in GPS coordinates (ESPG:4326) with 6 decimals
+    // Get position in GPS coordinates (EPSG:4326) with 6 decimals
     get position() {
         if (!this.isTracking) {
             return undefined;
