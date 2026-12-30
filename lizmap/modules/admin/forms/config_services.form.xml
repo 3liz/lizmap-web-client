@@ -20,7 +20,7 @@
         <help locale="admin~admin.form.admin_services.projectSwitcher.help"/>
     </menulist>
 
-    <input ref="projectFilterMinProjects" type="integer" required="false" defaultvalue="0" minvalue="0" maxvalue="1000">
+    <input ref="projectFilterMinProjects" type="integer" required="false" defaultvalue="1" minvalue="1" maxvalue="1000">
         <label locale="admin~admin.form.admin_services.projectFilterMinProjects.label"/>
         <help locale="admin~admin.form.admin_services.projectFilterMinProjects.help"/>
     </input>
@@ -96,7 +96,7 @@
         <help locale="admin~admin.form.admin_services.cacheRedisPort.help"/>
     </input>
 
-    <input ref="cacheRedisDb" type="integer" defaultvalue="0" minvalue="0">
+    <input ref="cacheRedisDb" type="integer" defaultvalue="1" minvalue="1">
         <label locale="admin~admin.form.admin_services.cacheRedisDb.label"/>
         <help locale="admin~admin.form.admin_services.cacheRedisDb.help"/>
     </input>

@@ -234,11 +234,11 @@ class lizmapServices
     /**
      * Minimum number of projects visible to the current user from which
      * the project filter is displayed on the projects page.
-     * Empty, 0 or 1: the filter is always displayed when there is at least one project.
+     * Default 1: the filter is displayed as soon as there is at least one project.
      *
-     * @var int|string
+     * @var int
      */
-    public $projectFilterMinProjects = '';
+    public $projectFilterMinProjects = 1;
 
     /**
      * Display all project in maps.
@@ -472,6 +472,9 @@ class lizmapServices
                 $this->{$prop} = $readConfigPath['services'][$prop];
             }
         }
+
+        // Minimum number of projects to display the project filter: integer >= 1
+        $this->projectFilterMinProjects = max(1, (int) $this->projectFilterMinProjects);
 
         // Check log level property
         $this->checkLogLevel();

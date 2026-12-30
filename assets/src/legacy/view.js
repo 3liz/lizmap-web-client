@@ -10,7 +10,7 @@ const searchProjects = () => {
     // minimum set in the administration (projectFilterMinProjects)
     const search = document.querySelector("#search");
     const projectCount = document.querySelectorAll("#content.container li .liz-project-title").length;
-    const minProjects = parseInt(search.dataset.minProjects, 10) || 0;
+    const minProjects = parseInt(search.dataset.minProjects, 10) || 1;
     if (projectCount === 0 || projectCount < minProjects) {
         search.style.display = "none";
         return;
