@@ -33,6 +33,9 @@ test.describe('Projects page filter', () => {
     test('Administration: field, default, min, max and value on the projects page', {
         tag: '@write',
     }, async ({ page }) => {
+        // Several saves of the configuration form: more time than the default
+        test.slow();
+
         // Display of the configuration: new field with its default value
         await page.goto('/admin.php/admin/config', { waitUntil: 'domcontentloaded' });
         await expect(page.locator('th').filter({ hasText: FIELD_LABEL })).toBeVisible();

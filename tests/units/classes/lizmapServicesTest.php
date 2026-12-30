@@ -331,6 +331,7 @@ class lizmapServicesTest extends TestCase
             'cacheRedisHost',
             'cacheRedisPort',
             'logLevel',
+            'projectFilterMinProjects',
         );
 
         $testLizmapServices = new LizmapServices(
