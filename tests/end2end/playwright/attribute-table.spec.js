@@ -1509,6 +1509,48 @@ test.describe('Attribute table @readonly', () => {
         jsonResp = await extentResponse?.json();
         expect(JSON.stringify(jsonResp)).toMatch(/3.7401\d+,43.6334\d+,3.8385\d+,43.6670\d+/);
     })
+
+    test('Should hide/display children table', async ({ page }) => {
+        const layer_name = 'natural_areas';
+        const childTables = [
+            'natural_areas-birds',
+            'natural_areas-birds_spots',
+            'natural_areas-birds_spots',
+        ]
+
+        /**
+         * @returns {Promise<void>}
+         */
+        const checkChildTableVisibility = async () => {
+            for (const table of childTables){
+                await project.switchChildAttributeTable(table);
+                await expect(project.attributeTableHtml(table)).toBeVisible();
+            }
+        }
+        const project = new ProjectPage(page, 'n_to_m_relations');
+        await project.open();
+        await project.openAttributeTable(layer_name,true);
+
+        const datatablesRequestPromise = project.waitForDatatablesRequest();
+        // select a record on table to load children tables
+        await project.attributeTableHtml(layer_name).locator("tbody tr").nth(1).click();
+        const datatablesRequest = await datatablesRequestPromise;
+        const datatablesResponse = await datatablesRequest.response();
+        responseExpect(datatablesResponse).toBeJson();
+
+        // check children table visibility
+        await checkChildTableVisibility();
+
+        // hide children tables
+        await project.attributeTableActionBar(layer_name).locator('.btn-toggle-children').click();
+        // children table should be hidden
+        await expect(project.page.locator(`#attribute-layer-${layer_name} > .attribute-layer-child-content`)).toBeHidden();
+
+        // show children tables
+        await project.attributeTableActionBar(layer_name).locator('.btn-toggle-children').click();
+        // children table should be visible
+        await checkChildTableVisibility();
+    })
 });
 
 
