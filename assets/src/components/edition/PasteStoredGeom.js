@@ -10,6 +10,13 @@ import { mainLizmap, mainEventDispatcher } from '../../modules/Globals.js';
 import { html, render } from 'lit-html';
 
 /**
+ * The geometry types that can be pasted
+ * @constant
+ * @type {string[]}
+ */
+const PASTABLE_TYPES = ['Point', 'LineString', 'Polygon', 'MultiPoint', 'MultiLineString', 'MultiPolygon'];
+
+/**
  * Web component used to paste a geometry from featureStorage.
  * This is the original paste functionality that allows pasting
  * geometries copied from other tools (drawing, selection, popups, etc.).
@@ -19,12 +26,6 @@ import { html, render } from 'lit-html';
  * @augments HTMLElement
  */
 export default class PasteStoredGeom extends HTMLElement {
-    /**
-     * The geometry types that can be pasted
-     * @type {string[]}
-     */
-    static PASTABLE_TYPES = ['Point', 'LineString', 'Polygon', 'MultiPoint', 'MultiLineString', 'MultiPolygon'];
-
     constructor() {
         super();
     }
@@ -43,7 +44,7 @@ export default class PasteStoredGeom extends HTMLElement {
         }
 
         const geometry = features[0].getGeometry();
-        if(!geometry || !PasteStoredGeom.PASTABLE_TYPES.includes(geometry.getType())){
+        if(!geometry || !PASTABLE_TYPES.includes(geometry.getType())){
             lizMap.addMessage(lizDict['edition.error.incompatibleGeometry'] || 'Incompatible geometry type', 'error', true);
             return;
         }
