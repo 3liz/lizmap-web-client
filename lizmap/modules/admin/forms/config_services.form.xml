@@ -96,7 +96,7 @@
         <help locale="admin~admin.form.admin_services.cacheRedisPort.help"/>
     </input>
 
-    <input ref="cacheRedisDb" type="integer" defaultvalue="1" minvalue="1">
+    <input ref="cacheRedisDb" type="integer" defaultvalue="0" minvalue="0">
         <label locale="admin~admin.form.admin_services.cacheRedisDb.label"/>
         <help locale="admin~admin.form.admin_services.cacheRedisDb.help"/>
     </input>
