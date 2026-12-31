@@ -10,12 +10,18 @@ with some extra keywords: backend, tests, test, translation, funders, important
 
 ### Security
 
-Fix regressions on rights checks on some admin pages. It was possible to access to some admin pages even if you didn't have rights.
+* Fix regressions on rights checks on some admin pages. It was possible to access to some admin pages even if you didn't have rights.
 
 ### Fixed
 
 * Mark QGIS Server requests coming from console commands #7701 fixes #7694
 * Read the short name of embedded layers from the parent project #7705⁠ fixes #7255
+* Geolocation: typo in the EPSG:4326 code #7726
+* Use Py-QGIS-Server URLs by default in lizmapConfig.ini.php.dist #7730
+
+### Tests
+
+* Checking access to admin pages #7719
 
 ### Backend
 
