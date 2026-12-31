@@ -13,6 +13,7 @@ import { keyed } from 'lit-html/directives/keyed.js';
 import MaskLayer from '../modules/Mask.js';
 import { Utils } from '../modules/Utils.js';
 import { getPrintLayersParameters } from '../modules/PrintLayers.js';
+import { closestPrintScale } from '../modules/printScale.js';
 
 import WKT from 'ol/format/WKT.js';
 import { transformExtent, get as getProjection } from 'ol/proj.js';
@@ -206,12 +207,7 @@ export default class Print extends HTMLElement {
     _updateScaleFromResolution() {
         const metersPerUnit = mainLizmap.map.getView().getProjection().getMetersPerUnit();
         const mapScale = mainLizmap.map.getView().getResolution() * metersPerUnit * (1000 / 25.4) * ADJUSTED_DPI;
-        for (const printScale of this._printScales) {
-            if (mapScale > printScale) {
-                this._printScale = printScale;
-                return;
-            }
-        }
+        this._printScale = closestPrintScale(mapScale, this._printScales);
     }
 
     _launch(){
