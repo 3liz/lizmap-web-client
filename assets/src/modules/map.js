@@ -37,6 +37,7 @@ import { Vector as VectorLayer } from 'ol/layer.js';
 import DragZoom from 'ol/interaction/DragZoom.js';
 import { always } from 'ol/events/condition.js';
 import SingleWMSLayer from './SingleWMSLayer.js';
+import DrawKeyboardShortcuts from './interaction/DrawKeyboardShortcuts.js';
 
 /**
  * Class initializing Openlayers Map.
@@ -94,6 +95,9 @@ export default class map extends olMap {
         });
         this._dragZoom.setActive(false);
         this.addInteraction(this._dragZoom);
+
+        // Keyboard shortcuts while drawing (Backspace, Enter, Escape)
+        this._drawKeyboardShortcuts = new DrawKeyboardShortcuts(this);
 
         this._dispatchMapStateChanged = () => {
             const view = this.getView();

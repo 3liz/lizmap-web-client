@@ -28,6 +28,8 @@ with some extra keywords: backend, tests, test, translation, funders, important
 * **Panels**: a new location in place of the map, `main`, for the panels of the modules and scripts,
   with the `startupMainDock` option
 * Dataviz - Each trace can have its own name, unit, aggregation, value axis, and type to combine bars and lines in the same chart
+* **Draw**: keyboard shortcuts while drawing a line, a polygon or a circle, also with the measure and in the edition forms:
+  `Backspace` removes the last vertex, `Enter` finishes the drawing and `Escape` aborts it
 * Dataviz - Display the values of all the traces when hovering a bar or a scatter chart with several traces
 * Dataviz - Reverse the value axis of a trace, for example for rain bars hanging from the top
 
@@ -39,6 +41,7 @@ with some extra keywords: backend, tests, test, translation, funders, important
 
 ### Fixed
 
+* **Draw**: the measure tooltips of an aborted drawing are removed
 * Filter - Switching layer in the form filter panel no longer clears the filter applied to other layers (#6772)
 
 ### Backend

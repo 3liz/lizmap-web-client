@@ -689,6 +689,21 @@ export class Digitizing {
                     });
                 });
 
+                this._drawInteraction.on('drawabort', () => {
+                    // Remove the measure tooltips of the aborted sketch
+                    unByKey(this._listener);
+                    const measureTooltip = Array.from(this._measureTooltips).pop();
+                    if (measureTooltip) {
+                        this._map.removeOverlay(measureTooltip[0]);
+                        this._map.removeOverlay(measureTooltip[1]);
+                        this._measureTooltips.delete(measureTooltip);
+                    }
+                    this._segmentMeasureTooltipElement?.remove();
+                    this._totalMeasureTooltipElement?.remove();
+                    this._segmentMeasureTooltipElement = null;
+                    this._totalMeasureTooltipElement = null;
+                });
+
                 this._drawInteraction.on('drawend', event => {
                     const geom = event.feature.getGeometry();
 
