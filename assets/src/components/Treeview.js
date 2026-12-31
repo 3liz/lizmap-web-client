@@ -122,6 +122,10 @@ export default class Treeview extends HTMLElement {
                     <img class="legend" src="${layer.icon}">
                     <label for="node-${layer.name}" >${layer.layerConfig.title}</label>
                     <div class="layer-actions">
+                        ${layer.isFiltered
+                            ? html`<i class="icon-filter" title="${lizDict['tree.button.removeFilter']}" @click=${() => this._removeLayerFilter(layer.name)}></i>`
+                            : ''
+                        }
                         <a href="${this._createDocLink(layer.name)}" target="_blank" title="${lizDict['tree.button.link']}">
                             <i class="icon-share"></i>
                         </a>
@@ -335,6 +339,21 @@ export default class Treeview extends HTMLElement {
     _createDocLink(layerName) {
         let url = lizMap.config.layers?.[layerName]?.link;
         return this._createGetMediaLink(url);
+    }
+
+    _removeLayerFilter(layerName) {
+        // attributeTable.js removes the filter (and the cascaded children filters)
+        // but it is only loaded when the project has attribute layers
+        if (typeof lizMap.getAttributeFeatureData !== 'function') {
+            lizMap.deactivateMaplayerFilter(layerName);
+            lizMap.events.triggerEvent('layerFilterParamChanged', {
+                'featureType': layerName,
+                'filter': null,
+                'updateDrawing': false
+            });
+        }
+        // Let the other tools, e.g. the form filter, reset their state
+        lizMap.events.triggerEvent('layerfeatureremovefilter', { 'featureType': layerName });
     }
 
     _createRemoveCacheLink(layerName) {
