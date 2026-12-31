@@ -23,6 +23,13 @@ with some extra keywords: backend, tests, test, translation, funders, important
 * Admin: restore the top margin of the login form #7707 fixes #7704
 * Edition form fails to load when a field with a default value expression is not exposed via WFS #7703 fixes #7698
 * Print measure labels of drawn geometries #7490 fixes #7427
+* Geolocation: typo in the EPSG:4326 code #7726
+* Toggling the visibility of child tables affects the visibility of the child tables themselves #7724
+* Use Py-QGIS-Server URLs by default in lizmapConfig.ini.php.dist #7730
+
+### Tests
+
+* Checking access to admin pages #7719
 
 ### Backend
 
