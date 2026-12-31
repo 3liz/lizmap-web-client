@@ -22,6 +22,7 @@ export default class ExternalWms {
         this._layerBounds = {};
         this._layerLegends = {};
         this._layerClasses = {};
+        this._layerAbstracts = {};
         this._externalGroups = {};
         this._addedLayers = [];
     }
@@ -96,6 +97,7 @@ export default class ExternalWms {
         this._layerBounds = {};
         this._layerLegends = {};
         this._layerClasses = {};
+        this._layerAbstracts = {};
 
         let response;
         try {
@@ -217,6 +219,49 @@ export default class ExternalWms {
                 clsList.push({ title: cTitle, url: cHref });
             });
             this._layerClasses[name] = clsList;
+        }
+
+        const esc = (s) => s
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+        const safeUrl = (u) => (/^https?:\/\//i.test(u) ? esc(u) : '');
+        const nl2br = (s) => esc(s).replace(/\r?\n|\\r\\n|\\n/g, '<br>');
+
+        const parentLayer = layerNode.parentElement?.tagName === 'Layer'
+            ? layerNode.parentElement
+            : null;
+        const absText = layerNode.querySelector(':scope > Abstract')?.textContent.trim()
+            || parentLayer?.querySelector(':scope > Abstract')?.textContent.trim()
+            || '';
+        const attrNode = layerNode.querySelector(':scope > Attribution')
+            || parentLayer?.querySelector(':scope > Attribution')
+            || null;
+
+        const attrTitle = attrNode?.querySelector(':scope > Title')?.textContent.trim() || '';
+        const attrRes = attrNode?.querySelector(':scope > OnlineResource');
+        const attrHref = safeUrl(attrRes?.getAttribute('xlink:href') || attrRes?.getAttribute('href') || '');
+        const logoRes = attrNode?.querySelector(':scope > LogoURL > OnlineResource');
+        const logoHref = safeUrl(logoRes?.getAttribute('xlink:href') || logoRes?.getAttribute('href') || '');
+
+        const parts = [];
+        if (absText) {
+            parts.push(nl2br(absText));
+        }
+        if (logoHref) {
+            const img = `<img src="${logoHref}" alt="${esc(attrTitle)}" style="max-height:47px;margin-top:4px;">`;
+            parts.push(
+                attrHref
+                    ? `<a href="${attrHref}" target="_blank" rel="noopener noreferrer">${img}</a>`
+                    : img
+            );
+        }
+        if (attrTitle) {
+            parts.push(nl2br(attrTitle));
+        }
+        if (parts.length > 0) {
+            this._layerAbstracts[name] = parts.join('<br>');
         }
     }
 
@@ -354,11 +399,13 @@ export default class ExternalWms {
         grp.addOlLayer(title, olLayer);
 
         const bbox = this._layerBounds[layerId];
+        const absText = this._layerAbstracts[layerId];
         lizMap.config.layers[title] = {
             id: 'ext_' + title,
             name: title,
             title: title,
             type: 'layer',
+            ...(absText ? { abstract: `<p>${absText}</p>` } : {}),
             ...(bbox ? { extent: bbox.extent, crs: bbox.crs } : {})
         };
 
