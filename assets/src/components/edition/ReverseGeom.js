@@ -25,25 +25,32 @@ export default class reverseGeom extends HTMLElement {
     }
 
     _reverse(){
-        if (!mainLizmap.edition.modifyFeatureControl
-            || !mainLizmap.edition.modifyFeatureControl.active
-            || mainLizmap.edition.modifyFeatureControl.vertices.length == 0){
+        const edition = mainLizmap.edition;
+        const geometry = edition.geometry;
+        if (!geometry || edition.isDrawing) {
             return;
         }
 
-        const lonLat = [];
-
-        for (const vertice of mainLizmap.edition.modifyFeatureControl.vertices) {
-            lonLat.push([vertice.geometry.x, vertice.geometry.y]);
+        const coordinates = geometry.getCoordinates();
+        let reversedCoordinates;
+        switch (geometry.getType()) {
+            case 'LineString':
+                reversedCoordinates = coordinates.reverse();
+                break;
+            case 'MultiLineString':
+                reversedCoordinates = coordinates.reverse().map(line => line.reverse());
+                break;
+            case 'Polygon':
+                reversedCoordinates = coordinates.map(ring => ring.reverse());
+                break;
+            case 'MultiPolygon':
+                reversedCoordinates = coordinates.map(polygon => polygon.map(ring => ring.reverse()));
+                break;
+            default:
+                return;
         }
-
-        lonLat.reverse();
-
-        for (let index = 0; index < lonLat.length; index++) {
-            mainLizmap.edition.modifyFeatureControl.vertices[index].move(new OpenLayers.LonLat(lonLat[index][0], lonLat[index][1]));
-        }
-
-        mainLizmap.edition.modifyFeatureControl.layer.events.triggerEvent("featuremodified", { feature: mainLizmap.edition.modifyFeatureControl.feature });
+        geometry.setCoordinates(reversedCoordinates);
+        edition.setGeometry(geometry);
 
         // Tell user reverse is done
         lizMap.addMessage(lizDict['edition.revertgeom.success'], 'success', true).attr('id', 'lizmap-edition-message');
