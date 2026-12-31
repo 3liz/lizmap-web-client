@@ -7,11 +7,12 @@
 
 import { Utils } from './Utils.js';
 import { mainEventDispatcher } from '../modules/Globals.js';
-import Edition from './Edition.js';
+import Edition, { SnapIndicator } from './Edition.js';
 import { MapLayerLoadStatus, MapRootState } from './state/MapLayer.js';
 import { TreeRootState } from './state/LayerTree.js';
 import WFS from './WFS.js';
-import { WKT } from 'ol/format.js';
+import { GeoJSON } from 'ol/format.js';
+import { Vector as VectorSource } from 'ol/source.js';
 import { Feature } from 'ol';
 import { fromCircle } from 'ol/geom/Polygon.js';
 import {
@@ -60,34 +61,10 @@ export default class Snapping {
         this._snapOnDrawings = false;
         this._snapType = null;
 
-        // sketch geometry style when snapping to vertices/points
-        this._snapOnPointStyle = {
-            graphicName: "square",
-            pointRadius: 6,
-            fill:false,
-            strokeColor: "#FF7F00",
-            strokeWidth: 3
-        }
-
-        // sketch geometry style when snapping to segments edges
-        this._snapOnEdgeStyle = {
-            graphicName: "circle",
-            pointRadius: 6,
-            fill:false,
-            strokeColor: "#FF7F00",
-            strokeWidth: 3
-        }
-
-        // sketch geometry style when snapping to intersections
-        this._snapOnIntersectionStyle = {
-            graphicName: "cross",
-            pointRadius: 8,
-            rotation: 45,
-            fillColor: "#FF7F00",
-            strokeColor: "#FF7F00",
-            strokeWidth: 1,
-            strokeOpacity: 1
-        }
+        // The features to snap on are stored in OpenLayers 10 sources:
+        // the features of the snap layers, and the drawings (or their intersections)
+        this._snapSource = new VectorSource();
+        this._drawingsSnapSource = new VectorSource();
 
         // Create layer to store snap features
         const snapLayer = new OpenLayers.Layer.Vector('snaplayer', {
@@ -120,6 +97,11 @@ export default class Snapping {
         this._lizmap3.map.addLayer(this._snapDrawingsLayer);
         this._snapLayer = snapLayer;
 
+        // The edition still draws on the OpenLayers 2 map: copy the features
+        // of the OpenLayers 10 sources into the layers of the OpenLayers 2 snap controls.
+        this._bridgeSourceToOl2Layer(this._snapSource, snapLayer);
+        this._bridgeSourceToOl2Layer(this._drawingsSnapSource, this._snapDrawingsLayer, { digitizing: true });
+
         const snapControl = new OpenLayers.Control.Snapping({
             layer: this._edition.editLayer,
             targets: [{
@@ -146,37 +128,36 @@ export default class Snapping {
         this._lizmap3.controls['snapControl'] = snapControl;
         this._lizmap3.controls['snapDrawingsControl'] = this._snapDrawingsControl;
 
-        // register snap/unsnap event on both snapControl and snapDrawings control
+        // register snap/unsnap event on both snapControl and snapDrawings control,
+        // the edition shows the kind of snap on the sketch geometry
         // snap event on map features
         snapControl.events.register('snap', this, (e) => {
-            // The e.snapType property is used to set the style of the sketch geometry;
-            // for map elements, only snapping to edges/vertices is supported. In the future, with a newer version of OL 10,
-            // it will be possible to make improvements, as that version natively supports snapping to intersections.
-            this._edition.setOL2SketchGeometryStyle(e.snapType == 'edge' ? this._snapOnEdgeStyle : this._snapOnPointStyle);
+            // for map elements, only snapping to edges/vertices is supported.
+            this._edition.setSnapIndicator(e.snapType == 'edge' ? SnapIndicator.Edge : SnapIndicator.Vertex);
         })
 
         // unsnap on map features
         snapControl.events.register('unsnap',this, () => {
-            // setting the style to null to restore the default style of the sketch geometry
-            this._edition.setOL2SketchGeometryStyle(null);
+            // restore the default style of the sketch geometry
+            this._edition.setSnapIndicator(null);
         })
 
         // snap on drawings
         this._snapDrawingsControl.events.register('snap',this, (e) => {
             // In this case, the type of snap is determined by the custom component; therefore, we are fully aware of the
             // snapping functionality currently in use. Since OL2 does not support intersection, we can rely on the _snapType class property
-            // to set the correct style in the event of an intersection, and use e.snapType to distinguish between an edge and a vertex.
+            // to show an intersection, and use e.snapType to distinguish between an edge and a vertex.
             if(this._snapType == 'intersection'){
-                this._edition.setOL2SketchGeometryStyle(this._snapOnIntersectionStyle);
+                this._edition.setSnapIndicator(SnapIndicator.Intersection);
             } else {
-                this._edition.setOL2SketchGeometryStyle(e.snapType == 'edge' ? this._snapOnEdgeStyle : this._snapOnPointStyle);
+                this._edition.setSnapIndicator(e.snapType == 'edge' ? SnapIndicator.Edge : SnapIndicator.Vertex);
             }
         })
 
         // unsnap on drawings
         this._snapDrawingsControl.events.register('unsnap',this, () => {
-            // setting the style to null to restore the default style of the sketch geometry
-            this._edition.setOL2SketchGeometryStyle(null);
+            // restore the default style of the sketch geometry
+            this._edition.setSnapIndicator(null);
         })
 
         this._setSnapLayersRefreshable = () => {
@@ -316,8 +297,8 @@ export default class Snapping {
                 this._refreshTimeout = null;
                 this.active = false;
                 this._snapOnDrawings = false;
-                this._snapLayer.destroyFeatures();
-                this._snapDrawingsLayer.destroyFeatures();
+                this._snapSource.clear();
+                this._drawingsSnapSource.clear();
                 this.config = undefined;
 
                 // Remove listener to moveend event to layers visibility event
@@ -386,9 +367,44 @@ export default class Snapping {
         this._lizmap3.addMessage(msg, 'error', true, 7000);
     }
 
+    /**
+     * Copy the features added to an OpenLayers 10 source into an OpenLayers 2 layer,
+     * and empty the layer when the source is cleared.
+     * The features added in a row are copied at once.
+     * @param {VectorSource} source     - the OpenLayers 10 source
+     * @param {object}       ol2Layer   - the OpenLayers 2 vector layer
+     * @param {object}       attributes - attributes to set on the copied features
+     * @private
+     */
+    _bridgeSourceToOl2Layer(source, ol2Layer, attributes = {}) {
+        let pendingFeatures = [];
+        source.on('addfeature', (evt) => {
+            pendingFeatures.push(evt.feature);
+            if (pendingFeatures.length > 1) {
+                return;
+            }
+            queueMicrotask(() => {
+                if (pendingFeatures.length === 0) {
+                    return;
+                }
+                const geojson = new GeoJSON().writeFeaturesObject(pendingFeatures);
+                pendingFeatures = [];
+                const ol2Features = new OpenLayers.Format.GeoJSON({ ignoreExtraDims: true }).read(geojson);
+                for (const ol2Feature of ol2Features) {
+                    Object.assign(ol2Feature.attributes, attributes);
+                }
+                ol2Layer.addFeatures(ol2Features);
+            });
+        });
+        source.on('clear', () => {
+            pendingFeatures = [];
+            ol2Layer.destroyFeatures();
+        });
+    }
+
     getSnappingData () {
-        // Empty snapping layer first
-        this._snapLayer.destroyFeatures();
+        // Empty snapping source first
+        this._snapSource.clear();
 
         // Reset the once-per-refresh error notification flag so a new batch of
         // requests can re-surface a user-visible message if WFS still fails.
@@ -406,7 +422,7 @@ export default class Snapping {
         const mapProjection = this._lizmap3.map.getProjection();
         const mapExtent = this._restrictToMapExtent ? this._lizmap3.map.getExtent() : null;
         const wfs = new WFS();
-        const gFormat = new OpenLayers.Format.GeoJSON({ ignoreExtraDims: true });
+        const gFormat = new GeoJSON();
 
         for (const snapLayer of currentSnapLayers) {
             const layerConfigById = this._lizmap3.getLayerConfigById(snapLayer);
@@ -450,11 +466,11 @@ export default class Snapping {
                     return;
                 }
                 // Features are already in map projection — no client-side reprojection needed.
-                const tfeatures = gFormat.read({
+                const tfeatures = gFormat.readFeatures({
                     type: 'FeatureCollection',
                     features: data.features
                 });
-                this._snapLayer.addFeatures(tfeatures);
+                this._snapSource.addFeatures(tfeatures);
             }).catch(err => {
                 this._notifySnapWfsError(layerName, err);
             });
@@ -520,6 +536,7 @@ export default class Snapping {
      * @returns {void}
      */
     addSnapDigitizingFeatures(){
+        this._drawingsSnapSource.clear();
         if (this._digitizing.featureDrawn?.length && this._snapOnDrawings) {
             // transfrom Circe gometry in Polygon
             const transformedFeatures = this._digitizing.featureDrawn.map((f)=>{
@@ -535,24 +552,9 @@ export default class Snapping {
             const featuresForSnap = this._snapType == 'intersection' ?
                 Utils.calculateGeometriesIntersections(transformedFeatures) : transformedFeatures;
 
-            // trasform OL10 features to OL2 features
-            const ol2Features = featuresForSnap.map((f)=>{
-                const wktFormat = new WKT();
-                const wkt = wktFormat.writeFeature(f,{
-                    // digiting features are in map projection
-                    dataProjection: this._lizmap3.map.getProjection(),
-                    featureProjection: this._lizmap3.map.getProjection()
-                });
-
-                const wktParser = new OpenLayers.Format.WKT();
-                const wktOl2 = wktParser.read(wkt);
-                wktOl2.attributes.digitizing = true;
-
-                return wktOl2;
-            })
-
-            // add calculated features to snap on drawings layer
-            this._snapDrawingsLayer.addFeatures(ol2Features);
+            // add calculated features to snap on drawings source,
+            // digitizing features are in map projection
+            this._drawingsSnapSource.addFeatures(featuresForSnap);
 
             // dispatch event for external js customization purpose
             /**
@@ -563,11 +565,27 @@ export default class Snapping {
     }
 
     /**
-     * Empty snap on drawings layer
+     * Empty snap on drawings source
      * @returns {void}
      */
     removeSnapDigitizingFeatures(){
-        this._snapDrawingsLayer.destroyFeatures();
+        this._drawingsSnapSource.clear();
+    }
+
+    /**
+     * The features of the snap layers, in the map projection
+     * @type {VectorSource}
+     */
+    get snapSource() {
+        return this._snapSource;
+    }
+
+    /**
+     * The drawings, or their intersections, to snap on, in the map projection
+     * @type {VectorSource}
+     */
+    get drawingsSnapSource() {
+        return this._drawingsSnapSource;
     }
 
     get snapEnabled(){
@@ -598,6 +616,9 @@ export default class Snapping {
     }
 
     set active(active) {
+        if (active === this._active) {
+            return;
+        }
         this._active = active;
 
         // (de)activate snap control
