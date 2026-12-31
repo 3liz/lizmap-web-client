@@ -23,6 +23,7 @@ export default class ExternalWms {
         this._layerLegends = {};
         this._layerClasses = {};
         this._layerAbstracts = {};
+        this._layerLinks = {};
         this._externalGroups = {};
         this._addedLayers = [];
     }
@@ -98,6 +99,7 @@ export default class ExternalWms {
         this._layerLegends = {};
         this._layerClasses = {};
         this._layerAbstracts = {};
+        this._layerLinks = {};
 
         let response;
         try {
@@ -263,6 +265,13 @@ export default class ExternalWms {
         if (parts.length > 0) {
             this._layerAbstracts[name] = parts.join('<br>');
         }
+
+        const dataRes = layerNode.querySelector(':scope > DataURL > OnlineResource')
+            || parentLayer?.querySelector(':scope > DataURL > OnlineResource');
+        const dataHref = (dataRes?.getAttribute('xlink:href') || dataRes?.getAttribute('href') || '').trim();
+        if (/^https?:\/\//i.test(dataHref)) {
+            this._layerLinks[name] = dataHref;
+        }
     }
 
     /**
@@ -400,12 +409,14 @@ export default class ExternalWms {
 
         const bbox = this._layerBounds[layerId];
         const absText = this._layerAbstracts[layerId];
+        const docLink = this._layerLinks[layerId];
         lizMap.config.layers[title] = {
             id: 'ext_' + title,
             name: title,
             title: title,
             type: 'layer',
             ...(absText ? { abstract: `<p>${absText}</p>` } : {}),
+            ...(docLink ? { link: docLink } : {}),
             ...(bbox ? { extent: bbox.extent, crs: bbox.crs } : {})
         };
 
