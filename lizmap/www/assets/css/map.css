@@ -2963,6 +2963,24 @@ lizmap-mouse-position > div.coords-unit > select{
   overflow: auto;
 }
 
+/* Size the child menu against the toolbar instead of its toggle button. */
+#liz_layer_popup_contentDiv .feature-toolbar {
+  position: relative;
+}
+
+#liz_layer_popup_contentDiv .feature-create-child {
+  position: static;
+}
+
+#liz_layer_popup_contentDiv .feature-create-child .dropdown-menu {
+  max-width: 100%;
+}
+
+#liz_layer_popup_contentDiv .feature-create-child .dropdown-item {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 #popupcontent .lizmapPopupDiv{
   margin: 10px !important;
   margin-bottom: 20px !important;
