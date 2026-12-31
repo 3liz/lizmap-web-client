@@ -1,5 +1,6 @@
 <div id="switcher-layers-container" class="switcher">
     <div id="switcher-layers-actions">
+        <lizmap-external-wms></lizmap-external-wms>
         <button class="btn btn-sm" id="layers-unfold-all" title="{@view~map.switcher.layers.expand.title@}"><i class=
         "icon-resize-full icon-white"></i></button>
         <button class="btn btn-sm" id="layers-fold-all" title="{@view~map.switcher.layers.collapse.title@}"><i class=
