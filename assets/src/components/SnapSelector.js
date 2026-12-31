@@ -3,17 +3,17 @@ import { html, render, TemplateResult, RootPart } from 'lit-html';
 import { createEnum } from '../modules/utils/Enums.js';
 
 /**
- * Enum for snap type
+ * What the drawings are snapped to
  * @enum {string}
- * @property {string} NO_SNAP       - no snap selected
- * @property {string} VERTEX        - snap to vertex and lines
- * @property {string} INTERSECTION  - snap to intersection
+ * @property {string} None                - no snap selected
+ * @property {string} VerticesAndSegments - the vertices and the segments of the drawings
+ * @property {string} Intersections       - the intersections of the drawings
  */
-const FeatureSnapType = createEnum({
-    'NO_SNAP':'nosnap',
-    'VERTEX':'vertex',
-    'INTERSECTION':'intersection'
-})
+export const DrawingSnapMode = createEnum({
+    'None': 'nosnap',
+    'VerticesAndSegments': 'vertex',
+    'Intersections': 'intersection',
+});
 
 /**
  * @class
@@ -29,7 +29,7 @@ export default class SnapSelector extends HTMLElement {
 
     /**
      * Type of snap selected
-     * @type {FeatureSnapType}
+     * @type {DrawingSnapMode}
      */
     _snapSelected;
 
@@ -42,7 +42,7 @@ export default class SnapSelector extends HTMLElement {
     constructor(){
         super();
         this._componentTitle = 'Activate snap';
-        this._snapSelected = FeatureSnapType.NO_SNAP;
+        this._snapSelected = DrawingSnapMode.None;
         this._snapActive = false;
 
         this._mainTemplate = () =>{
@@ -64,14 +64,14 @@ export default class SnapSelector extends HTMLElement {
                     <ul class="dropdown-menu">
                         <li data-bs-toggle="tooltip"
                             @click=${(e)=>this._selectSnap(e.currentTarget.dataset.value)}
-                            class="snap-selector-vertex btn ${this.snapSelected === FeatureSnapType.VERTEX ? 'active btn-primary' :''}"
-                            data-value="${FeatureSnapType.VERTEX}" data-bs-title="${lizDict['snapping.selector.vertex.label']}">
+                            class="snap-selector-vertex btn ${this.snapSelected === DrawingSnapMode.VerticesAndSegments ? 'active btn-primary' :''}"
+                            data-value="${DrawingSnapMode.VerticesAndSegments}" data-bs-title="${lizDict['snapping.selector.vertex.label']}">
                             ${this.vertexSvg}
                         </li>
                         <li data-bs-toggle="tooltip"
                             @click=${(e)=>this._selectSnap(e.currentTarget.dataset.value)}
-                            class="snap-selector-intersection btn ${this.snapSelected === FeatureSnapType.INTERSECTION ? 'active btn-primary' :''}"
-                            data-value="${FeatureSnapType.INTERSECTION}" data-bs-title="${lizDict['snapping.selector.intersections.label']}">
+                            class="snap-selector-intersection btn ${this.snapSelected === DrawingSnapMode.Intersections ? 'active btn-primary' :''}"
+                            data-value="${DrawingSnapMode.Intersections}" data-bs-title="${lizDict['snapping.selector.intersections.label']}">
                             ${this.intersectionSvg}
                         </li>
                     </ul>
@@ -85,9 +85,9 @@ export default class SnapSelector extends HTMLElement {
      * @returns {TemplateResult} - the svg icon
      */
     getSelectedSnapIcon(){
-        if (this.snapSelected == FeatureSnapType.VERTEX) {
+        if (this.snapSelected == DrawingSnapMode.VerticesAndSegments) {
             return this.vertexSvg;
-        } else if (this.snapSelected == FeatureSnapType.INTERSECTION) {
+        } else if (this.snapSelected == DrawingSnapMode.Intersections) {
             return this.intersectionSvg;
         }
         return this.noSnapSvg;
@@ -139,7 +139,7 @@ export default class SnapSelector extends HTMLElement {
 
     /**
      * The current snap type
-     * @type {FeatureSnapType}
+     * @type {DrawingSnapMode}
      */
     get snapSelected(){
         return this._snapSelected;
@@ -147,7 +147,7 @@ export default class SnapSelector extends HTMLElement {
 
     /**
      * Setting the current snap type
-     * @param {FeatureSnapType} snap - the snap type selected
+     * @param {DrawingSnapMode} snap - the snap type selected
      */
     set snapSelected(snap){
         this._snapSelected = snap
@@ -167,7 +167,7 @@ export default class SnapSelector extends HTMLElement {
          * @event lizmapSnapSelectorUpdate
          * @property {string} type                      lizmap-snap-selector-update
          * @property {boolean} active                   whether snap is active or not
-         * @property {FeatureSnapType} snapSelected     The type of snap
+         * @property {DrawingSnapMode} snapSelected     The type of snap
          */
         mainEventDispatcher.dispatch({
             type: "lizmap-snap-selector-update",
@@ -187,7 +187,7 @@ export default class SnapSelector extends HTMLElement {
         /**
          * @event domSnapSelectorUpdate
          * @property {boolean} active                   whether snap is active or not
-         * @property {FeatureSnapType} snapSelected     The type of snap
+         * @property {DrawingSnapMode} snapSelected     The type of snap
          */
         const ev = new CustomEvent("lizmap-snap-selector-update",{
             bubbles:true,
@@ -203,7 +203,7 @@ export default class SnapSelector extends HTMLElement {
 
     /**
      * Updates the selected snap type
-     * @param {FeatureSnapType} snap - the snap type
+     * @param {DrawingSnapMode} snap - the snap type
      * @returns {void}
      */
     _selectSnap(snap){
@@ -223,11 +223,11 @@ export default class SnapSelector extends HTMLElement {
      * @returns {void}
      */
     toggleSnapSelected(event){
-        if (this.snapSelected === FeatureSnapType.NO_SNAP) {
+        if (this.snapSelected === DrawingSnapMode.None) {
             // Open dropdown to select a tool if no tool is selected
             bootstrap.Dropdown.getOrCreateInstance(event.currentTarget).toggle();
             return;
-        } else if (this.snapSelected !== FeatureSnapType.NO_SNAP) {
+        } else if (this.snapSelected !== DrawingSnapMode.None) {
             this.snapActive = !this._snapActive
         }
         event.stopPropagation();
@@ -254,7 +254,7 @@ export default class SnapSelector extends HTMLElement {
          * @event lizmapSnapSelectorUpdate
          * @property {string} type                      lizmap-snap-selector-update
          * @property {boolean} active                   whether snap is active or not
-         * @property {FeatureSnapType} snapSelected     The type of snap
+         * @property {DrawingSnapMode} snapSelected     The type of snap
          */
         mainEventDispatcher.dispatch({
             type: "lizmap-snap-selector-update",

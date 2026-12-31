@@ -48,7 +48,7 @@ test.describe('Edition — dynamic QGIS default-value expressions',
 
             // Wait for the evaluateDefaults AJAX response after geometry is set
             const evalPromise = page.waitForResponse(/evaluateDefaults/);
-            await project.clickOnMapLegacy(mapX, mapY);
+            await project.clickOnMap(mapX, mapY);
             await evalPromise;
 
             const pointXInput = project.editionForm.locator('input[name="point_x"]');
@@ -110,7 +110,7 @@ test.describe('Edition — dynamic QGIS default-value expressions',
 
             await project.fillEditionFormTextInput('firstname', 'Alice');
             await project.fillEditionFormTextInput('lastname', 'Smith');
-            await project.clickOnMapLegacy(450, 325);
+            await project.clickOnMap(450, 325);
             await project.editingSubmitForm();
 
             // Re-open the feature for editing (via the popup edit button).
