@@ -1554,6 +1554,15 @@ class editionCtrl extends jController
         // Get data from the request and set the form controls data accordingly
         $form->initFromRequest();
 
+        // The form data come from the feature that has been split:
+        // the new feature must not reuse its primary key
+        $controls = $form->getControls();
+        foreach ($this->primaryKeys as $primaryKey) {
+            if (array_key_exists($primaryKey, $controls)) {
+                $form->setData($primaryKey, null);
+            }
+        }
+
         // Check the form data and redirect if needed
         $check = $form->check();
 

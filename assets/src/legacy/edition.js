@@ -40,7 +40,7 @@ var lizEdition = function() {
         this.parent = null;
         /** @member {boolean} backToParent tell if we can edit the parent after a save */
         this.backToParent = false;
-        /** @member {[Feature, FormData][]} new features to save on submit (features created after a split) */
+        /** @member {[Geometry, FormData][]} new features to save on submit (features created after a split) */
         this.newfeatures = [];
         /**@member {string} pivot tell if the parent is in n to m relation with the child*/
         this.pivot = null;
@@ -59,31 +59,19 @@ var lizEdition = function() {
     };
 
     /**
-     *
+     * The edited layer and feature. The geometry is edited by the edition module, on the OpenLayers 10 map.
      */
     function EditionLayerData() {
         /** @member {boolean} If the layer is spatial or not */
         this.spatial = false;
-        /** @member {object} draw control */
-        this.drawControl = null;
         /** @member {string} Which submit button has been clicked */
         this.submitActor = 'submit';
-        /** @member {OpenLayers.Layer.Vector} OL layer editLayer for edition */
-        this.ol = null;
         /** @member {FeatureEditionData}  the current data about the edited feature */
         this.currentFeature = null;
-        /** @member {OpenLayers.Layer.Vector}  layer editSplitLayer to stores temporary geometry of new features */
-        this.splitOl = null;
-
-        /** @member {OpenLayers.Rule[]} custom rules for the editLayer */
-        this.olStyleCustomRules = [];
-        /** @member {OpenLayers.Rule[]} custom rules for the editSplitLayer */
-        this.splitOlStyleCustomRules = [];
-
     }
     EditionLayerData.prototype = {
         get config () {
-            return this.currentFeature.config;
+            return this.currentFeature ? this.currentFeature.config : null;
         },
 
         get geometryType () {
@@ -98,132 +86,35 @@ var lizEdition = function() {
         },
 
         get id () {
-            return this.currentFeature.layerId
+            return this.currentFeature ? this.currentFeature.layerId : null;
         },
 
         get parent() {
             return this.currentFeature.parent;
         },
 
-        get projCode() {
-            return this.ol.projection.projCode;
-        },
-
-        deactivateControl : function() {
-            if (this.drawControl && this.drawControl.active) {
-                this.drawControl.deactivate();
-            }
-        },
-
         clearLayers: function() {
-            if (this.ol) {
-                this.ol.destroyFeatures();
-            }
-
-            if (this.splitOl) {
-                this.splitOl.destroyFeatures();
+            if (lizMap.mainLizmap.edition) {
+                lizMap.mainLizmap.edition.clear();
             }
         },
 
         clear: function() {
+            this.clearLayers();
             this.currentFeature = null;
             this.spatial = false;
-            this.drawControl = null;
             this.submitActor = 'submit';
-            this.clearLayers();
-        },
-
-        createLayers : function() {
-            // Initialize layer for features created after a split
-            var style, styleMap;
-            var splitLayer = map.getLayersByName('editSplitLayer');
-            if (splitLayer.length == 0) {
-                style = new OpenLayers.Style();
-                style.addRules([
-                    new OpenLayers.Rule({
-                        symbolizer: {
-                            "Point": {
-                                pointRadius: 6
-                            },
-                            "Line": {
-                                strokeWidth: 4,
-                                fillColor: "#1353ac",
-                                strokeColor: "#d6eeff"
-                            },
-                            "Polygon": {
-                                strokeWidth: 2
-                            }
-                        }
-                    })
-                ]);
-
-                if (this.splitOlStyleCustomRules.length) {
-                    style.addRules(this.splitOlStyleCustomRules);
-                }
-
-                styleMap = new OpenLayers.StyleMap({"default": style});
-                this.splitOl = new OpenLayers.Layer.Vector('editSplitLayer', {styleMap: styleMap});
-                map.addLayer(this.splitOl);
-            }
-
-            // initialize layer
-            var editLayer = map.getLayersByName( 'editLayer' );
-            if (editLayer.length == 0) {
-                style = new OpenLayers.Style();
-                style.addRules([
-                    new OpenLayers.Rule({symbolizer:  {
-                        "Point": {
-                            pointRadius: 6
-                        },
-                        "Line": {
-                            strokeWidth: 4,
-                        },
-                        "Polygon": {
-                            strokeWidth: 2
-                        }
-                    }})
-                ]);
-
-                if (this.olStyleCustomRules.length) {
-                    style.addRules(this.olStyleCustomRules);
-                }
-
-                styleMap = new OpenLayers.StyleMap({"default": style});
-                this.ol = new OpenLayers.Layer.Vector('editLayer',{styleMap:styleMap});
-                map.addLayer(this.ol);
-            }
-        },
-
-        getFeature : function() {
-            if (this.spatial && this.ol && this.ol.features.length != 0) {
-                return this.ol.features[0];
-            }
-            return null;
-        },
-
-        removeEditedFeature : function(feat) {
-            this.ol.removeFeatures( [feat]);
         },
 
         /**
-         *
-         * @param {object} feat
-         * @param {FormData} formData
+         * The edited geometry, in the map projection
+         * @returns {object|null} The OpenLayers geometry, null if there is none
          */
-        moveEditedFeatureToSplitLayer : function(feat, formData) {
-            this.ol.removeFeatures( [feat]);
-            this.splitOl.addFeatures([feat]);
-            this.currentFeature.newfeatures.push([feat, formData]);
-        },
-
-        setDrawControl: function(drawControl) {
-            this.drawControl = drawControl;
-            this.spatial = true;
-        },
-
-        replaceFeature: function (newFeature) {
-            this.clearLayers();
-            this.ol.addFeatures([newFeature]);
+        getGeometry: function() {
+            if (!this.spatial || !lizMap.mainLizmap.edition) {
+                return null;
+            }
+            return lizMap.mainLizmap.edition.geometry;
         },
 
         canEditParentFeature : function() {
@@ -231,31 +122,51 @@ var lizEdition = function() {
         },
 
         restoreSplitFeatures : function() {
-            var layer = this.splitOl;
-            layer.destroyFeatures();
-            var featList = this.currentFeature.newfeatures.map(function(newFeat){ return newFeat[0]; });
-            if (featList.length) {
-                layer.addFeatures(featList);
-            }
+            lizMap.mainLizmap.edition.setSplitParts(
+                this.currentFeature.newfeatures.map(function(newFeat){ return newFeat[0]; })
+            );
         }
     };
+
+    // Custom styles of the edit layers, see lizmapeditionfeatureinit
+    lizMap.editionLayerStyles = {};
 
     var config = null;
     var layers = null;
     var map = null;
     var controls = null;
 
-    // Map control for edition
-    var editCtrls = null;
+    // Is the edition ready, see addEditionControls
+    var editionReady = false;
 
     // Edition layer data
     var editionLayer = new EditionLayerData();
 
+    // Vertex typed in the coordinates form, in the map projection
+    var typedVertex = null;
+    // The geometry of the form is being displayed: the form already has it
+    var loadingFormGeometry = false;
+
+    /**
+     * Display the geometry of the form, without writing it back to the form:
+     * the projection round trip would change its last digits
+     * @param {object} geometry - The geometry in the map projection
+     */
+    function displayFormGeometry(geometry) {
+        loadingFormGeometry = true;
+        try {
+            lizMap.mainLizmap.edition.setGeometry(geometry);
+        } finally {
+            loadingFormGeometry = false;
+        }
+    }
+
     // Edition type : createFeature or modifyFeature
     var editionType = null;
 
-    // Edition message management
+    // Edition message timeout id
     var editionMessageTimeoutId = null;
+
     /**
      *
      */
@@ -286,43 +197,10 @@ var lizEdition = function() {
     }
 
     /**
-     *
-     * @param evt
+     * Check that the form can be used to create the new features of a split
+     * @returns {boolean} True if the split can create new features
      */
-    function afterReshapeSpliting(evt) {
-        var splitFeatures = evt.features;
-        var geometryType = editionLayer.geometryType;
-        var removableFeat = null;
-        if ( geometryType == 'line' ) {
-            if ( splitFeatures[0].geometry.getLength() < splitFeatures[1].geometry.getLength() )
-                removableFeat = splitFeatures[0];
-            else
-                removableFeat = splitFeatures[1];
-        }
-        else if ( geometryType == 'polygon' ) {
-            if ( splitFeatures[0].geometry.getArea() < splitFeatures[1].geometry.getArea() )
-                removableFeat = splitFeatures[0];
-            else
-                removableFeat = splitFeatures[1];
-        }
-        if (removableFeat) {
-            editionLayer.removeEditedFeature(removableFeat);
-        }
-        // Update form geometry field from added geometry
-        var feat = editionLayer.getFeature();
-        if (feat) {
-            updateGeometryColumnFromFeature(feat);
-        }
-        $('#edition-geomtool-nodetool').click();
-        return false;
-    }
-
-
-    /**
-     *
-     * @param evt
-     */
-    function beforeFeatureSpliting(evt) {
+    function canSplitFeature() {
 
         var form = $('#edition-form-container form');
         if (checkFormBeforeSubmit(form) !== 'ok') {
@@ -339,122 +217,42 @@ var lizEdition = function() {
 
 
     /**
-     *
-     * @param evt
+     * The edited geometry has been cut by a split line: the largest part stays the edited geometry.
+     * With the split tool, the other parts become new features, saved with the values of the form.
+     * With the reshape tool, they are dropped.
+     * @param {object} evt - The edition.geometry.split event
      */
     function afterFeatureSpliting(evt) {
-
-        // determine the two new geometry
-        var splitFeatures = evt.features;
-        var geometryType = editionLayer.geometryType;
-        var newFeature = null;
-        if ( geometryType == 'line' ) {
-            if ( splitFeatures[0].geometry.getLength() < splitFeatures[1].geometry.getLength() )
-                newFeature = splitFeatures[0];
-            else
-                newFeature = splitFeatures[1];
-        }
-        else if ( geometryType == 'polygon' ) {
-            if ( splitFeatures[0].geometry.getArea() < splitFeatures[1].geometry.getArea() )
-                newFeature = splitFeatures[0];
-            else
-                newFeature = splitFeatures[1];
-        }
-
-        // store one of the new geometry (the most little one), as a new feature
-        if (newFeature) {
+        var edition = lizMap.mainLizmap.edition;
+        if (evt.tool === 'reshape') {
+            edition.applySplit(false);
+        } else if (canSplitFeature()) {
             var form = $('#edition-form-container form');
             // Get edition datasource geometry column name
             var gColumn = form.find('input[name="liz_geometryColumn"]').val();
-            var geom = '';
-            // create a new form that will be used to store the new feature
-            var data = new FormData(form.get(0));
-            if ('set' in data) {
+            var srid = form.find('input[name="liz_srid"]').val();
+            edition.applySplit(true).forEach(function(geometry) {
+                // create a new form that will be used to store the new feature
+                var data = new FormData(form.get(0));
                 data.set('liz_featureId', '');
                 data.set('__JFORMS_TOKEN__', '');
                 if (gColumn) {
-                    geom = calculateGeometryColumnFromFeature(newFeature);
-                    data.set(gColumn, geom);
+                    data.set(gColumn, edition.geometryToWKT(geometry, srid));
                 }
-            }
-            else {
-                // IE/Edge<12 workaround - no support of FormData.set()
-                var featureIdField = form.find('input[name="liz_featureId"]');
-                var geomField = form.find('input[name="'+gColumn+'"]');
-                var tokenField = form.find('input[name="__JFORMS_TOKEN__"]');
-                var oldFeatureId = featureIdField.val();
-                var oldGeom = geomField.val();
-                var oldToken = tokenField.val();
-                featureIdField.val('');
-                tokenField.val('');
-                if (gColumn) {
-                    geom = calculateGeometryColumnFromFeature(newFeature);
-                    geomField.val(geom);
-                }
-                data = new FormData(form.get(0));
-                featureIdField.val(oldFeatureId);
-                geomField.val(oldGeom);
-                tokenField.val(oldToken)
-            }
-            // move new feature into the temporary layer
-            editionLayer.moveEditedFeatureToSplitLayer(newFeature, data);
-        }
-
-        // Update geometry column with the other geometry
-        var feat = editionLayer.getFeature();
-        if (feat) {
-            updateGeometryColumnFromFeature( feat );
+                editionLayer.newfeatures.push([geometry, data]);
+            });
+        } else {
+            return;
         }
         $('#edition-geomtool-nodetool').click();
-        return false;
     }
-
-
-    /**
-     * Function: OpenLayers.Geometry.pointOnSegment
-     * Note that the OpenLayers.Geometry.segmentsIntersect doesn't work with points
-     *
-     * Parameters:
-     * point - {Object} An object with x and y properties representing the
-     *     point coordinates.
-     * segment - {Object} An object with x1, y1, x2, and y2 properties
-     *     representing endpoint coordinates.
-     *
-     * Returns:
-     * {Boolean} Returns true if the point is on the segment.
-     * @param point
-     * @param segment
-     */
-    OpenLayers.Geometry.pointOnSegment = function(point, segment) {
-    // Is the point inside the BBox of the segment
-        if(point.x < Math.min(segment.x1, segment.x2) || point.x > Math.max(segment.x1, segment.x2) ||
-       point.y < Math.min(segment.y1, segment.y2) || point.y > Math.max(segment.y1, segment.y2))
-        {
-            return false;
-        }
-
-        // Avoid dividing by zero
-        if( segment.x1 == segment.x2 || segment.y1 == segment.y2 ||
-        (point.x == segment.x1 && point.y == segment.y1) ||
-        (point.x == segment.x2 && point.y == segment.y2) )
-        {
-            return true;
-        }
-
-        // Is the point on the line
-        if(((segment.x1 - point.x) / (segment.y1 - point.y)).toFixed(5) ==
-       ((segment.x2 - point.x) / (segment.y2 - point.y)).toFixed(5))
-        {
-            return true;
-        }
-
-        return false;
-    };
 
     /**
      *
      */
     function deactivateDrawFeature() {
+        typedVertex = null;
+        lizMap.mainLizmap.edition.setPreview(null);
         $('#edition-point-coord-crs-layer').html(lizDict['edition.point.coord.crs.layer']).val('').hide();
         $('#edition-point-coord-crs-map').html(lizDict['edition.point.coord.crs.map']).val('').hide();
         $('#edition-point-coord-x').val('');
@@ -479,12 +277,10 @@ var lizEdition = function() {
     function activateDrawFeature() {
         var eform = $('#edition-form-container form');
         var srid = eform.find('input[name="liz_srid"]').val();
-        if ( srid != '' && !('EPSG:'+srid in Proj4js.defs) )
-            Proj4js.defs['EPSG:'+srid] = eform.find('input[name="liz_proj4"]').val();
+        lizMap.mainLizmap.edition.registerProjection(srid, eform.find('input[name="liz_proj4"]').val());
         $('#edition-point-coord-crs-layer').html(lizDict['edition.point.coord.crs.layer']+' - EPSG:'+srid).val(srid).show();
 
-        var mapProjCode = editionLayer.projCode;
-        var mapSrid = mapProjCode.replace('EPSG:','');
+        var mapSrid = lizMap.mainLizmap.edition.mapProjection.replace('EPSG:','');
         $('#edition-point-coord-crs-map').html(lizDict['edition.point.coord.crs.map']+' - EPSG:'+mapSrid).val(mapSrid).show();
 
         if ( editionLayer.geometryType == 'point' )
@@ -497,38 +293,43 @@ var lizEdition = function() {
         lizMap.events.triggerEvent("lizmapeditiondrawfeatureactivated",
             {
                 'layerId': editionLayer['id'],
-                'editionConfig': editionLayer['config'],
-                'drawControl': editionLayer['drawControl']
+                'editionConfig': editionLayer['config']
             }
         );
     }
 
     /**
-     *
+     * Display the vertex typed in the coordinates form
      */
     function keyUpPointCoord() {
+        var edition = lizMap.mainLizmap.edition;
         var x = parseFloat($('#edition-point-coord-x').val());
         var y = parseFloat($('#edition-point-coord-y').val());
-        if ( !isNaN(x) && !isNaN(y) ) {
-            var vertex = new OpenLayers.Geometry.Point(x,y);
-            // Get SRID and transform geometry
-            var srid = $('#edition-point-coord-crs').val();
-            vertex.transform( 'EPSG:'+srid, editionLayer['ol'].projection );
-            var geometryType = editionLayer.geometryType;
-            if ( !editCtrls[geometryType].handler.point ) {
-                var px = editCtrls[geometryType].handler.layer.getViewPortPxFromLonLat({lon:vertex.x,lat:vertex.y});
-                editCtrls[geometryType].handler.createFeature(px);
-                editCtrls[geometryType].handler.point.geometry.x = vertex.x;
-                editCtrls[geometryType].handler.point.geometry.y = vertex.y;
-                editCtrls[geometryType].handler.point.geometry.clearBounds();
-            } else {
-                editCtrls[geometryType].handler.point.geometry.x = vertex.x;
-                editCtrls[geometryType].handler.point.geometry.y = vertex.y;
-                editCtrls[geometryType].handler.point.geometry.clearBounds();
+        var srid = $('#edition-point-coord-crs').val();
+        if ( isNaN(x) || isNaN(y) || !srid ) {
+            typedVertex = null;
+        } else {
+            // Transform the vertex in the map projection
+            typedVertex = edition.fromProjection([x, y], srid);
+            displaySegmentsLengthAndAngle(typedVertex);
+        }
+        edition.setPreview(typedVertex);
+    }
 
-                displaySegmentsLengthAndAngle(editCtrls[geometryType].handler.layer.features[0].geometry);
-            }
-            editCtrls[geometryType].handler.drawFeature();
+    /**
+     * Display the geolocation position when the edition is linked to it
+     */
+    function displayGeolocationVertex() {
+        var edition = lizMap.mainLizmap.edition;
+        var geolocation = lizMap.mainLizmap.geolocation;
+        if (!$('#edition-point-coord-geolocation').is(':checked') || !edition.isDrawing || !geolocation.isTracking) {
+            edition.setPreview(typedVertex);
+            return;
+        }
+        var position = geolocation.getPositionInCRS(edition.mapProjection);
+        if (position && position[0] && position[1]) {
+            edition.setPreview(position);
+            displayCoordinates(position);
         }
     }
 
@@ -676,21 +477,15 @@ var lizEdition = function() {
      */
     function finishEdition() {
 
-        // Put old OL2 map at bottom
-        lizMap.mainLizmap.newOlMap = true;
-
         // Lift the constraint on edition
         lizMap.editionPending = false;
         $('#mapmenu .edition').removeClass('edition-pending');
 
-        // Deactivate edition map controls
-        if( editCtrls ){
-            editionLayer.deactivateControl();
+        // Remove the edited geometry from the map
+        if( editionReady ){
+            editionLayer.clearLayers();
             $('#edition-geomtool-container button i').removeClass('line');
             $('#edition-geomtool-container').hide();
-            editCtrls.modify.mode = OpenLayers.Control.ModifyFeature.RESHAPE;
-            editCtrls.modify.createVertices = true;
-            editCtrls.panel.deactivate();
         }
 
         // Remove messages
@@ -745,6 +540,42 @@ var lizEdition = function() {
 
 
     /**
+     * A geometry has been drawn, or loaded from the form: it is written in the form
+     * and the node tool is activated to modify it
+     * @param {object} evt - The edition.geometry.drawn event
+     */
+    function onGeometryAdded(evt) {
+        if (!editionLayer.currentFeature) {
+            return;
+        }
+        var geometryType = editionLayer.geometryType;
+
+        // Update form geometry field from added geometry
+        updateGeometryColumnFromFeature();
+
+        // Activate the node tool
+        if (evt.byDrawing || editionLayer['config'].capabilities.modifyGeometry == "True"){
+            $('#edition-geomtool-nodetool').click();
+            if (geometryType === 'line'){
+                $('#edition-geomtool-container button i').addClass('line');
+            }
+            if (geometryType !== 'point'){
+                $('#edition-geomtool-container').show();
+            }
+        }
+
+        // Display form tab and hide tool to handle coords for point geometry
+        // TODO : allow use of coords tool when editing point
+        if (geometryType === 'point') {
+            $('.edition-tabs a[href="#tabform"]').tab('show');
+            $('#handle-point-coord').hide();
+        }
+
+        // Inform user he can now modify
+        addEditionMessage(lizDict['edition.select.modify.activate'],'info',true);
+    }
+
+    /**
      *
      */
     function addEditionControls() {
@@ -793,154 +624,44 @@ var lizEdition = function() {
                 $('#edition-creation').hide();
             }
 
-            editionLayer.createLayers();
-            var editLayer = editionLayer.ol;
+            editionReady = true;
 
-            // initialize controls
-            editCtrls = {
-                panel: new OpenLayers.Control({
-                    type: OpenLayers.Control.TYPE_TOOL,
-                    eventListeners: {
-                        activate: function( evt ) {
-                            lizMap.deactivateToolControls( evt );
-                        },
-                        deactivate: function( evt ) {
-                            for ( var c in editCtrls ) {
-                                if ( c != 'panel' && editCtrls[c].active )
-                                    editCtrls[c].deactivate();
-                            }
-                        }
-                    }
-                }),
-                point: new OpenLayers.Control.DrawFeature(editLayer,
-                    OpenLayers.Handler.Point,{
-                        eventListeners: {
-                            activate: activateDrawFeature,
-                            deactivate: deactivateDrawFeature
-                        }
-                    }),
-                line: new OpenLayers.Control.DrawFeature(editLayer,
-                    OpenLayers.Handler.Path,{
-                        eventListeners: {
-                            activate: activateDrawFeature,
-                            deactivate: deactivateDrawFeature
-                        }
-                    }),
-                polygon: new OpenLayers.Control.DrawFeature(editLayer,
-                    OpenLayers.Handler.Polygon,{
-                        eventListeners: {
-                            activate: activateDrawFeature,
-                            deactivate: deactivateDrawFeature
-                        }
-                    }),
-                modify: new OpenLayers.Control.ModifyFeature(editLayer),
-                reshape: new OpenLayers.Control.Split({layer:editLayer,eventListeners: {aftersplit:afterReshapeSpliting}}),
-                featsplit: new OpenLayers.Control.Split({
-                    layer:editLayer,
-                    eventListeners: {
-                        beforesplit:beforeFeatureSpliting,
-                        aftersplit:afterFeatureSpliting
-                    }})
-            };
-            for ( var ctrl in editCtrls ) {
-                if ( ctrl != 'panel' )
-                    editCtrls[ctrl].events.on({
-                        activate: function( evt ){
-                            evt.object.layer.setVisibility(true);
-                        },
-                        deactivate: function( evt ){
-                            evt.object.layer.setVisibility(false);
-                        }
-                    });
-                map.addControls([editCtrls[ctrl]]);
-            }
-            controls['edition'] = editCtrls.panel;
+            // The geometry has been drawn, or loaded from the form
+            lizMap.mainEventDispatcher.addListener(onGeometryAdded, 'edition.geometry.drawn');
 
+            // The geometry has been modified
+            lizMap.mainEventDispatcher.addListener(() => {
+                updateGeometryColumnFromFeature();
+            }, 'edition.feature.modified');
 
-            // edit layer events
-            editLayer.events.on({
+            // The geometry has been cut by a split line
+            lizMap.mainEventDispatcher.addListener(afterFeatureSpliting, 'edition.geometry.split');
 
-                featureadded: function() {
-                    // Deactivate draw control
-                    if( !editCtrls )
-                        return false;
-                    var geometryType = editionLayer.geometryType;
-                    var drawWasActivated = editCtrls[geometryType].active;
-                    if (drawWasActivated)
-                        editCtrls[geometryType].deactivate();
-
-                    // Get feature
-                    var feat = editLayer.features[0];
-
-                    // Update form geometry field from added geometry
-                    updateGeometryColumnFromFeature( feat );
-
-                    // Activate modify control
-                    if (drawWasActivated || editionLayer['config'].capabilities.modifyGeometry == "True"){
-                        // activate edition
-                        editCtrls.panel.activate();
-                        // then modify
-                        editCtrls.modify.activate();
-                        $('#edition-geomtool-nodetool').click();
-                        editCtrls.modify.selectFeature( feat );
-                        if (geometryType === 'line'){
-                            $('#edition-geomtool-container button i').addClass('line');
-                        }
-                        if (geometryType !== 'point'){
-                            $('#edition-geomtool-container').show();
-                        }
-                    }
-
-                    // Display form tab and hide tool to handle coords for point geometry
-                    // TODO : allow use of coords tool when editing point
-                    if (geometryType === 'point') {
-                        $('.edition-tabs a[href="#tabform"]').tab('show');
-                        $('#handle-point-coord').hide();
-                    }
-
-                    // Inform user he can now modify
-                    addEditionMessage(lizDict['edition.select.modify.activate'],'info',true);
-                },
-
-                featuremodified: function(evt) {
-                    if ( evt.feature.geometry == null )
-                        return;
-                    // Update form geometry field from added geometry
-                    updateGeometryColumnFromFeature( evt.feature );
-                    // dispatch event when a feature has been modified
-                    lizMap.mainEventDispatcher.dispatch('edition.feature.modified');
-                },
-
-                featureselected: function(evt) {
-                    if ( evt.feature.geometry == null )
-                        return;
-
-                },
-
-                featureunselected: function(evt) {
-                    if ( evt.feature.geometry == null )
-                        return;
-
-                    updateGeometryColumnFromFeature(evt.feature);
-                },
-
-                sketchmodified: function(evt) {
-                    // Force drawing point on geolocation position
-                    if ($('#edition-point-coord-geolocation').is(':checked')){
-                        var [lon, lat] = lizMap.mainLizmap.geolocation.getPositionInCRS(editionLayer['ol'].projection);
-                        evt.vertex.x = lon;
-                        evt.vertex.y = lat;
-                    }else{
-                        var vertex = evt.vertex.clone();
-                        displayCoordinates(vertex);
-                    }
-
-                    displaySegmentsLengthAndAngle(evt.feature.geometry);
-                },
-
-                vertexmodified: function(evt) {
+            // The drawing starts or stops
+            lizMap.mainEventDispatcher.addListener(() => {
+                if (lizMap.mainLizmap.edition.drawFeatureActivated) {
+                    activateDrawFeature();
+                } else {
+                    deactivateDrawFeature();
                 }
-            });
+            }, 'edition.drawFeatureActivated');
+
+            // The cursor moves while drawing: display its coordinates and the segment measures
+            lizMap.mainEventDispatcher.addListener(() => {
+                var edition = lizMap.mainLizmap.edition;
+                var cursor = edition.sketchCoordinate;
+                if (!cursor) {
+                    return;
+                }
+                if (typedVertex) {
+                    typedVertex = null;
+                    edition.setPreview(null);
+                }
+                if (!$('#edition-point-coord-geolocation').is(':checked')) {
+                    displayCoordinates(cursor);
+                }
+                displaySegmentsLengthAndAngle(cursor);
+            }, 'edition.sketch.changed');
 
             $('#edition-draw').click(async function(ev){
                 ev.preventDefault();
@@ -964,9 +685,6 @@ var lizEdition = function() {
                     editionLayer.clear();
                 }
 
-                // Activate edition
-                editCtrls.panel.activate();
-
                 // Launch edition to gather edition layer info
                 launchEdition( $('#edition-layer').val(), null);
                 return false;
@@ -976,8 +694,8 @@ var lizEdition = function() {
                 return false;
             });
             $('#edition-point-coord-crs').change(function(){
-                if (editCtrls[editionLayer.geometryType].handler.point !== null) {
-                    var vertex = editCtrls[editionLayer.geometryType].handler.point.geometry.clone();
+                var vertex = typedVertex || lizMap.mainLizmap.edition.sketchCoordinate;
+                if (vertex) {
                     displayCoordinates(vertex);
                 }
             });
@@ -987,47 +705,32 @@ var lizEdition = function() {
                 if ( $(this).is(':checked') ) {
                     $('#edition-point-coord-x').attr('disabled','disabled');
                     $('#edition-point-coord-y').attr('disabled','disabled');
-
-                    if (lizMap.mainLizmap.geolocation.isTracking){
-                        var geometryType = editionLayer.geometryType;
-                        var [lon, lat] = lizMap.mainLizmap.geolocation.getPositionInCRS(editionLayer['ol'].projection);
-                        if (lon && lat){
-                            var px = editCtrls[geometryType].handler.layer.getViewPortPxFromLonLat({ lon: lon, lat: lat });
-                            editCtrls[geometryType].handler.modifyFeature(px);
-
-                            // Set X and Y input with geolocation position value as it is more precise than position given by edit controls
-                            displayCoordinates(new OpenLayers.Geometry.Point(lon, lat));
-                        }
-                    }
                 } else {
                     $('#edition-point-coord-x').removeAttr('disabled');
                     $('#edition-point-coord-y').removeAttr('disabled');
                 }
+                // The vertices are added at the geolocation position when the edition is linked to it
                 lizMap.mainLizmap.geolocation.isLinkedToEdition = $(this).is(':checked');
+                displayGeolocationVertex();
             });
             $('#edition-point-coord-add').click(function(){
-                var geometryType = editionLayer.geometryType;
-                if (geometryType != 'point' && editCtrls[geometryType].handler.point) {
-                    var node = editCtrls[geometryType].handler.point.geometry;
-                    editCtrls[geometryType].handler.insertXY(node.x, node.y);
+                if (editionLayer.geometryType != 'point') {
+                    lizMap.mainLizmap.edition.appendVertex(typedVertex || undefined);
                 }
             });
             $('#edition-point-coord-submit').click(function(){
+                var edition = lizMap.mainLizmap.edition;
                 var geometryType = editionLayer.geometryType;
-
-                // Assert we have a geometry
-                if (editCtrls[geometryType].handler.getGeometry()){
-                    if (geometryType === 'point') {
-                        // Take average point if mode is enabled
-                        if (lizMap.mainLizmap.geolocationSurvey.averageRecordMode && lizMap.mainLizmap.geolocationSurvey.positionAverageInMapCRS !== undefined){
-                            editCtrls[geometryType].handler.point.geometry.x = lizMap.mainLizmap.geolocationSurvey.positionAverageInMapCRS[0];
-                            editCtrls[geometryType].handler.point.geometry.y = lizMap.mainLizmap.geolocationSurvey.positionAverageInMapCRS[1];
-                            editCtrls[geometryType].handler.drawFeature();
-                        }
-                        editCtrls[geometryType].handler.finalize();
-                    } else {
-                        editCtrls[geometryType].handler.finishGeometry();
+                if (geometryType === 'point') {
+                    var point = typedVertex || undefined;
+                    // Take average point if mode is enabled
+                    if (lizMap.mainLizmap.geolocationSurvey.averageRecordMode && lizMap.mainLizmap.geolocationSurvey.positionAverageInMapCRS !== undefined){
+                        point = lizMap.mainLizmap.geolocationSurvey.positionAverageInMapCRS;
                     }
+                    edition.finishSketch(point);
+                } else if (edition.sketchVertices.length >= (geometryType === 'polygon' ? 3 : 2)) {
+                    // Assert we have a geometry
+                    edition.finishSketch();
                 }
             });
 
@@ -1036,87 +739,23 @@ var lizEdition = function() {
                     return false;
                 }
 
-                var ctrl = editCtrls[editionLayer.geometryType];
+                var edition = lizMap.mainLizmap.edition;
                 // Check drawing is active
-                if (ctrl.active)
+                if (edition.isDrawing)
                     return false;
 
-                // Disable every modifying geometry controls
-                editCtrls.featsplit.deactivate();
-                editCtrls.reshape.deactivate();
-                editCtrls.modify.mode = OpenLayers.Control.ModifyFeature.RESHAPE;
-                editCtrls.modify.createVertices = true;
-                editCtrls.modify.deactivate();
-                editCtrls.panel.deactivate();
-                // Clear edition layers
-                editionLayer.clearLayers();
-                // activate drawing control
-                ctrl.activate();
+                // Remove the geometry and activate the drawing
+                edition.setTool('draw');
 
                 // dispatch restart drawing event to notify others components
                 lizMap.mainEventDispatcher.dispatch('lizmap-edition-restart-drawing');
             });
 
-            $('#edition-geomtool-nodetool').click(function(){
-                editCtrls.reshape.deactivate();
-                editCtrls.featsplit.deactivate();
-                editCtrls.modify.mode = OpenLayers.Control.ModifyFeature.RESHAPE;
-                editCtrls.modify.createVertices = true;
-                editCtrls.modify.activate();
-                var feat = editionLayer.getFeature();
-                if (feat.geometry) {
-                    // we unselect then select, to trigger corresponding events
-                    if ( editCtrls.modify.feature )
-                        editCtrls.modify.unselectFeature( feat );
-                    editCtrls.modify.selectFeature( feat );
-                }
-            });
-            $('#edition-geomtool-drag').click(function(){
-                editCtrls.reshape.deactivate();
-                editCtrls.featsplit.deactivate();
-                editCtrls.modify.mode = OpenLayers.Control.ModifyFeature.DRAG;
-                editCtrls.modify.createVertices = false;
-                editCtrls.modify.activate();
-                var feat = editionLayer.getFeature();
-                if (feat) {
-                    // we unselect then select, to trigger corresponding events
-                    if ( editCtrls.modify.feature )
-                        editCtrls.modify.unselectFeature( feat );
-                    editCtrls.modify.selectFeature( feat );
-                }
-            });
-            $('#edition-geomtool-rotate').click(function(){
-                editCtrls.reshape.deactivate();
-                editCtrls.featsplit.deactivate();
-                editCtrls.modify.mode = OpenLayers.Control.ModifyFeature.ROTATE;
-                editCtrls.modify.createVertices = false;
-                editCtrls.modify.activate();
-                var feat = editionLayer.getFeature();
-                if (feat) {
-                    // we unselect then select, to trigger corresponding events
-                    if ( editCtrls.modify.feature )
-                        editCtrls.modify.unselectFeature( feat );
-                    editCtrls.modify.selectFeature( feat );
-                }
-            });
-            $('#edition-geomtool-reshape').click(function(){
-                var feat = editionLayer.getFeature();
-                if (feat && editCtrls.modify.feature) {
-                    editCtrls.modify.unselectFeature(feat);
-                }
-                editCtrls.modify.deactivate();
-                editCtrls.featsplit.deactivate();
-                editCtrls.reshape.activate();
-            });
-
-            $('#edition-geomtool-split').click(function(){
-                var feat = editionLayer.getFeature();
-                if (feat && editCtrls.modify.feature) {
-                    editCtrls.modify.unselectFeature(feat);
-                }
-                editCtrls.modify.deactivate();
-                editCtrls.reshape.deactivate();
-                editCtrls.featsplit.activate();
+            // Tools to modify the geometry
+            ['nodetool', 'drag', 'rotate', 'reshape', 'split'].forEach(function(tool) {
+                $('#edition-geomtool-' + tool).click(function(){
+                    lizMap.mainLizmap.edition.setTool(tool);
+                });
             });
 
             // Bootstrap 2 handled the active state of the geometry tool buttons
@@ -1151,20 +790,12 @@ var lizEdition = function() {
                 'geolocation.isTracking'
             );
 
-            // Make modifyFeature follow geolocation when active
+            // Display the geolocation position, the next vertex is added there when the edition is linked to it
             lizMap.mainEventDispatcher.addListener(
                 () => {
-                    if (editionLayer && ('config' in editionLayer) ) {
+                    if (editionLayer.currentFeature) {
                         $('#edition-point-coord-geolocation').removeAttr('disabled');
-                        var geometryType = editionLayer.geometryType;
-                        if ($('#edition-point-coord-geolocation').is(':checked') && editCtrls[geometryType].active ) {
-                            // Move point
-                            var [lon, lat] = lizMap.mainLizmap.geolocation.getPositionInCRS(editionLayer['ol'].projection);
-                            var px = editCtrls[geometryType].handler.layer.getViewPortPxFromLonLat({ lon: lon, lat: lat});
-                            editCtrls[geometryType].handler.modifyFeature(px);
-
-                            displayCoordinates(new OpenLayers.Geometry.Point(lon, lat));
-                        }
+                        displayGeolocationVertex();
                     }
                 },
                 'geolocation.position'
@@ -1177,123 +808,42 @@ var lizEdition = function() {
         }
     }
 
-    // Display coordinates. Vertex is in map projection
     /**
-     *
-     * @param vertex
+     * Display the coordinates of a vertex in the projection chosen in the coordinates form
+     * @param {number[]} vertex - The vertex, in the map projection
      */
     function displayCoordinates(vertex){
-        // Get SRID and transform geometry
+        var edition = lizMap.mainLizmap.edition;
+        // Get SRID and transform the vertex
         var srid = $('#edition-point-coord-crs').val();
-        var displayProj = new OpenLayers.Projection('EPSG:' + srid);
-        vertex.transform(editionLayer['ol'].projection, displayProj);
-
-        if (displayProj.getUnits() === 'degrees') {
-            $('#edition-point-coord-x').val(vertex.x.toFixed(6));
-            $('#edition-point-coord-y').val(vertex.y.toFixed(6));
-        } else {
-            $('#edition-point-coord-x').val(vertex.x.toFixed(3));
-            $('#edition-point-coord-y').val(vertex.y.toFixed(3));
+        if (!srid) {
+            return;
         }
+        var coordinate = edition.toProjection(vertex, srid);
+        var digits = edition.isGeographic(srid) ? 6 : 3;
+        $('#edition-point-coord-x').val(coordinate[0].toFixed(digits));
+        $('#edition-point-coord-y').val(coordinate[1].toFixed(digits));
     }
 
     /**
-     *
-     * @param components
-     * @param projection
-     * @param showTotal
+     * Display the geodesic length of the segment being drawn, the total length for a line,
+     * and the angle between the two last segments
+     * @param {number[]} cursor - The cursor position, in the map projection
      */
-    function displaySegmentsLength(components, projection, showTotal){
+    function displaySegmentsLengthAndAngle(cursor){
+        var measures = lizMap.mainLizmap.edition.measureSketch(cursor);
+        if (!measures) {
+            return;
+        }
         $('#edition-segment-length').parents('.form-group').removeClass('d-none');
-
-        const componentsCount = components.length;
-        const lastSegmentLength = (new OpenLayers.Geometry.LineString([components[componentsCount - 2], components[componentsCount - 1]])).getGeodesicLength(projection);
-
-        if (showTotal){
-            let allSegmentsLength = 0;
-
-            if (componentsCount > 1) {
-                for (let index = 0; index < componentsCount - 1; index++) {
-                    let line = new OpenLayers.Geometry.LineString([components[index], components[index + 1]]);
-                    allSegmentsLength += line.getGeodesicLength(projection);
-                }
-            } else {
-                allSegmentsLength = lastSegmentLength;
-            }
-            $('#edition-segment-length').text(lastSegmentLength.toFixed(3) + ' / ' + allSegmentsLength.toFixed(3));
-        }else{
-            $('#edition-segment-length').text(lastSegmentLength.toFixed(3));
-
+        if (measures.total !== null) {
+            $('#edition-segment-length').text(measures.segment.toFixed(3) + ' / ' + measures.total.toFixed(3));
+        } else {
+            $('#edition-segment-length').text(measures.segment.toFixed(3));
         }
-
-        lizMap.mainLizmap.edition.lastSegmentLength = lastSegmentLength.toFixed(3);
-    }
-
-    /*
-    * Display the angle ABC between three points (in degrees)
-    *
-    * A first point, ex: {x: 0, y: 0}
-    * B center point
-    * C second point
-    */
-    /**
-     *
-     * @param A
-     * @param B
-     * @param C
-     */
-    function displayAngleBetweenThreePoints(A, B, C){
-        $('#edition-segment-angle').parents('.form-group').removeClass('d-none');
-
-        const AB = Math.sqrt(Math.pow(B.x - A.x, 2) + Math.pow(B.y - A.y, 2));
-        const BC = Math.sqrt(Math.pow(B.x - C.x, 2) + Math.pow(B.y - C.y, 2));
-        const AC = Math.sqrt(Math.pow(C.x - A.x, 2) + Math.pow(C.y - A.y, 2));
-        let angleInDegrees = (Math.acos((BC * BC + AB * AB - AC * AC) / (2 * BC * AB)) * 180)/Math.PI;
-
-        if (isNaN(angleInDegrees)){
-            angleInDegrees = 0;
-        }
-
-        $('#edition-segment-angle').text(angleInDegrees.toFixed(2));
-    }
-
-    // Display drawing segment length and angle when eligible
-    /**
-     *
-     * @param drawingGeom
-     */
-    function displaySegmentsLengthAndAngle(drawingGeom){
-        if (drawingGeom.CLASS_NAME === "OpenLayers.Geometry.LineString"
-            && drawingGeom.components
-            && drawingGeom.components.length > 1) {
-            const components = drawingGeom.components;
-            const componentsLength = components.length;
-
-            displaySegmentsLength(
-                components,
-                editionLayer['ol'].projection,
-                true
-            );
-
-            if (componentsLength > 2) {
-                displayAngleBetweenThreePoints(components[componentsLength - 1], components[componentsLength - 2], components[componentsLength - 3]);
-            }
-        } else if (drawingGeom.CLASS_NAME === "OpenLayers.Geometry.Polygon"
-            && drawingGeom.components
-            && drawingGeom.components[0].components.length > 2) {
-            const clonedComponents = drawingGeom.clone().components[0].components;
-            clonedComponents.pop();
-            const clonedComponentsLength = clonedComponents.length;
-
-            displaySegmentsLength(
-                clonedComponents,
-                editionLayer['ol'].projection,
-                false
-            );
-
-            if (clonedComponentsLength > 2) {
-                displayAngleBetweenThreePoints(clonedComponents[clonedComponentsLength - 1], clonedComponents[clonedComponentsLength - 2], clonedComponents[clonedComponentsLength - 3])
-            }
+        if (measures.angle !== null) {
+            $('#edition-segment-angle').parents('.form-group').removeClass('d-none');
+            $('#edition-segment-angle').text(measures.angle.toFixed(2));
         }
     }
 
@@ -1417,14 +967,11 @@ var lizEdition = function() {
             return false;
 
         // Get edition map controls
-        if( !editCtrls )
+        if( !editionReady || !lizMap.mainLizmap.edition )
             return false;
 
         lizMap.editionPending = true;
         $('#mapmenu .edition').addClass('edition-pending');
-
-        // check that layers for edition are there
-        editionLayer.createLayers();
 
         // Initialize edition data
         var getLayer = lizMap.getLayerConfigById( editedFeature.layerId, config.editionLayers, 'layerId' );
@@ -1440,9 +987,8 @@ var lizEdition = function() {
 
         // Check if layer is spatial
         var geometryType = editedFeature.geometryType;
-        if( geometryType in editCtrls ){
-            editionLayer.setDrawControl(editCtrls[geometryType]);
-        }
+        editionLayer.spatial = ['point', 'line', 'polygon'].includes(geometryType);
+        lizMap.mainLizmap.edition.startEdition(editionLayer.spatial ? geometryType : undefined);
 
         // Get form and display it
         getEditionForm( aFid, aCallback );
@@ -1504,7 +1050,7 @@ var lizEdition = function() {
                 return Promise.reject('Invalid response content: '+contentType);
             }).then(data => {
                 // Activate some controls
-                if( !editCtrls )
+                if( !editionReady )
                     return false;
                 if ( !editionLayer['id'] )
                     return false;
@@ -1520,9 +1066,6 @@ var lizEdition = function() {
                 // tabs visibility test (see: ) return correct response
                 // See "Check li (tabs) visibility" in displayEditionForm method
                 displayEditionForm( data );
-
-                // Put old OL2 map on top and synchronize position with new OL map
-                lizMap.mainLizmap.newOlMap = false;
 
                 if( aCallback )
                     aCallback( editionLayer['id'], featureId );
@@ -1764,23 +1307,18 @@ var lizEdition = function() {
                     redrawLayers( layerId );
                 }
 
-                var geometryType = editionLayer.geometryType;
-                let feat = getFeatureFromGeometryColumn();
+                var edition = lizMap.mainLizmap.edition;
+                let geometry = getGeometryFromGeometryColumn();
                 // Creation for new feature or existing one without geometry
-                if( editionType == 'createFeature' || !feat ){
-                    // Activate drawFeature control only if relevant
+                if( editionType == 'createFeature' || !geometry ){
+                    // Activate the drawing only if relevant
                     if( (editionLayer['config'].capabilities.createFeature == "True"
-                      || (!feat && editionLayer['config'].capabilities.modifyGeometry == "True"))
-                    && geometryType in editCtrls ){
+                      || (!geometry && editionLayer['config'].capabilities.modifyGeometry == "True"))
+                    && editionLayer['spatial'] ){
                         $('#edition-geomtool-container button i').removeClass('line');
                         $('#edition-geomtool-container').hide();
-                        editCtrls.modify.mode = OpenLayers.Control.ModifyFeature.RESHAPE;
-                        editCtrls.modify.createVertices = true;
-                        editCtrls.modify.deactivate();
-                        editionLayer.clearLayers();
-                        var ctrl = editCtrls[geometryType];
-                        if ( !ctrl.active ) {
-                            ctrl.activate();
+                        if ( !edition.isDrawing ) {
+                            edition.setTool('draw');
 
                             if(lizMap.checkMobile()){
                                 addEditionMessage(lizDict['edition.draw.activate.mobile'], 'info', true);
@@ -1788,16 +1326,9 @@ var lizEdition = function() {
                                 addEditionMessage(lizDict['edition.draw.activate'],'info',true);
                             }
                         }
-                        // Need to get geometry from form and add feature to the openlayer layer
-                        if( feat ){
-                            editionLayer['ol'].addFeatures([feat]);
-                            editCtrls.modify.activate();
-                            $('#edition-geomtool-nodetool').click();
-                            editCtrls.modify.selectFeature( feat );
-                            if (geometryType == 'line')
-                                $('#edition-geomtool-container button i').addClass('line');
-                            if (geometryType != 'point')
-                                $('#edition-geomtool-container').show();
+                        // The geometry from the form ends the drawing, the node tool is activated
+                        if( geometry ){
+                            displayFormGeometry(geometry);
                         }
                     } else {
                         $('.edition-tabs button[data-bs-target="#tabdigitization"]').hide();
@@ -1807,18 +1338,9 @@ var lizEdition = function() {
                 else{
                     // Activate modification control
                     if ( editionLayer['config'].capabilities.modifyGeometry == "True"
-                    && geometryType in editCtrls ){
-                        // Need to get geometry from form and add feature to the openlayer layer
-                        feat = updateFeatureFromGeometryColumn();
-                        if( feat ){
-                            editCtrls.modify.activate();
-                            $('#edition-geomtool-nodetool').click();
-                            editCtrls.modify.selectFeature( feat );
-                            if (geometryType == 'line')
-                                $('#edition-geomtool-container button i').addClass('line');
-                            if (geometryType != 'point')
-                                $('#edition-geomtool-container').show();
-                        }
+                    && editionLayer['spatial'] ){
+                        // Display the geometry from the form, the node tool is activated
+                        displayFormGeometry(geometry);
                     }else{
                         $('.edition-tabs button[data-bs-target="#tabdigitization"]').hide();
                     }
@@ -1866,8 +1388,6 @@ var lizEdition = function() {
         // We consider it was a successful edition with no option to reopen the form
         // Or an error has been raised and sent back
         if ( form.length == 0 ) {
-            controls['edition'].deactivate();
-            controls['edition'].activate();
             let layerId = editionLayer['id'];
             let returnedMessage = '';
             let pkVals = null;
@@ -2266,10 +1786,10 @@ var lizEdition = function() {
             }
         });
 
-        // If needed, copy the geometry from the openlayer feature
-        var feat = editionLayer.getFeature();
-        if (feat) {
-            updateGeometryColumnFromFeature( feat );
+        // If needed, copy the geometry from the map: only when the form has none,
+        // the projection round trip would change the last digits of its geometry
+        if (editionLayer.getGeometry() && !getGeometryFromGeometryColumn()) {
+            updateGeometryColumnFromFeature();
         }
 
 
@@ -2390,55 +1910,28 @@ var lizEdition = function() {
     }
 
     /**
-     *
-     * @param feat
+     * Write the edited geometry in the geometry field of the form, in the layer projection
+     * @returns {boolean} True if the form has been updated
      */
-    function calculateGeometryColumnFromFeature(feat) {
-        if (feat.geometry == null) {
-            return '';
+    function updateGeometryColumnFromFeature(){
+        if (loadingFormGeometry) {
+            return false;
         }
-
-        if (!editionLayer['ol']) {
-            return '';
-        }
-
-        // Clone passed geometry
-        var geom = feat.geometry.clone();
-
-        // Get SRID and transform geometry
         var eform = $('#edition-form-container form');
         var srid = eform.find('input[name="liz_srid"]').val();
-        if (srid != '' && !('EPSG:'+srid in Proj4js.defs)) {
-            Proj4js.defs['EPSG:'+srid] = eform.find('input[name="liz_proj4"]').val();
-        }
-        geom.transform(editionLayer['ol'].projection, 'EPSG:'+srid);
-        return geom;
-    }
+        var edition = lizMap.mainLizmap.edition;
+        edition.registerProjection(srid, eform.find('input[name="liz_proj4"]').val());
 
-
-    /**
-     *
-     * @param feat
-     */
-    function updateGeometryColumnFromFeature( feat ){
-
-        var geom = calculateGeometryColumnFromFeature(feat);
-        if (geom === '') {
+        var wkt = editionLayer['spatial'] ? edition.geometryToWKT(null, srid) : '';
+        if (wkt === '') {
             return false;
         }
 
-        var eform = $('#edition-form-container form');
-        var srid = eform.find('input[name="liz_srid"]').val();
-        if (srid != '' && !('EPSG:'+srid in Proj4js.defs)) {
-            Proj4js.defs['EPSG:'+srid] = eform.find('input[name="liz_proj4"]').val();
-        }
-
         // Get edition datasource geometry column name
-
         var gColumn = eform.find('input[name="liz_geometryColumn"]').val();
 
         // Set hidden geometry field
-        eform.find('input[name="'+gColumn+'"]').val(geom).change();
+        eform.find('input[name="'+gColumn+'"]').val(wkt).change();
         // dispatch event
         var formFeatureId = eform.find('input[name="liz_featureId"]').val();
         var formLayerId = eform.find('input[name="liz_layerId"]').val();
@@ -2446,7 +1939,7 @@ var lizEdition = function() {
             {
                 'layerId': formLayerId,
                 'featureId': formFeatureId,
-                'geometry': geom,
+                'geometry': wkt,
                 'srid': srid
             }
         );
@@ -2455,12 +1948,11 @@ var lizEdition = function() {
     }
 
     /**
-     *
+     * Read the geometry field of the form
+     * @returns {object|null} The OpenLayers geometry in the map projection, null if the field is empty
      */
-    function getFeatureFromGeometryColumn(){
-        // Get editLayer
-        var editLayer = editionLayer['ol'];
-        if ( !editLayer )
+    function getGeometryFromGeometryColumn(){
+        if ( !editionLayer['spatial'] )
             return null;
 
         // Get form
@@ -2468,40 +1960,14 @@ var lizEdition = function() {
 
         // Get edition datasource geometry column name
         var gColumn = eform.find('input[name="liz_geometryColumn"]').val();
+        if ( !gColumn )
+            return null;
 
         var srid = eform.find('input[name="liz_srid"]').val();
-        if ( srid != '' && !('EPSG:'+srid in Proj4js.defs) )
-            Proj4js.defs['EPSG:'+srid] = eform.find('input[name="liz_proj4"]').val();
-
-        if ( gColumn != '' ) {
-            var wkt = eform.find('input[name="'+gColumn+'"]').val();
-            if (wkt != '' ) {
-                var format = new OpenLayers.Format.WKT({
-                    externalProjection: 'EPSG:'+srid,
-                    internalProjection: editionLayer['ol'].projection
-                });
-                return format.read(wkt);
-            }
-        }
-        return null;
+        var edition = lizMap.mainLizmap.edition;
+        edition.registerProjection(srid, eform.find('input[name="liz_proj4"]').val());
+        return edition.geometryFromWKT(eform.find('input[name="'+gColumn+'"]').val(), srid);
     }
-
-    /**
-     *
-     */
-    function updateFeatureFromGeometryColumn(){
-
-        var feat = getFeatureFromGeometryColumn();
-        if ( feat == null ) {
-            feat = new OpenLayers.Feature.Vector( );
-        }
-
-        // Get feature id
-        feat.fid = $('#edition-form-container form').find('input[name="liz_featureId"]').val();
-        editionLayer.replaceFeature(feat);
-        return feat;
-    }
-
 
     /**
      *
@@ -2590,12 +2056,27 @@ var lizEdition = function() {
             map = lizMap.map;
             controls = lizMap.controls;
 
+            var setLayerStyle = function(layer, style) {
+                lizMap.editionLayerStyles[layer] = style;
+                if (lizMap.mainLizmap.edition) {
+                    lizMap.mainLizmap.edition.setLayerStyle(layer, style);
+                }
+            };
             var editionOptions = {
-                addStyleRulesToSplitLayers : function(rules) {
-                    editionLayer.splitOlStyleCustomRules = editionLayer.splitOlStyleCustomRules.concat(rules);
+                // The edition layers are OpenLayers 10 layers: OpenLayers 2 style rules can not be used
+                addStyleRulesToSplitLayers : function() {
+                    console.warn('lizmapeditionfeatureinit: addStyleRulesToSplitLayers is deprecated and ignored, use setSplitLayerStyle with an OpenLayers style');
                 },
-                addStyleRulesToEditLayers : function(rules) {
-                    editionLayer.olStyleCustomRules = editionLayer.olStyleCustomRules.concat(rules);
+                addStyleRulesToEditLayers : function() {
+                    console.warn('lizmapeditionfeatureinit: addStyleRulesToEditLayers is deprecated and ignored, use setEditLayerStyle with an OpenLayers style');
+                },
+                // Set the style of the layer of the edited feature: an OpenLayers style, style function or flat style
+                setEditLayerStyle : function(style) {
+                    setLayerStyle('edit', style);
+                },
+                // Set the style of the layer of the features created by a split
+                setSplitLayerStyle : function(style) {
+                    setLayerStyle('split', style);
                 },
             };
             lizMap.events.triggerEvent(

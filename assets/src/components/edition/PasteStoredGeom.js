@@ -19,6 +19,12 @@ import { html, render } from 'lit-html';
  * @augments HTMLElement
  */
 export default class PasteStoredGeom extends HTMLElement {
+    /**
+     * The geometry types that can be pasted
+     * @type {string[]}
+     */
+    static PASTABLE_TYPES = ['Point', 'LineString', 'Polygon', 'MultiPoint', 'MultiLineString', 'MultiPolygon'];
+
     constructor() {
         super();
     }
@@ -36,99 +42,20 @@ export default class PasteStoredGeom extends HTMLElement {
             return;
         }
 
-        const feature = features[0];
-        const geometry = feature.getGeometry();
-
-        // Convert OL6 geometry to OL2 format
-        const ol2Geometry = this._convertToOL2Geometry(geometry);
-
-        if(!ol2Geometry){
+        const geometry = features[0].getGeometry();
+        if(!geometry || !PasteStoredGeom.PASTABLE_TYPES.includes(geometry.getType())){
             lizMap.addMessage(lizDict['edition.error.incompatibleGeometry'] || 'Incompatible geometry type', 'error', true);
             return;
         }
 
-        // Add to appropriate layer
-        if(mainLizmap.edition?.drawControl?.active){
-            mainLizmap.edition.drawControl.layer.removeAllFeatures();
-            mainLizmap.edition.drawControl.layer.addFeatures([new OpenLayers.Feature.Vector(ol2Geometry)]);
-        } else if (mainLizmap.edition.modifyFeatureControl.active){
-            mainLizmap.edition.modifyFeatureControl.layer.destroyFeatures();
-            mainLizmap.edition.modifyFeatureControl.layer.addFeatures([new OpenLayers.Feature.Vector(ol2Geometry)]);
-        }
-
-        // Update geometry field in form
-        if(mainLizmap.edition.updateGeometryColumnFromFeature){
-            mainLizmap.edition.updateGeometryColumnFromFeature(new OpenLayers.Feature.Vector(ol2Geometry));
+        // The geometry can be pasted while drawing or modifying
+        const edition = mainLizmap.edition;
+        if(edition.isDrawing || edition.isModifying){
+            edition.setGeometry(geometry.clone());
         }
 
         // Visual feedback
         lizMap.addMessage(lizDict['edition.geom.pasted'] || 'Geometry pasted successfully', 'info', true);
-    }
-
-    /**
-     * Convert OL6 geometry to OL2 format
-     * @param {object} olGeometry - OpenLayers 6 geometry
-     * @returns {OpenLayers.Geometry} OpenLayers 2 geometry
-     */
-    _convertToOL2Geometry(olGeometry){
-        const geomType = olGeometry.getType();
-        const coords = olGeometry.getCoordinates();
-
-        switch(geomType){
-            case 'Point':
-                return new OpenLayers.Geometry.Point(coords[0], coords[1]);
-
-            case 'LineString': {
-                const linePoints = coords.map(c =>
-                    new OpenLayers.Geometry.Point(c[0], c[1])
-                );
-                return new OpenLayers.Geometry.LineString(linePoints);
-            }
-
-            case 'Polygon': {
-                const rings = coords.map(ring => {
-                    const ringPoints = ring.map(c =>
-                        new OpenLayers.Geometry.Point(c[0], c[1])
-                    );
-                    return new OpenLayers.Geometry.LinearRing(ringPoints);
-                });
-                return new OpenLayers.Geometry.Polygon(rings);
-            }
-
-            case 'MultiPoint': {
-                const points = coords.map(c =>
-                    new OpenLayers.Geometry.Point(c[0], c[1])
-                );
-                return new OpenLayers.Geometry.MultiPoint(points);
-            }
-
-            case 'MultiLineString': {
-                const lines = coords.map(line => {
-                    const linePoints = line.map(c =>
-                        new OpenLayers.Geometry.Point(c[0], c[1])
-                    );
-                    return new OpenLayers.Geometry.LineString(linePoints);
-                });
-                return new OpenLayers.Geometry.MultiLineString(lines);
-            }
-
-            case 'MultiPolygon': {
-                const polygons = coords.map(poly => {
-                    const rings = poly.map(ring => {
-                        const ringPoints = ring.map(c =>
-                            new OpenLayers.Geometry.Point(c[0], c[1])
-                        );
-                        return new OpenLayers.Geometry.LinearRing(ringPoints);
-                    });
-                    return new OpenLayers.Geometry.Polygon(rings);
-                });
-                return new OpenLayers.Geometry.MultiPolygon(polygons);
-            }
-
-            default:
-                console.error('Unsupported geometry type:', geomType);
-                return null;
-        }
     }
 
     connectedCallback() {
