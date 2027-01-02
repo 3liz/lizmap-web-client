@@ -34,6 +34,7 @@ import GroupPopupByLayer from './components/GroupPopupByLayer.js';
 import Panoramax from './components/Panoramax.js';
 import FeatureButton from './components/FeatureButton.js';
 import SnapSelector from './components/SnapSelector.js';
+import LayerCompare from './components/LayerCompare.js';
 
 import { mainLizmap, mainEventDispatcher } from './modules/Globals.js';
 import executeJSFromServer from './modules/ExecuteJSFromServer.js';
@@ -146,6 +147,7 @@ const definedCustomElements = () => {
     window.customElements.define('lizmap-panoramax', Panoramax);
     window.customElements.define('lizmap-feature-button', FeatureButton);
     window.customElements.define('lizmap-snap-selector', SnapSelector);
+    window.customElements.define('lizmap-layercompare', LayerCompare);
 
     /**
          * At this point the user interface is fully loaded.
